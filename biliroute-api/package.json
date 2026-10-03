@@ -1,0 +1,55 @@
+{
+  "name": "biliroute-api",
+  "version": "1.0.0",
+  "description": "BiliRoute Smart Tourism Mobility & Route Recommendation API — Biliran Island",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "seed": "node src/seeds/index.js",
+    "seed:reset": "node src/seeds/index.js --reset",
+    "import:real-locations": "node src/scripts/importRealLocations.js",
+    "test": "jest --runInBand"
+  },
+  "keywords": [
+    "biliran",
+    "tourism",
+    "route",
+    "recommendation",
+    "api"
+  ],
+  "author": "BiliRoute Research Team",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-validator": "^7.2.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.5.3",
+    "morgan": "^1.10.0",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^10.0.8"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "mongodb-memory-server": "^11.2.0",
+    "nodemon": "^3.1.4",
+    "supertest": "^7.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "setupFiles": [
+      "<rootDir>/src/__tests__/helpers/testEnv.js"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/src/__tests__/helpers/"
+    ],
+    "testTimeout": 60000
+  }
+}

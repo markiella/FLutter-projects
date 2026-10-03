@@ -1,0 +1,57 @@
+import React from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { ProtectedRoute } from '../components/common/ProtectedRoute';
+import { AdminLayout } from '../layouts/AdminLayout';
+
+// Module Pages
+import { LoginPage } from '../pages/LoginPage';
+import { DashboardPage } from '../pages/DashboardPage';
+import { DestinationsPage } from '../pages/DestinationsPage';
+import { FieldSurveysPage } from '../pages/FieldSurveysPage';
+import { RoutesPage } from '../pages/RoutesPage';
+import { ProvidersPage } from '../pages/ProvidersPage';
+import { SchedulesPage } from '../pages/SchedulesPage';
+import { AdvisoriesPage } from '../pages/AdvisoriesPage';
+import { RecommendationSettingsPage } from '../pages/RecommendationSettingsPage';
+import { AuditLogsPage } from '../pages/AuditLogsPage';
+import { StakeholdersPage } from '../pages/StakeholdersPage';
+import { DestinationReviewPage } from '../pages/DestinationReviewPage';
+import { NotificationsPage } from '../pages/NotificationsPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
+
+export const AppRoutes: React.FC = () => {
+  return (
+    <Routes>
+      {/* Public Login Route */}
+      <Route path="/login" element={<LoginPage />} />
+
+      {/* Protected Admin Shell Routes */}
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="destinations" element={<DestinationsPage />} />
+        <Route path="field-surveys" element={<FieldSurveysPage />} />
+        <Route path="routes" element={<RoutesPage />} />
+        <Route path="providers" element={<ProvidersPage />} />
+        <Route path="schedules" element={<SchedulesPage />} />
+        <Route path="advisories" element={<AdvisoriesPage />} />
+        <Route path="recommendation-settings" element={<RecommendationSettingsPage />} />
+        <Route path="audit-logs" element={<AuditLogsPage />} />
+        <Route path="stakeholders" element={<StakeholdersPage />} />
+        <Route path="destination-review" element={<DestinationReviewPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+
+      {/* Standalone Fallback Route */}
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+};

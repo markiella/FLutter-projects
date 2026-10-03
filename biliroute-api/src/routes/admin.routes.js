@@ -1,0 +1,28 @@
+const express = require('express');
+const router = express.Router();
+const adminController = require('../controllers/admin.controller');
+const stakeholderAdminController = require('../controllers/stakeholderAdmin.controller');
+const { protect } = require('../middleware/auth');
+const { restrictTo } = require('../middleware/role');
+const validate = require('../middleware/validate');
+const { createStakeholderValidation, assignDestinationValidation } = require('../validators/stakeholder.validator');
+
+// All admin routes require JWT authentication and admin role
+router.use(protect, restrictTo('admin'));
+
+router.get('/stats', adminController.getAdminStats);
+router.get('/audit-logs', adminController.getAuditLogs);
+
+router.get('/recommendation-settings', adminController.getRecommendationSettings);
+router.patch('/recommendation-settings/:profileKey', adminController.updateRecommendationSettings);
+
+// ─── Stakeholder account management (Phase 4A) ────────────────────────────
+router.post('/stakeholders', createStakeholderValidation, validate, stakeholderAdminController.createStakeholder);
+router.get('/stakeholders', stakeholderAdminController.getStakeholders);
+router.get('/stakeholders/:id', stakeholderAdminController.getStakeholderById);
+router.patch('/stakeholders/:id/assign-destination', assignDestinationValidation, validate, stakeholderAdminController.assignDestination);
+router.patch('/stakeholders/:id/revoke-destination', stakeholderAdminController.revokeDestination);
+router.patch('/stakeholders/:id/suspend', stakeholderAdminController.suspendStakeholder);
+router.patch('/stakeholders/:id/reactivate', stakeholderAdminController.reactivateStakeholder);
+
+module.exports = router;
