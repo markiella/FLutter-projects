@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../l10n/app_localizations.dart';
@@ -57,21 +59,6 @@ extension _LoadPhaseX on _LoadPhase {
     }
   }
 
-  IconData get icon {
-    switch (this) {
-      case _LoadPhase.destinationAnalysis:
-        return Icons.travel_explore_rounded;
-      case _LoadPhase.routeGeneration:
-        return Icons.route_rounded;
-      case _LoadPhase.providerMatching:
-        return Icons.verified_rounded;
-      case _LoadPhase.safetyCheck:
-        return Icons.shield_rounded;
-      case _LoadPhase.finalizing:
-        return Icons.explore_rounded;
-    }
-  }
-
   List<Color> get gradientColors {
     switch (this) {
       case _LoadPhase.destinationAnalysis:
@@ -106,21 +93,17 @@ extension _LoadPhaseX on _LoadPhase {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Generating Screen — cinematic smart-loading experience
+// Generating Screen — smart-loading interstitial
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Cinematic 5-phase smart-loading interstitial for BiliRoute.
-///
-/// Simulates an AI travel computation flow with:
+/// 5-phase smart-loading interstitial for BiliRoute, built around a single looping
+/// `travel.json` Lottie animation (replacing the previous custom-painted icon/graphic per phase)
+/// while the status text, progress bar, and background still advance through the 5 phases:
 ///   Phase 1 — Destination Analysis    (scanning island landmarks)
-///   Phase 2 — Route Generation        (land + sea route computation)
+///   Phase 2 — Route Generation        (land + sea route computation; real query fires here)
 ///   Phase 3 — Provider Matching       (BTO-verified provider lookup)
 ///   Phase 4 — Safety & Weather Check  (advisory cross-reference)
-///   Phase 5 — Finalization            (success celebration)
-///
-/// All animations are Flutter-native (no external Lottie files required).
-/// Uses CustomPainter for the ambient background orbs, per-phase icon
-/// canvases, and animated route-line effects.
+///   Phase 5 — Finalization            (success)
 ///
 /// Navigation: pushReplacement('/itinerary-result') on completion.
 class GeneratingScreen extends StatefulWidget {
@@ -141,20 +124,8 @@ class _GeneratingScreenState extends State<GeneratingScreen>
   // Background ambient orb rotation
   late final AnimationController _orbController;
 
-  // Scan-ring pulse (phase 1, 4)
-  late final AnimationController _pulseController;
-
-  // Route-line draw (phase 2)
-  late final AnimationController _routeController;
-
-  // Icon entrance + icon idle float
-  late final AnimationController _iconFloatController;
-
   // Progress bar animation
   late final AnimationController _progressController;
-
-  // Particle burst on finalize
-  late final AnimationController _particleController;
 
   // Derived progress value (0.0 – 1.0) per phase
   double get _progress =>
@@ -169,29 +140,9 @@ class _GeneratingScreenState extends State<GeneratingScreen>
       duration: const Duration(seconds: 12),
     )..repeat();
 
-    _pulseController = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-
-    _routeController = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 900),
-    );
-
-    _iconFloatController = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat(reverse: true);
-
     _progressController = AnimationController(
       vsync:    this,
       duration: const Duration(milliseconds: 600),
-    );
-
-    _particleController = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 1200),
     );
 
     if (_hasOrigin) _runSequence();
@@ -213,13 +164,8 @@ class _GeneratingScreenState extends State<GeneratingScreen>
         curve: Curves.easeInOutCubic,
       );
 
-      // Phase-specific animations
       if (phase == _LoadPhase.routeGeneration) {
-        _routeController.forward(from: 0);
         _triggerRecommendationQuery();
-      }
-      if (phase == _LoadPhase.finalizing) {
-        _particleController.forward(from: 0);
       }
 
       await Future.delayed(phase.duration);
@@ -243,11 +189,23 @@ class _GeneratingScreenState extends State<GeneratingScreen>
       final destItem = destRepo.findByName(destName);
       if (destItem == null) return; // never substitute another destination
 
-      final prefProfile = AuthRepository.instance.isLoggedIn
-          ? AuthRepository.instance.currentSession.preferenceProfile
-          : 'recommended';
+      final recRepo = context.read<TouristRecommendationRepository>();
+      if (widget.payload?.useDirectRoute ?? false) {
+        // Revised Commute flow: no preference weighting, no ranking — just the ranked routes.
+        recRepo.fetchDirectRoute(
+          destination: destItem,
+          originName: origin,
+          travelDate: widget.payload?.travelDate,
+        );
+        return;
+      }
 
-      context.read<TouristRecommendationRepository>().fetchRecommendations(
+      final prefProfile = widget.payload?.preferenceProfile ??
+          (AuthRepository.instance.isLoggedIn
+              ? AuthRepository.instance.currentSession.preferenceProfile
+              : 'recommended');
+
+      recRepo.fetchRecommendations(
         destination: destItem,
         originName: origin,
         preferenceProfile: prefProfile,
@@ -258,11 +216,7 @@ class _GeneratingScreenState extends State<GeneratingScreen>
   @override
   void dispose() {
     _orbController.dispose();
-    _pulseController.dispose();
-    _routeController.dispose();
-    _iconFloatController.dispose();
     _progressController.dispose();
-    _particleController.dispose();
     super.dispose();
   }
 
@@ -331,45 +285,22 @@ class _GeneratingScreenState extends State<GeneratingScreen>
               ),
             ),
 
-            // ── Layer 2: Phase canvas (scan ring, route lines, etc.) ────────
-            Positioned.fill(
-              child: _PhaseCanvas(
-                phase:           _phase,
-                pulseController: _pulseController,
-                routeController: _routeController,
-              ),
-            ),
-
-            // ── Layer 3: Particle burst (finalize only) ─────────────────────
-            if (_phase == _LoadPhase.finalizing)
-              Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _particleController,
-                  builder: (_, _) => CustomPaint(
-                    painter: _ParticlePainter(
-                      progress: _particleController.value,
-                    ),
-                  ),
-                ),
-              ),
-
-            // ── Layer 4: Main UI content ────────────────────────────────────
+            // ── Layer 2: Main UI content ─────────────────────────────────────
             SafeArea(
               child: Column(
                 children: [
                   const Spacer(flex: 2),
 
-                  // ── Phase icon ─────────────────────────────────────────────
-                  _PhaseIconWidget(
-                    phase:          _phase,
-                    pulseCtrl:      _pulseController,
-                    floatCtrl:      _iconFloatController,
-                    particleCtrl:   _particleController,
+                  // ── Travel Lottie (replaces the old per-phase custom-painted icon) ─
+                  SizedBox(
+                    width:  180.w,
+                    height: 180.w,
+                    child: Lottie.asset(AppAssets.travelLottie, fit: BoxFit.contain),
                   ),
 
-                  SizedBox(height: 20.h),
+                  SizedBox(height: 12.h),
 
-                  // ── Progress % centred below icon ──────────────────────────
+                  // ── Progress % centred below the animation ──────────────────
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 48.w),
                     child: _AnimatedProgressBar(
@@ -466,80 +397,6 @@ class _GeneratingScreenState extends State<GeneratingScreen>
           ],
         ),
       ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Phase icon with glow + float
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PhaseIconWidget extends StatelessWidget {
-  const _PhaseIconWidget({
-    required this.phase,
-    required this.pulseCtrl,
-    required this.floatCtrl,
-    required this.particleCtrl,
-  });
-
-  final _LoadPhase             phase;
-  final AnimationController    pulseCtrl;
-  final AnimationController    floatCtrl;
-  final AnimationController    particleCtrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final isFinal = phase == _LoadPhase.finalizing;
-
-    return AnimatedBuilder(
-      animation: Listenable.merge([pulseCtrl, floatCtrl]),
-      builder: (_, _) {
-        final floatOffset = math.sin(floatCtrl.value * math.pi) * 8.0;
-        final glowRadius  = 28.0 + pulseCtrl.value * 18.0;
-        final glowAlpha   = 0.22 + pulseCtrl.value * 0.18;
-
-        return Transform.translate(
-          offset: Offset(0, -floatOffset),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 500),
-            transitionBuilder: (child, anim) => ScaleTransition(
-              scale: Tween<double>(begin: 0.70, end: 1.0).animate(
-                CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
-              ),
-              child: FadeTransition(opacity: anim, child: child),
-            ),
-            child: Container(
-              key:    ValueKey(phase.index),
-              width:  110.r,
-              height: 110.r,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.12),
-                boxShadow: [
-                  BoxShadow(
-                    color:        Colors.white.withValues(alpha: glowAlpha),
-                    blurRadius:   glowRadius,
-                    spreadRadius: isFinal ? 6 : 2,
-                  ),
-                  BoxShadow(
-                    color:      Colors.white.withValues(alpha: 0.08),
-                    blurRadius: 12,
-                  ),
-                ],
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(
-                phase.icon,
-                color: Colors.white,
-                size:  46.sp,
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -714,56 +571,7 @@ class _InfoChip extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase canvas (scan ring, route lines, provider cards)
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _PhaseCanvas extends StatelessWidget {
-  const _PhaseCanvas({
-    required this.phase,
-    required this.pulseController,
-    required this.routeController,
-  });
-  final _LoadPhase          phase;
-  final AnimationController pulseController;
-  final AnimationController routeController;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([pulseController, routeController]),
-      builder: (_, _) {
-        switch (phase) {
-          case _LoadPhase.destinationAnalysis:
-            return CustomPaint(
-              painter: _ScanRingPainter(progress: pulseController.value),
-            );
-          case _LoadPhase.routeGeneration:
-            return CustomPaint(
-              painter: _RouteLinePainter(progress: routeController.value),
-            );
-          case _LoadPhase.providerMatching:
-            return CustomPaint(
-              painter: _ProviderGridPainter(progress: pulseController.value),
-            );
-          case _LoadPhase.safetyCheck:
-            return CustomPaint(
-              painter: _WeatherPainter(progress: pulseController.value),
-            );
-          case _LoadPhase.finalizing:
-            return CustomPaint(
-              painter: _ScanRingPainter(
-                progress:   pulseController.value,
-                isSuccess:  true,
-              ),
-            );
-        }
-      },
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Custom Painters
+// Ambient background painter (kept — generic atmosphere, not a "step" visual)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Slow-rotating ambient orbs in the background.
@@ -815,270 +623,4 @@ class _AmbientOrbPainter extends CustomPainter {
   @override
   bool shouldRepaint(_AmbientOrbPainter old) =>
       old.progress != progress || old.phase != phase;
-}
-
-/// Expanding scan-ring pulse for destination analysis & finalize phases.
-class _ScanRingPainter extends CustomPainter {
-  _ScanRingPainter({required this.progress, this.isSuccess = false});
-  final double progress;
-  final bool   isSuccess;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx    = size.width / 2;
-    final cy    = size.height / 2;
-    final paint = Paint()..style = PaintingStyle.stroke;
-
-    // 3 expanding rings at different phase offsets
-    for (int i = 0; i < 3; i++) {
-      final t     = (progress + i / 3.0) % 1.0;
-      final r     = t * size.width * 0.55;
-      final alpha = (1.0 - t) * (isSuccess ? 0.20 : 0.13);
-
-      paint
-        ..color       = Colors.white.withValues(alpha: alpha)
-        ..strokeWidth = isSuccess ? 2.0 : 1.2;
-
-      canvas.drawCircle(Offset(cx, cy), r, paint);
-    }
-
-    // Inner static ring
-    canvas.drawCircle(
-      Offset(cx, cy),
-      size.width * 0.08,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.12)
-        ..style = PaintingStyle.fill
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ScanRingPainter old) =>
-      old.progress != progress || old.isSuccess != isSuccess;
-}
-
-/// Animated route lines connecting island points.
-class _RouteLinePainter extends CustomPainter {
-  _RouteLinePainter({required this.progress});
-  final double progress;
-
-  // Approximate island route waypoints (normalized 0-1)
-  static const _points = [
-    Offset(0.18, 0.30),  // Naval
-    Offset(0.35, 0.42),  // Almeria
-    Offset(0.55, 0.35),  // Kawayan
-    Offset(0.72, 0.22),  // Sambawan Port
-    Offset(0.82, 0.15),  // Sambawan Island
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-
-    final pts = _points
-        .map((p) => Offset(p.dx * size.width, p.dy * size.height + size.height * 0.10))
-        .toList();
-
-    final linePaint = Paint()
-      ..color       = Colors.white.withValues(alpha: 0.30)
-      ..strokeWidth = 1.8
-      ..style       = PaintingStyle.stroke
-      ..strokeCap   = StrokeCap.round;
-
-    final glowPaint = Paint()
-      ..color       = Colors.white.withValues(alpha: 0.12)
-      ..strokeWidth = 6
-      ..style       = PaintingStyle.stroke
-      ..strokeCap   = StrokeCap.round
-      ..maskFilter  = const MaskFilter.blur(BlurStyle.normal, 8);
-
-    final path = Path();
-    path.moveTo(pts.first.dx, pts.first.dy);
-
-    // Draw segments progressively
-    final totalSegments = pts.length - 1;
-    final drawnLength   = progress * totalSegments;
-
-    for (int i = 0; i < totalSegments; i++) {
-      if (i >= drawnLength) break;
-      final t      = (drawnLength - i).clamp(0.0, 1.0);
-      final target = Offset.lerp(pts[i], pts[i + 1], t)!;
-      path.lineTo(target.dx, target.dy);
-    }
-
-    canvas.drawPath(path, glowPaint);
-    canvas.drawPath(path, linePaint);
-
-    // Draw map-pin dots at reached waypoints
-    final dotPaint = Paint()..style = PaintingStyle.fill;
-    for (int i = 0; i < pts.length && i <= drawnLength; i++) {
-      final alpha = (i < drawnLength ? 1.0 : drawnLength - i).clamp(0.0, 1.0);
-      dotPaint.color = Colors.white.withValues(alpha: alpha * 0.85);
-      canvas.drawCircle(pts[i], 5.0, dotPaint);
-
-      // Outer ring
-      canvas.drawCircle(
-        pts[i],
-        9.0,
-        Paint()
-          ..color       = Colors.white.withValues(alpha: alpha * 0.22)
-          ..style       = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
-
-    // Sea wave arc between Kawayan and Sambawan Port
-    if (progress > 0.6) {
-      final t2   = ((progress - 0.6) / 0.4).clamp(0.0, 1.0);
-      final arcPaint = Paint()
-        ..color       = Colors.white.withValues(alpha: 0.18 * t2)
-        ..strokeWidth = 1.2
-        ..style       = PaintingStyle.stroke;
-
-      final wavePath = Path();
-      final start    = pts[2]; // Kawayan
-      final end      = pts[3]; // Sambawan Port
-      final mid      = Offset.lerp(start, end, 0.5)! + const Offset(0, 30);
-
-      wavePath.moveTo(start.dx, start.dy);
-      wavePath.quadraticBezierTo(mid.dx, mid.dy, end.dx, end.dy);
-      canvas.drawPath(wavePath, arcPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RouteLinePainter old) => old.progress != progress;
-}
-
-/// Provider matching — subtle grid dots glow pattern.
-class _ProviderGridPainter extends CustomPainter {
-  _ProviderGridPainter({required this.progress});
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rng  = math.Random(42);
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    // Sparse dot grid
-    const cols = 8;
-    const rows = 16;
-    for (int c = 0; c < cols; c++) {
-      for (int r = 0; r < rows; r++) {
-        final x     = (c + 0.5) / cols * size.width;
-        final y     = (r + 0.5) / rows * size.height;
-        final phase = rng.nextDouble();
-        final alpha = (math.sin((progress + phase) * math.pi * 2) + 1) / 2;
-
-        paint.color = Colors.white.withValues(alpha: alpha * 0.09);
-        canvas.drawCircle(Offset(x, y), 1.8, paint);
-      }
-    }
-
-    // Verified badge glow rings (3 positions)
-    final badges = [
-      Offset(size.width * 0.25, size.height * 0.20),
-      Offset(size.width * 0.75, size.height * 0.25),
-      Offset(size.width * 0.50, size.height * 0.18),
-    ];
-    for (final pos in badges) {
-      final r     = 22.0 + progress * 12.0;
-      final alpha = 0.10 + progress * 0.08;
-      canvas.drawCircle(
-        pos,
-        r,
-        Paint()
-          ..color       = Colors.white.withValues(alpha: alpha)
-          ..style       = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..maskFilter  = const MaskFilter.blur(BlurStyle.normal, 6),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ProviderGridPainter old) => old.progress != progress;
-}
-
-/// Weather check — soft rain particle lines.
-class _WeatherPainter extends CustomPainter {
-  _WeatherPainter({required this.progress});
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rng   = math.Random(7);
-    final paint = Paint()
-      ..color       = Colors.white.withValues(alpha: 0.09)
-      ..strokeWidth = 1.0
-      ..style       = PaintingStyle.stroke
-      ..strokeCap   = StrokeCap.round;
-
-    // Rain streaks
-    for (int i = 0; i < 28; i++) {
-      final startX = rng.nextDouble() * size.width;
-      final offset = (progress + rng.nextDouble()) % 1.0;
-      final startY = offset * size.height;
-      const len    = 22.0;
-      const angle  = 0.18; // slight diagonal
-
-      canvas.drawLine(
-        Offset(startX, startY),
-        Offset(startX + len * angle, startY + len),
-        paint,
-      );
-    }
-
-    // Cloud-like blurred circle at top
-    canvas.drawCircle(
-      Offset(size.width / 2, size.height * 0.12),
-      size.width * 0.25,
-      Paint()
-        ..color      = Colors.white.withValues(alpha: 0.07)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_WeatherPainter old) => old.progress != progress;
-}
-
-/// Success particle burst for the finalizing phase.
-class _ParticlePainter extends CustomPainter {
-  _ParticlePainter({required this.progress});
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-
-    final cx  = size.width / 2;
-    final cy  = size.height * 0.38;
-    final rng = math.Random(13);
-
-    for (int i = 0; i < 32; i++) {
-      final angle    = rng.nextDouble() * math.pi * 2;
-      final speed    = 40.0 + rng.nextDouble() * 120.0;
-      final r        = rng.nextDouble() * 3.5 + 1.5;
-      final t        = (progress * (0.5 + rng.nextDouble() * 0.5)).clamp(0.0, 1.0);
-      final dist     = t * speed;
-      final alpha    = (1.0 - t) * 0.70;
-
-      final colors   = [Colors.white, const Color(0xFFFB923C), const Color(0xFF0EA5E9)];
-      final color    = colors[i % colors.length];
-
-      canvas.drawCircle(
-        Offset(
-          cx + math.cos(angle) * dist,
-          cy + math.sin(angle) * dist,
-        ),
-        r * (1.0 - t * 0.5),
-        Paint()..color = color.withValues(alpha: alpha),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ParticlePainter old) => old.progress != progress;
 }

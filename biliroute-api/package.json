@@ -9,6 +9,7 @@
     "seed": "node src/seeds/index.js",
     "seed:reset": "node src/seeds/index.js --reset",
     "import:real-locations": "node src/scripts/importRealLocations.js",
+    "import:starting-points": "node src/scripts/importStartingPoints.js",
     "test": "jest --runInBand"
   },
   "keywords": [
@@ -25,6 +26,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.1",
     "express-validator": "^7.2.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.3",

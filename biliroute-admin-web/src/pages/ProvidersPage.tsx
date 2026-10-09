@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Plus, Search, RefreshCw, Edit2, ShieldCheck, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { providerAdminApi } from '../api/providerAdmin.api';
 import { ProviderFormModal } from '../components/providers/ProviderFormModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { TransportProvider, ProviderVerificationStatus } from '../types';
 
 export const ProvidersPage: React.FC = () => {
@@ -13,6 +14,7 @@ export const ProvidersPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [selectedVerification, setSelectedVerification] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -57,6 +59,13 @@ export const ProvidersPage: React.FC = () => {
       return true;
     });
   }, [providers, searchQuery, selectedType, selectedVerification]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedType, selectedVerification]);
+
+  const pageItems = useMemo(
+    () => filteredProviders.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredProviders, page],
+  );
 
   const handleOpenAddModal = () => {
     setEditingProvider(null);
@@ -259,7 +268,7 @@ export const ProvidersPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredProviders.map((p) => {
+              pageItems.map((p) => {
                 const isActionLoading = actionLoadingId === p._id;
 
                 return (
@@ -320,6 +329,13 @@ export const ProvidersPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredProviders.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Provider Form Modal */}
       <ProviderFormModal

@@ -1,6 +1,13 @@
 const Route = require('../models/Route');
 const RecommendationSettings = require('../models/RecommendationSettings');
 const Advisory = require('../models/Advisory');
+// Registers these schemas with Mongoose so `findRankedRoutes`'s `.populate('steps.providerId')`/
+// `.populate('steps.scheduleId')` can resolve them regardless of what else happened to load them
+// first — populate throws MissingSchemaError otherwise, and relying on another module's require
+// order to register them first is fragile (confirmed: a test importing only this service, with no
+// other file requiring these models, hit exactly that error before this was added).
+require('../models/TransportProvider');
+require('../models/TransportSchedule');
 
 /**
  * Route Recommendation Engine
@@ -106,4 +113,115 @@ const recommendRoutes = async ({ originName, destinationId, preferenceProfile = 
   return scoredRoutes;
 };
 
-module.exports = { recommendRoutes };
+function manilaWeekday(date) {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'Asia/Manila' }).format(date);
+}
+
+function manilaMonth(date) {
+  return parseInt(
+    new Intl.DateTimeFormat('en-US', { month: 'numeric', timeZone: 'Asia/Manila' }).format(date),
+    10
+  );
+}
+
+/**
+ * Returns every feasible route for (originName, destinationId), ranked with NO scoring/weights —
+ * just the deterministic rule: shortest total time first, ties broken by lower fare, then fewer
+ * transfers. The first element is "the best route"; the rest are the alternatives the tourist can
+ * expand via "Show alternatives" — same list, no separate query. Returns `[]` when nothing is
+ * feasible (never null/undefined — a caller can always safely check `.length`).
+ *
+ * `travelDate` (defaults to today, Asia/Manila) additionally excludes any route whose steps
+ * include a fixed schedule that doesn't run that day — a seasonal schedule outside its months, or
+ * a weekly schedule whose `operatingDays` doesn't include that weekday. Steps with no `scheduleId`
+ * (on-demand modes like habal-habal/tricycle) are never excluded by this check.
+ *
+ * Each step's `providerId`/`scheduleId` come back as plain ids, not the populated documents —
+ * `providerVerified`/`providerContactNumber` are the only provider fields surfaced, and the
+ * contact number is included only when the provider has recorded consent to share it.
+ */
+const findRankedRoutes = async ({ originName, destinationId, travelDate }) => {
+  const date = travelDate ? new Date(travelDate) : new Date();
+
+  const routes = await Route.find({
+    originName: new RegExp(`^${originName}$`, 'i'),
+    destinationId,
+    isActive: true,
+  })
+    .populate('activeAdvisoryIds')
+    .populate('steps.providerId')
+    .populate('steps.scheduleId');
+
+  if (!routes || routes.length === 0) {
+    return [];
+  }
+
+  const activeAdvisories = await Advisory.find({
+    isActive: true,
+    expiresAt: { $gt: new Date() },
+  });
+
+  const criticalAdvisoryRouteIds = new Set(
+    activeAdvisories
+      .filter((a) => a.severity === 'Critical')
+      .flatMap((a) => a.affectedRouteIds.map((id) => id.toString()))
+  );
+
+  const weekday = manilaWeekday(date);
+  const month = manilaMonth(date);
+
+  const routeRunsOnDate = (route) =>
+    route.steps.every((step) => {
+      const schedule = step.scheduleId;
+      if (!schedule) return true; // on-demand mode — unaffected by the date
+      if (
+        schedule.isSeasonalOnly &&
+        Array.isArray(schedule.seasonalMonths) &&
+        !schedule.seasonalMonths.includes(month)
+      ) {
+        return false;
+      }
+      return schedule.operatingDays.includes(weekday);
+    });
+
+  const feasibleRoutes = routes.filter((r) => {
+    if (criticalAdvisoryRouteIds.has(r._id.toString())) return false;
+    if (!r.isAvailable) return false;
+    return routeRunsOnDate(r);
+  });
+
+  if (feasibleRoutes.length === 0) {
+    return [];
+  }
+
+  feasibleRoutes.sort((a, b) => {
+    if (a.totalDurationMinutes !== b.totalDurationMinutes) {
+      return a.totalDurationMinutes - b.totalDurationMinutes;
+    }
+    if (a.totalFarePHP !== b.totalFarePHP) {
+      return a.totalFarePHP - b.totalFarePHP;
+    }
+    return a.numberOfTransfers - b.numberOfTransfers;
+  });
+
+  return feasibleRoutes.map((route) => {
+    const obj = route.toObject();
+    obj.fareIsVariable = route.steps.some((s) => s.fareIsNegotiable);
+    obj.steps = obj.steps.map((step, i) => {
+      const provider = route.steps[i].providerId;
+      const schedule = route.steps[i].scheduleId;
+      return {
+        ...step,
+        providerId: provider ? provider._id : null,
+        providerVerified: provider ? provider.verificationStatus === 'verified' : false,
+        providerContactNumber: provider && provider.contactConsent ? provider.contactNumber : null,
+        scheduleId: schedule ? schedule._id : null,
+        scheduleDepartureTimes: schedule ? schedule.departureTimes : null,
+        scheduleOperatingDays: schedule ? schedule.operatingDays : null,
+      };
+    });
+    return obj;
+  });
+};
+
+module.exports = { recommendRoutes, findRankedRoutes };

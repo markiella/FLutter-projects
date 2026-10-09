@@ -3,6 +3,7 @@ import { RefreshCw, Search, UserPlus, MapPin, Ban, RotateCcw, AlertCircle, Check
 import { stakeholderApi } from '../api/stakeholder.api';
 import { StakeholderFormModal } from '../components/stakeholders/StakeholderFormModal';
 import { AssignDestinationModal } from '../components/stakeholders/AssignDestinationModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { User } from '../types';
 
 /** Name to display, from the backend-provided assignment fields (never inferred from a populated ref). */
@@ -20,6 +21,7 @@ export const StakeholdersPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
+  const [page, setPage] = useState(1);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<User | null>(null);
@@ -54,6 +56,13 @@ export const StakeholdersPage: React.FC = () => {
       return true;
     });
   }, [stakeholders, searchQuery, statusFilter]);
+
+  useEffect(() => setPage(1), [searchQuery, statusFilter]);
+
+  const pageItems = useMemo(
+    () => filtered.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filtered, page],
+  );
 
   const runAction = async (action: () => Promise<unknown>) => {
     try {
@@ -162,7 +171,7 @@ export const StakeholdersPage: React.FC = () => {
             ) : filtered.length === 0 ? (
               <tr><td colSpan={4} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>No stakeholder accounts match your search or filter.</td></tr>
             ) : (
-              filtered.map((s) => {
+              pageItems.map((s) => {
                 const destName = destinationLabel(s);
                 const hasAssignment = Boolean(s.hasAssignment);
                 const suspended = s.accountStatus === 'suspended';
@@ -241,6 +250,13 @@ export const StakeholdersPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filtered.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       <StakeholderFormModal
         isOpen={isCreateOpen}

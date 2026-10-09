@@ -20,6 +20,7 @@ import {
   UserCog,
   FileCheck,
   Bell,
+  MapPinned,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../api/client';
@@ -39,6 +40,7 @@ const navItems: NavItem[] = [
   { path: '/destination-review', label: 'Destination Review', icon: <FileCheck size={20} /> },
   { path: '/notifications', label: 'Notifications', icon: <Bell size={20} /> },
   { path: '/routes', label: 'Routes', icon: <Navigation size={20} /> },
+  { path: '/starting-points', label: 'Starting Points', icon: <MapPinned size={20} /> },
   { path: '/providers', label: 'Transport Providers', icon: <Bus size={20} /> },
   { path: '/schedules', label: 'Schedules', icon: <Calendar size={20} /> },
   { path: '/advisories', label: 'Advisories', icon: <AlertTriangle size={20} /> },

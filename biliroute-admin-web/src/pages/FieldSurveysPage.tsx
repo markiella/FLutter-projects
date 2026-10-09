@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { RefreshCw, Search, ShieldCheck, CheckCircle2, XCircle, Clock, Eye, AlertCircle } from 'lucide-react';
 import { fieldSurveyApi } from '../api/fieldSurvey.api';
 import { SurveyReviewModal } from '../components/fieldSurveys/SurveyReviewModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { FieldSurvey, FieldSurveyStatus } from '../types';
 
 export const FieldSurveysPage: React.FC = () => {
@@ -12,6 +13,7 @@ export const FieldSurveysPage: React.FC = () => {
   // Filter States
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   // Modal States
   const [selectedSurvey, setSelectedSurvey] = useState<FieldSurvey | null>(null);
@@ -51,6 +53,13 @@ export const FieldSurveysPage: React.FC = () => {
       return true;
     });
   }, [surveys, searchQuery, selectedStatus]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedStatus]);
+
+  const pageItems = useMemo(
+    () => filteredSurveys.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredSurveys, page],
+  );
 
   const handleOpenReview = (survey: FieldSurvey) => {
     setSelectedSurvey(survey);
@@ -195,7 +204,7 @@ export const FieldSurveysPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredSurveys.map((survey) => {
+              pageItems.map((survey) => {
                 const lng = survey.gps?.coordinates?.[0] ?? 'N/A';
                 const lat = survey.gps?.coordinates?.[1] ?? 'N/A';
 
@@ -257,6 +266,13 @@ export const FieldSurveysPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredSurveys.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Survey Review Modal */}
       <SurveyReviewModal

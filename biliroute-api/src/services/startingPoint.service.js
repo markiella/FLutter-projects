@@ -1,0 +1,124 @@
+const StartingPoint = require('../models/StartingPoint');
+const Route = require('../models/Route');
+
+const EARTH_RADIUS_KM = 6371;
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Great-circle distance in km between two [lng,lat] points. */
+function haversineKm([lng1, lat1], [lng2, lat2]) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Resolves a live (lat, lng) to the nearest ACTIVE starting point that actually has coordinates.
+ * Points with geoJson: null (e.g. Maripipi, pending real data) are never matched — not an error,
+ * they simply aren't eligible candidates yet.
+ *
+ * When `destinationId` is given, candidates are first narrowed to starting points that actually
+ * have a published, available Route to that destination — "nearest" otherwise ignored the
+ * destination entirely and could resolve to a terminal with zero way to get where the tourist is
+ * actually going. A starting point's reachability is checked via `Route.originName` matching that
+ * point's own `name` exactly (case-insensitive), the same join `recommendRoutes` already relies on.
+ *
+ * Returns { point, distanceKm } for the nearest (reachable, if destinationId given) point within
+ * maxDistanceKm, or null if nothing qualifies (never silently snaps to something far away or
+ * unreachable — matches the Consolidated Spec §9 rule).
+ */
+async function findNearestStartingPoint(lat, lng, maxDistanceKm = 3, destinationId = null) {
+  let candidates = await StartingPoint.find({ status: 'active', geoJson: { $ne: null } });
+  if (candidates.length === 0) return null;
+
+  if (destinationId) {
+    const reachability = await Promise.all(
+      candidates.map((point) =>
+        Route.exists({
+          originName: new RegExp(`^${escapeRegExp(point.name)}$`, 'i'),
+          destinationId,
+          isActive: true,
+          isAvailable: true,
+        })
+      )
+    );
+    candidates = candidates.filter((_, i) => Boolean(reachability[i]));
+    if (candidates.length === 0) return null;
+  }
+
+  let nearest = null;
+  let nearestDist = Infinity;
+  for (const point of candidates) {
+    const dist = haversineKm([lng, lat], point.geoJson.coordinates);
+    if (dist < nearestDist) {
+      nearestDist = dist;
+      nearest = point;
+    }
+  }
+
+  if (!nearest || nearestDist > maxDistanceKm) return null;
+  return { point: nearest, distanceKm: Math.round(nearestDist * 100) / 100 };
+}
+
+/**
+ * Lists active starting points that actually have a published, available route to
+ * `destinationId`, sorted nearest-first. Used for the F6 "no route from {start} to {destination}"
+ * recovery flow: when the tourist's auto-suggested or manually-picked starting point turns out
+ * to have no route to where they're going, this gives them real alternatives to choose from
+ * instead of the app silently switching their starting point for them.
+ *
+ * No hard distance cutoff — Biliran's municipalities are all within a reasonable range of each
+ * other, and a reachable-but-farther option is still useful information here (unlike
+ * `findNearestStartingPoint`, whose job is a tight "this is right next to you" suggestion).
+ */
+async function findReachableStartingPoints(lat, lng, destinationId, { limit = 5 } = {}) {
+  const candidates = await StartingPoint.find({ status: 'active', geoJson: { $ne: null } });
+  if (candidates.length === 0) return [];
+
+  const reachability = await Promise.all(
+    candidates.map((point) =>
+      Route.exists({
+        originName: new RegExp(`^${escapeRegExp(point.name)}$`, 'i'),
+        destinationId,
+        isActive: true,
+        isAvailable: true,
+      })
+    )
+  );
+
+  return candidates
+    .filter((_, i) => Boolean(reachability[i]))
+    .map((point) => ({
+      point,
+      distanceKm: Math.round(haversineKm([lng, lat], point.geoJson.coordinates) * 100) / 100,
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, limit);
+}
+
+/**
+ * Algorithm 1 (F6), step 1-3: the top [limit] active starting points by straight-line (Haversine)
+ * distance alone — no destination filter, no cutoff. This is the candidate set the client then
+ * either keeps in this order (offline) or reorders using real Mapbox walking distance (online)
+ * before applying the 3km auto-suggest threshold itself.
+ */
+async function findNearestCandidates(lat, lng, { limit = 5 } = {}) {
+  const candidates = await StartingPoint.find({ status: 'active', geoJson: { $ne: null } });
+  if (candidates.length === 0) return [];
+
+  return candidates
+    .map((point) => ({
+      point,
+      distanceKm: Math.round(haversineKm([lng, lat], point.geoJson.coordinates) * 100) / 100,
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, limit);
+}
+
+module.exports = { findNearestStartingPoint, findReachableStartingPoints, findNearestCandidates, haversineKm };

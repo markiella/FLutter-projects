@@ -37,4 +37,30 @@ class RecommendationApiService {
     }
     return [];
   }
+
+  /// GET /api/v1/recommendations/direct
+  /// The revised Commute flow's "no preference scoring, no ranking" endpoint (F9) — returns EVERY
+  /// feasible route, shortest-time-first; the backend's own ranking, not re-sorted here. The first
+  /// entry is the best route, the rest are F10's alternatives. Empty list when nothing is feasible
+  /// for the given date (a valid, expected answer, not a failure — never null).
+  Future<List<RouteOption>> getRankedRoutes({
+    required String originName,
+    required String destinationId,
+    DateTime? travelDate,
+  }) async {
+    final response = await _apiClient.get(
+      '/recommendations/direct',
+      queryParameters: {
+        'originName': originName,
+        'destinationId': destinationId,
+        if (travelDate != null) 'travelDate': travelDate.toIso8601String(),
+      },
+    );
+    if (response is Map<String, dynamic> && response['data'] is List) {
+      return (response['data'] as List)
+          .map((item) => RouteOption.fromJson(item as Map<String, dynamic>))
+          .toList();
+    }
+    return [];
+  }
 }

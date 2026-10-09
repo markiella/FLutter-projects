@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, MapPin, AlertCircle } from 'lucide-react';
 import type { Destination, DestinationCategory, TravelDifficulty, TourPackage, GalleryItem } from '../../types';
 
@@ -179,8 +180,23 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
     setPackages((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // A plain non-empty string isn't enough to prove it's really an image URL, but catching obviously
+  // malformed input here (not a URL at all) is what actually explains the "nothing happens" feeling —
+  // the button used to silently no-op on empty input with zero feedback, which looked like it was
+  // broken/unclickable rather than just waiting for a URL.
+  const isValidImgUrl = (() => {
+    const trimmed = imgUrl.trim();
+    if (!trimmed) return false;
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  })();
+
   const addGalleryItem = () => {
-    if (!imgUrl.trim()) return;
+    if (!isValidImgUrl) return;
     const newItem: GalleryItem = {
       url: imgUrl.trim(),
       caption: imgCaption.trim(),
@@ -294,7 +310,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -804,11 +820,31 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                 <button
                   type="button"
                   onClick={addGalleryItem}
-                  style={{ padding: '0.625rem 1rem', backgroundColor: 'var(--royal-blue)', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+                  disabled={!isValidImgUrl}
+                  title={isValidImgUrl ? 'Add this image to the gallery' : 'Paste a valid image URL (starting with http:// or https://) first'}
+                  style={{
+                    padding: '0.625rem 1rem',
+                    backgroundColor: isValidImgUrl ? 'var(--royal-blue)' : '#CBD5E1',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontWeight: 600,
+                    fontSize: '0.85rem',
+                    cursor: isValidImgUrl ? 'pointer' : 'not-allowed',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                  }}
                 >
                   <Plus size={16} /> Add Image
                 </button>
               </div>
+              <p style={{ margin: '-0.75rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                Paste a direct link to an image (it must end up pointing straight at the image file, not a
+                webpage) and click "Add Image." This gallery only stores links — it doesn't upload or host
+                files itself, so the image has to already be hosted somewhere (e.g. a photo host, cloud
+                storage, or your own server).
+              </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', marginTop: '0.5rem' }}>
                 {gallery.map((item, idx) => (
@@ -868,6 +904,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

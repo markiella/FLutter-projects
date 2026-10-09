@@ -142,6 +142,17 @@ exports.accountStatusChanged = (stakeholder, status) =>
     });
   });
 
+// ─── Stakeholder reply → the reviewing tourist (F18 acceptance scenario #23) ───
+
+exports.reviewReplied = (review, destinationName) =>
+  safely('reviewReplied', () => notify({
+    recipients: [review.userId],
+    type: 'review_reply', category: 'review', title: 'Reply to your review',
+    message: `The owner of ${q(destinationName, 'the destination')} replied to your review.`,
+    entityType: 'review', entityId: review._id,
+    dedupeKey: `review:${review._id}:reply:${stamp(review)}`,
+  }));
+
 // ─── Admin destination changes → the stakeholder it is ACTUALLY assigned to ───
 
 /** kind: 'updated' | 'published' | 'archived'. No-op when no stakeholder holds this destination. */

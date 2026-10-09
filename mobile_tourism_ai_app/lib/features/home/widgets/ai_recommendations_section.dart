@@ -116,12 +116,11 @@ class _AiRecommendationsSectionState extends State<AiRecommendationsSection> {
         (a) => a.currentSession.preferenceProfile);
 
     if (_originsLoading) {
-      return SectionStateCard(
-          icon: Icons.route_rounded, message: l10n.loading, isLoading: true);
+      return SectionStateCard(message: l10n.loading, isLoading: true);
     }
     if (_originsError != null) {
       return SectionStateCard(
-        icon:    Icons.cloud_off_rounded,
+        isError: true,
         message: isConnectivityError(_originsError!)
             ? l10n.serverUnreachable
             : l10n.routeSuggestionsError,
@@ -190,12 +189,12 @@ class _AiRecommendationsSectionState extends State<AiRecommendationsSection> {
       return [Text(l10n.routeChooseOrigin, style: TextStyle(fontSize: 13.sp))];
     }
     if (_loading || context.read<TouristDestinationRepository>().isLoading) {
-      return [SectionStateCard(icon: Icons.route_rounded, message: l10n.loading, isLoading: true)];
+      return [SectionStateCard(message: l10n.loading, isLoading: true)];
     }
     if (_error != null) {
       return [
         SectionStateCard(
-          icon:    Icons.cloud_off_rounded,
+          isError: true,
           message: isConnectivityError(_error!)
               ? l10n.serverUnreachable
               : l10n.routeSuggestionsError,

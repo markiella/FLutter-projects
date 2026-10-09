@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/router/app_router.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../widgets/fade_slide.dart';
 import '../../../widgets/search/voice_search_bar.dart';
+import '../../notifications/repositories/notification_repository.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Hero image data — add/remove entries here to configure the slideshow
@@ -92,6 +96,11 @@ class _CinematicHeaderState extends State<CinematicHeader>
 
     // Schedule first transition after the display duration
     _scheduleNext();
+
+    // F14 — refresh the unread badge once when the header first mounts (Home load).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<TouristNotificationRepository>().refreshUnreadCount();
+    });
   }
 
   @override
@@ -237,8 +246,15 @@ class _CinematicHeaderState extends State<CinematicHeader>
                     ),
                   ),
                   SizedBox(width: 12.w),
-                  // Bell notification button
-                  Container(
+                  // Bell notification button (F14)
+                  GestureDetector(
+                    onTap: () async {
+                      await context.push(AppRouter.notifications);
+                      if (context.mounted) {
+                        context.read<TouristNotificationRepository>().refreshUnreadCount();
+                      }
+                    },
+                    child: Container(
                     width:  44.r,
                     height: 44.r,
                     decoration: BoxDecoration(
@@ -257,19 +273,21 @@ class _CinematicHeaderState extends State<CinematicHeader>
                             size:  22.sp,
                           ),
                         ),
-                        Positioned(
-                          top:   8.h,
-                          right: 8.w,
-                          child: Container(
-                            width:  7.r,
-                            height: 7.r,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFEF4444),
-                              shape: BoxShape.circle,
+                        if (context.watch<TouristNotificationRepository>().unreadCount > 0)
+                          Positioned(
+                            top:   8.h,
+                            right: 8.w,
+                            child: Container(
+                              width:  7.r,
+                              height: 7.r,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFEF4444),
+                                shape: BoxShape.circle,
+                              ),
                             ),
                           ),
-                        ),
                       ],
+                    ),
                     ),
                   )
                       .animate(delay: 200.ms)

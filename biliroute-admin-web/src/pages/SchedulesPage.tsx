@@ -4,6 +4,7 @@ import { scheduleAdminApi } from '../api/scheduleAdmin.api';
 import { providerAdminApi } from '../api/providerAdmin.api';
 import { routeAdminApi } from '../api/routeAdmin.api';
 import { ScheduleFormModal } from '../components/schedules/ScheduleFormModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { TransportSchedule, TransportProvider, Route } from '../types';
 
 export const SchedulesPage: React.FC = () => {
@@ -17,6 +18,7 @@ export const SchedulesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedProvider, setSelectedProvider] = useState<string>('all');
   const [selectedRoute, setSelectedRoute] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -68,6 +70,13 @@ export const SchedulesPage: React.FC = () => {
       return true;
     });
   }, [schedules, searchQuery, selectedProvider, selectedRoute]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedProvider, selectedRoute]);
+
+  const pageItems = useMemo(
+    () => filteredSchedules.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredSchedules, page],
+  );
 
   const handleOpenAddModal = () => {
     setEditingSchedule(null);
@@ -252,7 +261,7 @@ export const SchedulesPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredSchedules.map((s) => {
+              pageItems.map((s) => {
                 const provObj = typeof s.providerId === 'object' && s.providerId !== null ? s.providerId : null;
                 const routeObj = typeof s.routeId === 'object' && s.routeId !== null ? s.routeId : null;
                 const isActionLoading = actionLoadingId === s._id;
@@ -333,6 +342,13 @@ export const SchedulesPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredSchedules.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Schedule Form Modal */}
       <ScheduleFormModal

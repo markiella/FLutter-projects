@@ -134,6 +134,13 @@ const destinationSchema = new mongoose.Schema({
   isFieldVerified: { type: Boolean, default: false },
 
   rating: { type: Number, default: null, min: 0, max: 5 },
+
+  // F18 — real tourist-review aggregate, kept separate from the legacy hand-set `rating` above.
+  // Recomputed by `review.service.js` whenever a review is created/edited/hidden/unhidden, over
+  // only `status: 'visible'` reviews. Null/0 until the destination's first visible review exists
+  // — never backfilled or guessed from `rating`.
+  ratingAverage: { type: Number, default: null, min: 0, max: 5 },
+  ratingCount: { type: Number, default: 0, min: 0 },
 }, {
   timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },
 });

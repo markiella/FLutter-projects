@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, CheckCircle2, XCircle, ShieldCheck, MapPin, Bus, Signal, AlertTriangle, FileText, Camera, UserCheck } from 'lucide-react';
 import type { FieldSurvey } from '../../types';
 
@@ -61,7 +62,7 @@ export const SurveyReviewModal: React.FC<SurveyReviewModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -355,6 +356,7 @@ export const SurveyReviewModal: React.FC<SurveyReviewModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

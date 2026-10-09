@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Bus, AlertCircle } from 'lucide-react';
 import type { TransportProvider, ProviderType } from '../../types';
 
@@ -89,7 +90,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -250,6 +251,7 @@ export const ProviderFormModal: React.FC<ProviderFormModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

@@ -8,19 +8,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+// Only used here for the plain LatLng/LatLngBounds value types still threaded through this
+// screen's own route-geometry math (bearing, bounds-fitting, the travel-dot painter) — the actual
+// map rendering below is Mapbox, not Google Maps.
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng, LatLngBounds;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 import 'package:geolocator/geolocator.dart';
-import 'package:lottie/lottie.dart' hide Marker;
+import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/services/directions_service.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../widgets/ambient/ambient_glow.dart';
+import '../advisories/services/advisory_api_service.dart';
 import '../destinations/repositories/destination_repository.dart';
+import '../destinations/services/destination_api_service.dart';
+import '../home/widgets/travel_advisory_section.dart' show TravelAdvisory;
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -64,15 +73,6 @@ enum _SpotCategory {
     }
   }
 
-  double get markerHue {
-    switch (this) {
-      case _SpotCategory.beach:     return BitmapDescriptor.hueBlue;
-      case _SpotCategory.waterfall: return BitmapDescriptor.hueCyan;
-      case _SpotCategory.island:    return BitmapDescriptor.hueGreen;
-      case _SpotCategory.mountain:  return BitmapDescriptor.hueGreen;
-      case _SpotCategory.culture:   return BitmapDescriptor.hueOrange;
-    }
-  }
 }
 
 /// A Biliran tourist destination with full metadata for the map UI.
@@ -90,6 +90,7 @@ class _Destination {
     required this.advisoryLevel, // 0=none 1=info 2=moderate 3=high
     this.isHiddenGem = false,
     this.imageAsset,
+    this.backendId,
   });
 
   final String         id;
@@ -104,26 +105,46 @@ class _Destination {
   final int            advisoryLevel;
   final bool           isHiddenGem;
   final String?        imageAsset;
+
+  /// The real backend Mongo `_id`, when known — `id` above is this screen's own local/display id,
+  /// not necessarily the same value (see `_destinationFromItem`). Needed for F11's sea-crossing
+  /// lookup, which calls the real `/destinations/:id/sea-crossing` endpoint.
+  final String?        backendId;
 }
 
-/// A single leg in the route summary panel.
-class _RouteLeg {
-  const _RouteLeg({
-    required this.from,
-    required this.to,
-    required this.transport,
-    required this.duration,
-    required this.fare,
-    required this.icon,
-    this.isSea = false,
+/// This screen's own marker data — decoupled from any map SDK's marker type. [iconBytes] is raw
+/// PNG image bytes (from `_buildCustomMarker`/`_buildUserLocationMarker`), registered with Mapbox
+/// as a named style image the first time it's used, then referenced by [id] from then on.
+class _MarkerData {
+  const _MarkerData({
+    required this.id,
+    required this.position,
+    required this.iconBytes,
+    this.alpha = 1.0,
+    this.zIndex = 0,
   });
-  final String   from;
-  final String   to;
-  final String   transport;
-  final String   duration;
-  final String   fare;
-  final IconData icon;
-  final bool     isSea;
+  final String   id;
+  final LatLng   position;
+  final Uint8List iconBytes;
+  final double   alpha;
+  final int      zIndex;
+}
+
+/// This screen's own polyline-layer data — one of possibly several stacked layers (glow + core
+/// line, land + sea) sharing the same [id] semantics the old `PolylineId` values had.
+class _PolylineData {
+  const _PolylineData({
+    required this.id,
+    required this.points,
+    required this.color,
+    required this.width,
+    this.dashed = false,
+  });
+  final String       id;
+  final List<LatLng> points;
+  final Color        color;
+  final double       width;
+  final bool         dashed; // Mapbox's simple annotation API has no dash pattern — rendered solid.
 }
 
 // Destination dataset is loaded dynamically from TouristDestinationRepository (MongoDB REST API)
@@ -149,8 +170,15 @@ class _RouteLeg {
 ///
 /// PROTOTYPE: All data is static mock. No live APIs required.
 class MapPreviewScreen extends StatefulWidget {
-  const MapPreviewScreen({super.key, this.navClearance = 0});
+  const MapPreviewScreen({super.key, this.navClearance = 0, this.initialDestinationId});
   final double navClearance;
+
+  /// When set, the matching destination is auto-selected the first time it appears in the loaded
+  /// destination list — the same effect as the tourist tapping its marker, including the real
+  /// Mapbox driving route + flythrough. Used by Personal Transpo (PlanTripScreen) to jump straight
+  /// into navigation for a destination chosen before the map even loaded, instead of requiring a
+  /// manual tap once here.
+  final String? initialDestinationId;
 
   @override
   State<MapPreviewScreen> createState() => _MapPreviewScreenState();
@@ -159,49 +187,74 @@ class MapPreviewScreen extends StatefulWidget {
 class _MapPreviewScreenState extends State<MapPreviewScreen>
     with TickerProviderStateMixin {
 
-  GoogleMapController? _mapController;
+  mb.MapboxMap? _mapController;
+  mb.PointAnnotationManager?   _pointManager;
+  mb.PolylineAnnotationManager? _polylineManager;
 
-  final Set<Marker>   _markers   = {};
-  final Set<Polyline> _polylines = {};
+  // Mapbox's annotation API is imperative (create/delete calls), not a declarative widget prop
+  // like Google Maps' `markers:`/`polylines:` — these sets are this screen's own source-of-truth
+  // data model (also what `_TopBar`'s marker count etc. read), pushed to the map via `_syncMarkers`/
+  // `_syncPolylines` after every mutation instead of being handed straight to a map widget.
+  final Set<_MarkerData>   _markers   = {};
+  final List<_PolylineData> _polylines = [];
 
   bool _mapReady      = false;
   bool _mapError      = false;
-  bool _panelExpanded = false;
   bool _showRoutes    = true;
 
   // Real GPS Location Service & position state
-  final LocationService _locationService = LocationService();
+  final LocationService  _locationService  = LocationService();
+  final DirectionsService _directionsService = DirectionsService();
   Position? _userPosition;
   StreamSubscription<Position>? _positionStreamSub;
-  BitmapDescriptor? _userLocationIcon;
+  Uint8List? _userLocationIcon;
+  // Kept out of `_markers`/`_syncMarkers()` on purpose: the GPS stream can fire several times a
+  // second, and `_syncMarkers()` deletes+recreates every annotation on the map. Routing user-location
+  // updates through it was flickering every destination marker on each GPS tick. This annotation is
+  // created once and moved in place via `PointAnnotationManager.update()` instead.
+  mb.PointAnnotation? _userAnnotation;
+  static const _userMarkerIconId = 'user_location_icon';
 
   // Dynamic REST API destinations state (from TouristDestinationRepository / MongoDB)
   List<_Destination> _activeDestinations = [];
 
   // Selected destination (null = none)
-  _Destination? _selectedDestination;
+  _Destination?     _selectedDestination;
+  TransitionPayload? _pendingRoutePayload;
+
+  // True only once the route draw for `_selectedDestination` has finished — the floating card
+  // waits for this instead of appearing the instant a marker/destination is selected, so the road
+  // polyline reveal isn't sharing attention with it. See `_selectDestination`.
+  bool _destinationCardVisible = false;
 
   // Current per-destination route points
   List<LatLng> _currentRoutePoints = [];
-  bool         _showNavChip        = false;
 
-  // Map style JSON
-  String? _mapStyleJson;
+  // F11 step 5 — "download the route as an image" (Personal Transpo only).
+  bool _downloadingRouteImage = false;
 
-  // Hybrid / satellite map mode
-  MapType _mapType    = MapType.normal;
-  bool    _hybridMode = false;
+  // Hybrid / satellite map mode. (The old custom Google-style JSON — assets/map_style.json — has
+  // no Mapbox equivalent; Mapbox's own named styles below replace it instead of trying to convert
+  // an incompatible style-spec format.)
+  bool _hybridMode = false;
 
   // Sea glow alpha (driven by _pulseController for shimmer)
   double _seaGlowAlpha = 0.0;
 
-  // Pre-built icon cache: id → (normalIcon, selectedIcon)
-  final Map<String, BitmapDescriptor> _normalIcons   = {};
-  final Map<String, BitmapDescriptor> _selectedIcons = {};
+  // Pre-built icon cache: id → (normalIcon, selectedIcon), as raw PNG bytes — registered with the
+  // map as named style images (`map.style.addImage`) the first time each is used, then referenced
+  // by id from PointAnnotationOptions.iconImage.
+  final Map<String, Uint8List> _normalIcons   = {};
+  final Map<String, Uint8List> _selectedIcons = {};
+  final Set<String> _registeredStyleImages = {};
 
   // Quick action active states
   bool _locateActive  = false;
   bool _routesActive  = false;  // starts clean (no full overview route)
+
+  // Auto-select guard for `widget.initialDestinationId` (Personal Transpo deep-link) — fires once,
+  // the first time the matching destination appears in the loaded list.
+  bool _initialSelectionDone = false;
 
   // Smart status chip
   String _statusText = 'Exploring Biliran destinations...';
@@ -222,10 +275,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     'Computing optimal travel paths...',
   ];
 
-  static const _initialCamera = CameraPosition(
-    target:  LatLng(11.5900, 124.3400),
+  static final _initialCamera = mb.CameraOptions(
+    center:  mb.Point(coordinates: mb.Position(124.3400, 11.5900)),
     zoom:    11.2,
-    tilt:    40.0,
+    pitch:   40.0,
     bearing: 10.0,
   );
 
@@ -267,7 +320,6 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     );
 
     _startStatusCycle();
-    _loadMapStyle();
 
     // Check & request phone location on init
     _initUserLocation();
@@ -290,24 +342,24 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
 
     if (result.isSuccess && result.position != null) {
       final pos = result.position!;
-      setState(() {
-        _userPosition = pos;
-        _updateUserMarker(pos);
-      });
+      setState(() => _userPosition = pos);
+      _updateUserMarker(pos);
 
-      // Center map on actual phone location if requested or initial launch
-      final userLatLng = LatLng(pos.latitude, pos.longitude);
-      _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: userLatLng,
-            zoom: 14.5,
-            tilt: 30.0,
-          ),
-        ),
-      );
+      // Skip the "center on me" camera move when a Personal Transpo deep-link destination is
+      // still waiting on this very GPS fix to fire — otherwise this camera move plays, then the
+      // route draw's own camera moves immediately override it, a pointless flash. The route draw
+      // (triggered below) does its own, better camera work (fly to midpoint, then fit the route).
+      final hasPendingAutoSelect =
+          widget.initialDestinationId != null && !_initialSelectionDone;
+      if (!hasPendingAutoSelect) {
+        await _flyTo(target: LatLng(pos.latitude, pos.longitude), zoom: 14.5, tilt: 30.0);
+      }
 
       _subscribeToPositionStream();
+      // GPS just became available — this may be the thing the Personal Transpo deep-link
+      // (`widget.initialDestinationId`) was still waiting on (it needs a known origin to draw a
+      // real route; firing before GPS resolves would silently skip the route draw entirely).
+      _maybeAutoSelectInitialDestination();
     } else {
       // Show user-facing feedback banner/snackbar (no mock fallback!)
       if (mounted) {
@@ -334,32 +386,39 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     _positionStreamSub = _locationService.getPositionStream().listen(
       (Position position) {
         if (!mounted) return;
-        setState(() {
-          _userPosition = position;
-          _updateUserMarker(position);
-        });
+        setState(() => _userPosition = position);
+        _updateUserMarker(position);
       },
       onError: (_) {},
     );
   }
 
-  /// Adds or updates the User Location marker on the map
-  void _updateUserMarker(Position position) {
-    if (_userLocationIcon == null) return;
-    const userMarkerId = MarkerId('user_location');
-    final userLatLng = LatLng(position.latitude, position.longitude);
-
-    _markers.removeWhere((m) => m.markerId == userMarkerId);
-    _markers.add(
-      Marker(
-        markerId: userMarkerId,
-        position: userLatLng,
-        icon: _userLocationIcon!,
-        anchor: const Offset(0.5, 0.5),
-        zIndexInt: 10,
-        infoWindow: const InfoWindow(title: 'Your Current Location'),
-      ),
-    );
+  /// Moves the dedicated user-location annotation in place. Deliberately does NOT touch
+  /// `_markers`/`_syncMarkers()` — see the `_userAnnotation` field comment for why.
+  Future<void> _updateUserMarker(Position position) async {
+    final icon = _userLocationIcon;
+    final pm = _pointManager;
+    if (icon == null || pm == null) return;
+    try {
+      final iconId = await _registerIcon(_userMarkerIconId, icon);
+      final point = mb.Point(
+        coordinates: mb.Position(position.longitude, position.latitude),
+      );
+      final existing = _userAnnotation;
+      if (existing == null) {
+        _userAnnotation = await pm.create(mb.PointAnnotationOptions(
+          geometry: point,
+          iconImage: iconId,
+          iconAnchor: mb.IconAnchor.CENTER,
+          symbolSortKey: 10,
+        ));
+      } else {
+        existing.geometry = point;
+        await pm.update(existing);
+      }
+    } catch (e, st) {
+      debugPrint('[Map] _updateUserMarker failed: $e\n$st');
+    }
   }
 
   @override
@@ -407,6 +466,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       advisoryLevel: 0,
       isHiddenGem: !item.isFieldVerified,
       imageAsset: item.imageAsset,
+      backendId: item.backendId,
     );
   }
 
@@ -427,14 +487,6 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       default:
         return _SpotCategory.culture;
     }
-  }
-
-  Future<void> _loadMapStyle() async {
-    if (kIsWeb) return;
-    try {
-      final json = await rootBundle.loadString('assets/map_style.json');
-      if (mounted) setState(() => _mapStyleJson = json);
-    } catch (_) { /* fail silently — use default style */ }
   }
 
   void _startStatusCycle() {
@@ -503,7 +555,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   /// [isSelected] = true → larger circle + bold white glow ring.
   /// [photo] — the destination's own real image, clipped into the circle, when available.
   /// Falls back to the plain category-color + icon-glyph pin when it isn't.
-  static Future<BitmapDescriptor> _buildCustomMarker(
+  static Future<Uint8List> _buildCustomMarker(
     _SpotCategory cat, {
     bool isSelected = false,
     ui.Image? photo,
@@ -607,11 +659,11 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     final picture = recorder.endRecording();
     final image   = await picture.toImage(size.toInt(), (r * 2.2 + 8).toInt());
     final bytes   = await image.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List());
+    return bytes!.buffer.asUint8List();
   }
 
   /// Draws a distinct blue pulsing dot marker for the User's Current GPS Location
-  static Future<BitmapDescriptor> _buildUserLocationMarker() async {
+  static Future<Uint8List> _buildUserLocationMarker() async {
     const size = 64.0;
     const center = Offset(size / 2, size / 2);
     final recorder = ui.PictureRecorder();
@@ -650,20 +702,234 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     final picture = recorder.endRecording();
     final image = await picture.toImage(size.toInt(), size.toInt());
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List());
+    return bytes!.buffer.asUint8List();
   }
 
   // ── Map lifecycle ────────────────────────────────────────────────────────────
 
-  void _onMapCreated(GoogleMapController c) {
-    _mapController = c;
+  Future<void> _onMapCreated(mb.MapboxMap c) async {
+    _mapController   = c;
+    await c.setCamera(_initialCamera);
+    _pointManager    = await c.annotations.createPointAnnotationManager();
+    _polylineManager = await c.annotations.createPolylineAnnotationManager();
+    // Native tap listener — see `_handleMapTapAtPoint`'s doc comment for why a Flutter
+    // GestureDetector wrapping the map widget never worked for this.
+    c.addInteraction(mb.TapInteraction.onMap((context) {
+      _handleMapTapAtPoint(context.point);
+    }));
+    if (!mounted) return;
     setState(() => _mapReady = true);
+    // `_runMapAnimations` (not awaited — it stages destination pins in over several seconds)
+    // recreates the user-location dot itself once it's done, from whatever `_userPosition`
+    // already holds — calling `_updateUserMarker` again here too would race it against
+    // `_runMapAnimations`'s own `deleteAll()` (see `_syncMarkers`'s doc comment on why that's
+    // unsafe). Only kick off a fresh GPS fetch here when one isn't already in flight/done.
     _runMapAnimations();
-    if (_userPosition != null) {
-      _updateUserMarker(_userPosition!);
-    } else {
+    if (_userPosition == null) {
       _initUserLocation();
     }
+  }
+
+  // ── Mapbox sync/camera helpers ───────────────────────────────────────────────
+  // Everything below replaces what used to be declarative `markers:`/`polylines:` widget props
+  // (Google Maps) and `GoogleMapController.animateCamera(CameraUpdate...)` calls — Mapbox's
+  // annotation API is imperative and its camera API uses `CameraOptions` + `flyTo`/`setCamera`
+  // instead, so every camera move and every marker/polyline change is now an explicit call here.
+
+  /// Registers [bytes] as a named style image (if not already registered) and returns its id.
+  /// Mapbox references marker icons by a string id in the style, not by handing the bytes
+  /// directly to each annotation the way `BitmapDescriptor` did.
+  Future<String> _registerIcon(String id, Uint8List bytes) async {
+    if (!_registeredStyleImages.contains(id)) {
+      await _mapController?.addImage(id, 1.0, mb.StyleImage.bytes(bytes));
+      _registeredStyleImages.add(id);
+    }
+    return id;
+  }
+
+  /// Pushes the current `_markers` set (destinations only — see `_userAnnotation`'s field comment
+  /// for why the user-location dot is deliberately excluded) onto the map. Delete-all-then-recreate
+  /// is simple and correct for this screen's marker count (~20 destinations); a real diff/update
+  /// pass would be more efficient but isn't needed at this scale.
+  ///
+  /// `pm.deleteAll()` deletes EVERY annotation this manager owns, including the user-location one
+  /// created separately in `_updateUserMarker` — it isn't scoped to just `_markers`' own entries.
+  /// Left alone, that silently erases the live-location dot the next time this runs (e.g. whenever
+  /// a destination is selected/deselected) and it never comes back: `_userAnnotation` would still
+  /// hold a reference to the now-deleted native annotation, so the next GPS tick calls `pm.update()`
+  /// on something that no longer exists instead of recreating it. Clearing `_userAnnotation` here
+  /// and recreating the dot right after fixes both halves of that.
+  ///
+  /// Defensive by design: any single annotation failing to create (a bad geometry, a transient
+  /// platform-channel hiccup, etc.) is caught and logged rather than left to propagate — an
+  /// unhandled exception here would otherwise abort whoever called this mid-`await`
+  /// (`_drawRouteToDestination`, `_selectDestination`...), silently skipping everything after it
+  /// (the camera fly-through, the floating card reveal) with no visible error at all.
+  Future<void> _syncMarkers() async {
+    final pm = _pointManager;
+    if (pm == null) {
+      debugPrint('[Map] _syncMarkers: no PointAnnotationManager yet — skipped.');
+      return;
+    }
+    try {
+      await pm.deleteAll();
+      _userAnnotation = null;
+      for (final m in _markers) {
+        final iconId = await _registerIcon(m.id, m.iconBytes);
+        await pm.create(mb.PointAnnotationOptions(
+          geometry:   mb.Point(coordinates: mb.Position(m.position.longitude, m.position.latitude)),
+          iconImage:  iconId,
+          iconAnchor: mb.IconAnchor.BOTTOM,
+          iconOpacity: m.alpha,
+          symbolSortKey: m.zIndex.toDouble(),
+        ));
+      }
+      final pos = _userPosition;
+      if (pos != null) await _updateUserMarker(pos);
+    } catch (e, st) {
+      debugPrint('[Map] _syncMarkers failed: $e\n$st');
+    }
+  }
+
+  /// Adds one marker annotation WITHOUT touching any existing ones (unlike `_syncMarkers`, which
+  /// deletes+recreates the whole set). Used by the marker-stagger animation in
+  /// `_runMapAnimations` — calling `_syncMarkers()` per-marker there was wiping and redrawing
+  /// every already-placed pin on each iteration, which is what caused the whole destination set
+  /// to visibly blink when the map first opened.
+  Future<void> _addMarkerAnnotation(_MarkerData m) async {
+    final pm = _pointManager;
+    if (pm == null) return;
+    try {
+      final iconId = await _registerIcon(m.id, m.iconBytes);
+      await pm.create(mb.PointAnnotationOptions(
+        geometry:   mb.Point(coordinates: mb.Position(m.position.longitude, m.position.latitude)),
+        iconImage:  iconId,
+        iconAnchor: mb.IconAnchor.BOTTOM,
+        iconOpacity: m.alpha,
+        symbolSortKey: m.zIndex.toDouble(),
+      ));
+    } catch (e, st) {
+      debugPrint('[Map] _addMarkerAnnotation failed: $e\n$st');
+    }
+  }
+
+  /// Pushes the current `_polylines` list onto the map, in order (later entries draw on top).
+  /// See `_syncMarkers`'s doc comment for why this is wrapped defensively.
+  Future<void> _syncPolylines() async {
+    final plm = _polylineManager;
+    if (plm == null) {
+      debugPrint('[Map] _syncPolylines: no PolylineAnnotationManager yet — skipped.');
+      return;
+    }
+    try {
+      await plm.deleteAll();
+      for (final seg in _polylines) {
+        if (seg.points.length < 2) continue;
+        await plm.create(mb.PolylineAnnotationOptions(
+          geometry: mb.LineString(
+            coordinates: seg.points.map((p) => mb.Position(p.longitude, p.latitude)).toList(),
+          ),
+          lineColor: seg.color.toARGB32(),
+          lineWidth: seg.width,
+        ));
+      }
+    } catch (e, st) {
+      debugPrint('[Map] _syncPolylines failed: $e\n$st');
+    }
+  }
+
+  /// Handles a tap anywhere on the map, routed here via `mb.TapInteraction.onMap` (registered once
+  /// in `_onMapCreated`) rather than a Flutter `GestureDetector` wrapping the map widget.
+  ///
+  /// A GestureDetector approach was tried first and never fired on a real device: this package
+  /// renders the map via Android hybrid composition (confirmed in device logs — "Using hybrid
+  /// composition for platform view"), and the embedded native view's own gesture recognizers (pan/
+  /// zoom/its own internal tap handling) consume every touch before Flutter's gesture arena sees it,
+  /// so a wrapping GestureDetector's onTapUp never ran regardless of hit-testing logic. The SDK's
+  /// `TapInteraction` is registered and dispatched natively inside the Mapbox view itself, bypassing
+  /// Flutter's touch pipeline entirely, which is why this is the reliable way to get taps at all.
+  ///
+  /// `context.point` is already the tapped geographic coordinate (no `coordinateForPixel`/pixel-unit
+  /// conversion needed — seecommit history for the earlier, abandoned pixel-based approach and the
+  /// cited SDK bug mapbox/mapbox-maps-flutter#347 it was working around). Hit radius is scaled from
+  /// the current zoom level (standard Web Mercator meters-per-pixel formula) so "tapped near the pin"
+  /// feels the same whether zoomed in or far out.
+  Future<void> _handleMapTapAtPoint(mb.Point point) async {
+    final map = _mapController;
+    if (map == null) return;
+    try {
+      final tapLat = point.coordinates.lat.toDouble();
+      final tapLng = point.coordinates.lng.toDouble();
+
+      final cameraState   = await map.getCameraState();
+      final metersPerPixel = 156543.03392 * math.cos(tapLat * math.pi / 180) /
+          math.pow(2, cameraState.zoom);
+      final hitRadiusMeters = metersPerPixel * 40; // ~40 logical px worth of tap tolerance
+
+      _Destination? best;
+      double bestDist = hitRadiusMeters;
+      for (final dest in _activeDestinations) {
+        final dist = _haversineMeters(tapLat, tapLng, dest.position.latitude, dest.position.longitude);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = dest;
+        }
+      }
+      debugPrint('[Map] tap at ($tapLat, $tapLng) → ${best?.name ?? "no destination within $hitRadiusMeters m"}');
+      if (!mounted) return;
+      if (best != null) {
+        _selectDestination(best);
+      } else {
+        _clearSelection();
+      }
+    } catch (e, st) {
+      debugPrint('[Map] _handleMapTapAtPoint failed: $e\n$st');
+    }
+  }
+
+  /// Great-circle distance in meters between two lat/lng points (haversine formula).
+  static double _haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+    const earthRadiusMeters = 6371000.0;
+    final dLat = (lat2 - lat1) * math.pi / 180;
+    final dLng = (lng2 - lng1) * math.pi / 180;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180) * math.cos(lat2 * math.pi / 180) *
+            math.sin(dLng / 2) * math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusMeters * c;
+  }
+
+  Future<void> _flyTo({
+    required LatLng target,
+    double? zoom,
+    double? tilt,
+    double? bearing,
+    int durationMs = 500,
+  }) async {
+    await _mapController?.flyTo(
+      mb.CameraOptions(
+        center:  mb.Point(coordinates: mb.Position(target.longitude, target.latitude)),
+        zoom:    zoom,
+        pitch:   tilt,
+        bearing: bearing,
+      ),
+      mb.MapAnimationOptions(duration: durationMs),
+    );
+  }
+
+  Future<void> _flyToBounds(List<LatLng> points, {double padding = 60}) async {
+    final map = _mapController;
+    if (map == null || points.isEmpty) return;
+    final coords = points
+        .map((p) => mb.Point(coordinates: mb.Position(p.longitude, p.latitude)))
+        .toList();
+    final camera = await map.cameraForCoordinates(
+      coords,
+      mb.MbxEdgeInsets(top: padding, left: padding, bottom: padding, right: padding),
+      null,
+      null,
+    );
+    await map.flyTo(camera, mb.MapAnimationOptions(duration: 600));
   }
 
   // Compute bearing (degrees) from LatLng a → b
@@ -682,12 +948,18 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     _selectedIcons.clear();
 
     setState(() {
-      _markers.removeWhere((m) => m.markerId.value != 'user_location');
+      _markers.clear();
     });
+    await _pointManager?.deleteAll();
+    // This deleteAll wipes the user-location annotation too (see `_syncMarkers`'s doc comment) —
+    // guard against the race where `_onMapCreated` already created it just before this ran.
+    _userAnnotation = null;
 
     // Stagger markers. Each destination's own real photo (gallery cover / bundled asset) is
     // loaded and painted into its pin when available; falls back to the plain category
     // icon-glyph pin (built by _buildCustomMarker with photo: null) when it isn't.
+    // Tap routing for these markers happens centrally via the native `mb.TapInteraction`
+    // registered in `_onMapCreated` (see `_handleMapTapAtPoint`'s doc comment).
     for (int i = 0; i < _activeDestinations.length; i++) {
       if (!mounted) return;
       final dest = _activeDestinations[i];
@@ -699,23 +971,50 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       _normalIcons[dest.id]   = icon;
       _selectedIcons[dest.id] = selectedIcon;
       if (!mounted) return;
+      final markerData = _MarkerData(
+        id:        dest.id,
+        position:  dest.position,
+        iconBytes: icon,
+      );
       setState(() {
-        _markers.add(Marker(
-          markerId: MarkerId(dest.id),
-          position: dest.position,
-          icon:     icon,
-          anchor:   const Offset(0.5, 0.92),
-          onTap:    () => _selectDestination(dest),
-        ));
+        _markers.add(markerData);
       });
+      await _addMarkerAnnotation(markerData);
     }
-    // Map starts clean — no full route on load
+    // Recreate the user-location dot if GPS had already resolved before this ran (the deleteAll
+    // above just wiped it) — otherwise it stays absent until the next GPS tick, which may be
+    // several seconds away on a slow fix.
+    final pos = _userPosition;
+    if (pos != null) await _updateUserMarker(pos);
+    // Map starts clean — no full route on load, UNLESS a destination was handed to us to jump
+    // straight into (Personal Transpo) — and GPS is also ready (see the helper below).
+    _maybeAutoSelectInitialDestination();
+  }
+
+  /// Fires the Personal Transpo deep-link auto-select (`widget.initialDestinationId`) once BOTH
+  /// the destination list and the device's live GPS fix are ready — whichever finishes last is
+  /// what actually triggers it; this is called from both places. Selecting before GPS resolves
+  /// would silently skip the real route draw (`_drawRouteToDestination` needs a known origin to
+  /// draw anything), which is exactly the bug this guards against.
+  void _maybeAutoSelectInitialDestination() {
+    final initialId = widget.initialDestinationId;
+    if (initialId == null || _initialSelectionDone) return;
+    if (_userPosition == null || _activeDestinations.isEmpty) return;
+    for (final d in _activeDestinations) {
+      if (d.id == initialId) {
+        _initialSelectionDone = true;
+        _selectDestination(d);
+        break;
+      }
+    }
   }
 
   // ── Per-destination route drawing ────────────────────────────────────────────
 
   /// Animates route polyline from user position / origin → [dest], then flies camera to fit.
   Future<void> _drawRouteToDestination(_Destination dest) async {
+    debugPrint('[Map] _drawRouteToDestination(${dest.name}) — GPS known: ${_userPosition != null}, '
+        'mapController ready: ${_mapController != null}, polylineManager ready: ${_polylineManager != null}');
     final List<LatLng> points = [];
 
     // A direct line is only drawn from the device's real GPS position. Without
@@ -728,129 +1027,177 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
 
     if (points.length < 2) {
       // No GPS: just bring the destination into view, without inventing a route.
-      await _mapController?.animateCamera(CameraUpdate.newLatLngZoom(dest.position, 13));
+      debugPrint('[Map] No GPS fix yet — skipping the route line, just centering on the destination.');
+      await _flyTo(target: dest.position, zoom: 13);
       return;
     }
     final seaStart = dest.category == _SpotCategory.island ? 1 : null;
+    final startPt  = points.first;
+
+    // Real, road-following route (Mapbox Directions). Only meaningful for land-reachable
+    // destinations — there is no "driving route" across open water, so island/boat destinations
+    // keep the existing straight + dashed sea-crossing approximation unchanged below.
+    // Falls back to the plain 2-point straight line (unchanged behavior) whenever no token is
+    // configured, there's no network, or Mapbox returns nothing usable — never throws, never
+    // blocks showing the destination.
+    List<LatLng> routePoints = points;
+    if (seaStart == null) {
+      final realRoute = await _directionsService.getDrivingRoute(
+        origin:      startPt,
+        destination: dest.position,
+      );
+      if (realRoute != null && mounted) routePoints = realRoute;
+    }
+    if (!mounted) return;
+    debugPrint('[Map] Drawing ${routePoints.length}-point route '
+        '(${seaStart != null ? "sea/island — straight line only" : routePoints.length > 2 ? "real Mapbox driving route" : "straight-line fallback (no real route available)"}).');
+
+    // The reveal animation steps through the route point-by-point; cap the number of animation
+    // frames (NOT the polyline's actual fidelity — the final line still uses every real point)
+    // so a real route with hundreds of points animates in roughly the same time as the old
+    // 2-point straight line did, instead of taking minutes.
+    const maxFrames = 48;
+    final frameIndices = routePoints.length <= maxFrames
+        ? List<int>.generate(routePoints.length, (i) => i + 1)
+        : List<int>.generate(
+            maxFrames, (i) => (((i + 1) * routePoints.length) / maxFrames).ceil());
 
     final List<LatLng> growing = [];
     setState(() {
       _polylines.clear();
       _currentRoutePoints = [];
-      _showNavChip = false;
     });
 
     // Step 1 — cinematic zoom to destination / route midpoint
-    final startPt = points.first;
     final bear = _bearing(startPt, dest.position);
-    await _mapController?.animateCamera(
-      CameraUpdate.newCameraPosition(CameraPosition(
-        target:  LatLng(
-          (startPt.latitude  + dest.position.latitude)  / 2,
-          (startPt.longitude + dest.position.longitude) / 2,
-        ),
-        zoom:    11.5,
-        tilt:    45.0,
-        bearing: bear,
-      )),
+    await _flyTo(
+      target: LatLng(
+        (startPt.latitude  + dest.position.latitude)  / 2,
+        (startPt.longitude + dest.position.longitude) / 2,
+      ),
+      zoom: 11.5,
+      tilt: 45.0,
+      bearing: bear,
     );
 
-    // Step 2 — animate route point by point
-    for (int i = 0; i < points.length; i++) {
-      await Future.delayed(const Duration(milliseconds: 90));
+    // Step 2 — animate the route into view, frame by frame (each frame reveals a growing prefix
+    // of the real route's points, so the full road shape ends up drawn, not just start/end).
+    // Mapbox's dash-pattern support isn't exposed on the simplified annotation API used here, so
+    // the sea leg below renders solid instead of dashed — still a visually distinct cyan layer,
+    // just without the dash texture Google Maps' Polyline had.
+    final frameDelayMs = (1200 / frameIndices.length).round().clamp(20, 90);
+    for (final targetLen in frameIndices) {
+      await Future.delayed(Duration(milliseconds: frameDelayMs));
       if (!mounted) return;
-      growing.add(points[i]);
+      growing
+        ..clear()
+        ..addAll(routePoints.sublist(0, targetLen));
 
-      // Decide land vs sea based on seaStart index
-      final isSea = seaStart != null && i >= seaStart;
-
-      setState(() {
-        _polylines.clear();
-        // Land portion — glow (wide, low alpha) + solid line
-        final landEnd = seaStart != null
-            ? math.min(growing.length, seaStart + 1)
-            : growing.length;
-        if (landEnd > 1) {
-          // Soft glow layer
-          _polylines.add(Polyline(
-            polylineId: const PolylineId('land_glow'),
-            points:     growing.sublist(0, landEnd),
-            color:      const Color(0xFF3B82F6).withValues(alpha: 0.22),
-            width:      14,
-            jointType:  JointType.round,
-            startCap:   Cap.roundCap,
-            endCap:     Cap.roundCap,
-          ));
-          // Core land line
-          _polylines.add(Polyline(
-            polylineId: const PolylineId('land'),
-            points:     growing.sublist(0, landEnd),
-            color:      const Color(0xFF1E40AF),
-            width:      6,
-            jointType:  JointType.round,
-            startCap:   Cap.roundCap,
-            endCap:     Cap.roundCap,
-          ));
-        }
-        // Sea portion — glow + dashed cyan
-        if (seaStart != null && growing.length > seaStart) {
-          final seaPts = growing.sublist(seaStart);
-          // Sea glow (wide, pulsing via _seaGlowAlpha)
-          _polylines.add(Polyline(
-            polylineId: const PolylineId('sea_glow'),
-            points:     seaPts,
-            color:      const Color(0xFF06B6D4)
-                .withValues(alpha: 0.12 + _seaGlowAlpha * 0.22),
-            width:      18,
-            jointType:  JointType.round,
-            startCap:   Cap.roundCap,
-            endCap:     Cap.roundCap,
-          ));
-          // Dashed cyan sea line
-          _polylines.add(Polyline(
-            polylineId: const PolylineId('sea'),
-            points:     seaPts,
-            color:      const Color(0xFF06B6D4),
-            width:      5,
-            patterns:   [PatternItem.dash(20), PatternItem.gap(10)],
-            startCap:   Cap.roundCap,
-            endCap:     Cap.roundCap,
-          ));
-        }
-        if (isSea) {} // suppress unused warning
-      });
+      _polylines.clear();
+      // Land portion — glow (wide, low alpha) + solid line
+      final landEnd = seaStart != null
+          ? math.min(growing.length, seaStart + 1)
+          : growing.length;
+      if (landEnd > 1) {
+        // Soft glow layer
+        _polylines.add(_PolylineData(
+          id:     'land_glow',
+          points: growing.sublist(0, landEnd),
+          color:  const Color(0xFF3B82F6).withValues(alpha: 0.22),
+          width:  14,
+        ));
+        // Core land line
+        _polylines.add(_PolylineData(
+          id:     'land',
+          points: growing.sublist(0, landEnd),
+          color:  const Color(0xFF1E40AF),
+          width:  6,
+        ));
+      }
+      // Sea portion — glow + cyan
+      if (seaStart != null && growing.length > seaStart) {
+        final seaPts = growing.sublist(seaStart);
+        // Sea glow (wide, pulsing via _seaGlowAlpha)
+        _polylines.add(_PolylineData(
+          id:     'sea_glow',
+          points: seaPts,
+          color:  const Color(0xFF06B6D4).withValues(alpha: 0.12 + _seaGlowAlpha * 0.22),
+          width:  18,
+        ));
+        // Cyan sea line
+        _polylines.add(_PolylineData(
+          id:     'sea',
+          points: seaPts,
+          color:  const Color(0xFF06B6D4),
+          width:  5,
+          dashed: true,
+        ));
+      }
+      await _syncPolylines();
     }
 
     if (!mounted) return;
 
-    // Step 3 — fit camera to route bounds
-    final bounds = _boundsFromLatLngs(points);
+    // Step 3 — "navigation" fly-through: chase the camera along the route itself (close zoom,
+    // steep tilt, bearing following the road's own heading at each point), the way Google/Waze
+    // lead you to a destination instead of just showing a line on an overview map. Falls back to
+    // going straight to the overview fit below if the route is too short to be worth flying
+    // through (e.g. no real Mapbox route was available, just the 2-point straight line).
+    if (routePoints.length > 2) {
+      await _flyThroughRoute(routePoints);
+      if (!mounted) return;
+    }
+
+    // Step 4 — fit camera to route bounds (the full real route's bounds when one was fetched,
+    // so a road that curves away from the straight line still ends up fully in view)
+    final bounds = _boundsFromLatLngs(routePoints);
     await Future.delayed(const Duration(milliseconds: 350));
     if (!mounted) return;
-    await _mapController?.animateCamera(
-      CameraUpdate.newLatLngBounds(bounds, 80),
-    );
+    await _flyToBounds(routePoints, padding: 80);
 
-    // Step 4 — tilt slightly for depth after fit
+    // Step 5 — tilt slightly for depth after fit
     await Future.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
     final midLat = (bounds.northeast.latitude  + bounds.southwest.latitude)  / 2;
     final midLng = (bounds.northeast.longitude + bounds.southwest.longitude) / 2;
-    _mapController?.animateCamera(
-      CameraUpdate.newCameraPosition(CameraPosition(
-        target:  LatLng(midLat, midLng),
-        zoom:    _hybridMode ? 12.5 : 12.0,
-        tilt:    _hybridMode ? 48.0 : 38.0,
-        bearing: bear * 0.4,
-      )),
+    await _flyTo(
+      target:  LatLng(midLat, midLng),
+      zoom:    _hybridMode ? 12.5 : 12.0,
+      tilt:    _hybridMode ? 48.0 : 38.0,
+      bearing: bear * 0.4,
     );
 
-    // Step 5 — show nav chip and start travel dot
+    // Step 6 — start the travel dot animation along the drawn route
     setState(() {
-      _currentRoutePoints = List.from(points);
-      _showNavChip        = true;
+      _currentRoutePoints = List.from(routePoints);
     });
     _routeTravelCtrl.repeat();
+  }
+
+  /// Chases the camera along [routePoints] at street level (steep tilt, close zoom, bearing
+  /// matching the road's own heading at each sampled point) — a short simulated "lead you there"
+  /// flythrough, the same effect a real turn-by-turn navigation app gives when you first pick a
+  /// destination, before settling back into the full-route overview. Samples down to a fixed
+  /// number of stops so a long real route doesn't take minutes to fly through; `animateCamera`'s
+  /// own (platform-controlled) transition plays out between each stop before the next is issued.
+  Future<void> _flyThroughRoute(List<LatLng> routePoints) async {
+    const maxStops = 10;
+    final stopIndices = routePoints.length <= maxStops
+        ? List<int>.generate(routePoints.length, (i) => i)
+        : List<int>.generate(
+            maxStops, (i) => ((i * (routePoints.length - 1)) / (maxStops - 1)).round());
+
+    for (int i = 0; i < stopIndices.length; i++) {
+      if (!mounted) return;
+      final idx    = stopIndices[i];
+      final isLast = i == stopIndices.length - 1;
+      final heading = isLast
+          ? _bearing(routePoints[stopIndices[i - 1]], routePoints[idx])
+          : _bearing(routePoints[idx], routePoints[stopIndices[i + 1]]);
+
+      await _flyTo(target: routePoints[idx], zoom: 17.2, tilt: 62.0, bearing: heading, durationMs: 420);
+      await Future.delayed(const Duration(milliseconds: 420));
+    }
   }
 
   /// Computes a tight LatLngBounds from a list of points.
@@ -876,38 +1223,32 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     if (_normalIcons.isEmpty) return;
     final hasSelection = selectedId != null;
     setState(() {
-      _markers.removeWhere((m) => m.markerId.value != 'user_location');
+      _markers.clear();
       for (final dest in _activeDestinations) {
         final isSelected = dest.id == selectedId;
         // Dim non-selected markers when one is active
         final alpha = hasSelection && !isSelected ? 0.38 : 1.0;
-        _markers.add(Marker(
-          markerId:  MarkerId(dest.id),
+        _markers.add(_MarkerData(
+          id:        dest.id,
           position:  dest.position,
-          icon:      isSelected
+          iconBytes: isSelected
               ? (_selectedIcons[dest.id] ?? _normalIcons[dest.id]!)
               : _normalIcons[dest.id]!,
-          anchor:    const Offset(0.5, 0.92),
           alpha:     alpha,
-          zIndexInt: isSelected ? 1 : 0,
-          onTap:     () => _selectDestination(dest),
+          zIndex:    isSelected ? 1 : 0,
         ));
       }
-
-      // Preserve User Location marker on map rebuild
-      if (_userPosition != null) {
-        _updateUserMarker(_userPosition!);
-      }
     });
+    _syncMarkers();
   }
 
-  void _selectDestination(_Destination dest) {
+  Future<void> _selectDestination(_Destination dest) async {
     HapticFeedback.mediumImpact();
     _applySelectedMarkerState(dest.id);
-    setState(() => _selectedDestination = dest);
-
-    // Draw per-destination animated route
-    _drawRouteToDestination(dest);
+    setState(() {
+      _selectedDestination    = dest;
+      _destinationCardVisible = false;
+    });
 
     // Build shared-transition payload for the hero image flow
     final payload = TransitionPayload.fromDestination(
@@ -915,36 +1256,91 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       name:       dest.name,
       imageAsset: dest.imageAsset,
     );
+    _pendingRoutePayload = payload;
 
-    // Show the destination as a centered, professional dialog (fade + scale in) —
-    // not a bottom sheet that slides up/down.
-    showGeneralDialog<void>(
-      context:            context,
-      barrierDismissible:  true,
-      barrierLabel:        'Dismiss',
-      barrierColor:        Colors.black.withValues(alpha: 0.55),
-      transitionDuration:  const Duration(milliseconds: 260),
-      pageBuilder: (_, _, _) => _DestinationModal(
-        destination:  dest,
-        onViewRoutes: () {
-          Navigator.of(context).pop();
-          context.push(
-            AppRouter.routeSelection,
-            extra: payload,
-          );
-        },
-      ),
-      transitionBuilder: (_, animation, _, child) {
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
-            child: child,
-          ),
+    // Draw the per-destination animated route FIRST, then reveal the floating card — the
+    // "lead you there" moment (road polyline reveal + flythrough) gets the tourist's full
+    // attention on its own instead of competing with the card for it. Resolves quickly when
+    // there's nothing to draw (e.g. no GPS fix yet), so the card still appears promptly then.
+    await _drawRouteToDestination(dest);
+    if (!mounted || _selectedDestination?.id != dest.id) return; // selection changed meanwhile
+
+    // Shown as a compact floating card (see `build()`'s Stack, `_destinationCardVisible`) — not a
+    // full-screen dialog. A full-screen barrier would sit on top of the map and hide the land/sea
+    // route polyline `_drawRouteToDestination` just drew; the floating card instead leaves most of
+    // the map visible around it. Tapping the map elsewhere (GoogleMap's onTap) or the card's own
+    // close button calls _clearSelection() to dismiss it — there is no dialog route to pop.
+    setState(() => _destinationCardVisible = true);
+
+    // F11 (Personal Transportation): only for the destination this screen was deep-linked to
+    // navigate to (not every ordinary map tap) — checks for a sea crossing and, if one exists,
+    // shows the boat leg's real fare/schedule plus EVERY advisory for this destination unfiltered
+    // (blocking or not — Personal mode has no alternative route to switch to, so hiding a
+    // blocking one here would be actively misleading instead of protective).
+    if (widget.initialDestinationId == dest.id) {
+      _maybeShowSeaCrossingInfo(dest);
+    }
+  }
+
+  Future<void> _maybeShowSeaCrossingInfo(_Destination dest) async {
+    if (dest.backendId == null) return;
+    try {
+      final seaInfo = await DestinationApiService().getSeaCrossingInfo(dest.backendId!);
+      if (!seaInfo.requiresSeaCrossing || !mounted) return;
+      final advisories = await AdvisoryApiService().getActiveAdvisories(destinationId: dest.backendId);
+      if (!mounted || _selectedDestination?.id != dest.id) return;
+      _showSeaCrossingSheet(seaInfo, advisories);
+    } catch (_) {
+      // Best-effort — Personal mode still works without this panel if the fetch fails.
+    }
+  }
+
+  /// F11 step 5: fetches a Mapbox static-image snapshot of the currently drawn route and opens
+  /// the OS share sheet so the tourist can save it to Photos/Files themselves — no gallery-write
+  /// permission needed, and the sheet works the same on Android and iOS.
+  Future<void> _downloadRouteImage() async {
+    if (_currentRoutePoints.length < 2 || _downloadingRouteImage) return;
+    setState(() => _downloadingRouteImage = true);
+    try {
+      final bytes = await _directionsService.getStaticRouteImage(points: _currentRoutePoints);
+      if (!mounted) return;
+      if (bytes == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not generate the route image. Check your connection and try again.')),
         );
-      },
-    ).then((_) => _clearSelection());
+        return;
+      }
+      final destName = _selectedDestination?.name ?? 'route';
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile.fromData(bytes, name: 'biliroute_$destName.png', mimeType: 'image/png')],
+        text: 'My BiliRoute to $destName',
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not generate the route image. Check your connection and try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _downloadingRouteImage = false);
+    }
+  }
+
+  void _showSeaCrossingSheet(SeaCrossingInfo seaInfo, List<TravelAdvisory> advisories) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      builder: (ctx) => _SeaCrossingSheet(seaInfo: seaInfo, advisories: advisories),
+    );
+  }
+
+  void _viewRoutesForSelected() {
+    final payload = _pendingRoutePayload;
+    if (payload == null) return;
+    _clearSelection();
+    context.push(AppRouter.routeSelection, extra: payload);
   }
 
   void _clearSelection() {
@@ -952,11 +1348,13 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     _routeTravelCtrl.stop();
     _routeTravelCtrl.reset();
     setState(() {
-      _selectedDestination = null;
+      _selectedDestination    = null;
+      _destinationCardVisible = false;
+      _pendingRoutePayload    = null;
       _polylines.clear();
-      _currentRoutePoints  = [];
-      _showNavChip         = false;
+      _currentRoutePoints     = [];
     });
+    _syncPolylines();
   }
 
   // ── Quick actions ────────────────────────────────────────────────────────────
@@ -966,14 +1364,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     setState(() => _locateActive = true);
 
     if (_userPosition != null) {
-      await _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: LatLng(_userPosition!.latitude, _userPosition!.longitude),
-            zoom: 15.2,
-            tilt: 30.0,
-          ),
-        ),
+      await _flyTo(
+        target: LatLng(_userPosition!.latitude, _userPosition!.longitude),
+        zoom: 15.2,
+        tilt: 30.0,
       );
     } else {
       await _initUserLocation(userInitiated: true);
@@ -997,30 +1391,9 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         await _animateRouteLines();
       } else {
         setState(() => _polylines.clear());
+        await _syncPolylines();
       }
     }
-  }
-
-  List<_RouteLeg> get _dynamicLegs {
-    if (_activeDestinations.isEmpty) return const [];
-    final List<_RouteLeg> legs = [];
-    final startName = _userPosition != null ? 'Your Location' : _activeDestinations.first.name;
-
-    for (int i = 0; i < _activeDestinations.length; i++) {
-      final fromName = i == 0 ? startName : _activeDestinations[i - 1].name;
-      final toDest = _activeDestinations[i];
-      final isSea = toDest.category == _SpotCategory.island;
-      legs.add(_RouteLeg(
-        from: fromName,
-        to: toDest.name,
-        transport: isSea ? 'Boat / Charter' : 'Multicab / Habal-habal',
-        duration: toDest.duration,
-        fare: toDest.fare,
-        icon: isSea ? Icons.sailing_rounded : Icons.airport_shuttle_rounded,
-        isSea: isSea,
-      ));
-    }
-    return legs;
   }
 
   List<LatLng> get _dynamicOverviewPoints {
@@ -1041,19 +1414,15 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       await Future.delayed(const Duration(milliseconds: 180));
       if (!mounted) return;
       growing.add(pts[i]);
-      setState(() {
-        _polylines
-          ..clear()
-          ..add(Polyline(
-            polylineId: const PolylineId('overview_route'),
-            points:     List.from(growing),
-            color:      const Color(0xFF1E40AF),
-            width:      5,
-            jointType:  JointType.round,
-            endCap:     Cap.roundCap,
-            startCap:   Cap.roundCap,
-          ));
-      });
+      _polylines
+        ..clear()
+        ..add(_PolylineData(
+          id:     'overview_route',
+          points: List.from(growing),
+          color:  const Color(0xFF1E40AF),
+          width:  5,
+        ));
+      await _syncPolylines();
     }
   }
 
@@ -1063,10 +1432,14 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     HapticFeedback.mediumImpact();
 
     final goingHybrid = !_hybridMode;
-    setState(() {
-      _hybridMode = goingHybrid;
-      _mapType    = goingHybrid ? MapType.hybrid : MapType.normal;
-    });
+    setState(() => _hybridMode = goingHybrid);
+    await _mapController?.setStyleURI(
+      goingHybrid ? mb.MapboxStyles.SATELLITE_STREETS : mb.MapboxStyles.STANDARD,
+    );
+    // Re-register marker style images — Mapbox clears custom style images on a style change, so
+    // the next sync after a style swap needs to re-add them instead of assuming they still exist.
+    _registeredStyleImages.clear();
+    await _syncMarkers();
 
     if (goingHybrid) {
       // Cinematic fly-in: tilt up, zoom slightly toward selected or island center
@@ -1080,47 +1453,31 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           : 15.0;
 
       // Step 1 — gentle zoom-to + tilt
-      await _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(CameraPosition(
-          target:  focusTarget,
-          zoom:    11.8,
-          tilt:    50.0,
-          bearing: bear * 0.35,
-        )),
-      );
+      await _flyTo(target: focusTarget, zoom: 11.8, tilt: 50.0, bearing: bear * 0.35);
 
       // Step 2 — after settling, slight pull-back for full island view
       await Future.delayed(const Duration(milliseconds: 900));
       if (!mounted) return;
-      _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(CameraPosition(
-          target:  LatLng(
-            focusTarget.latitude  - 0.02,
-            focusTarget.longitude + 0.01,
-          ),
-          zoom:    11.5,
-          tilt:    45.0,
-          bearing: bear * 0.25,
-        )),
+      await _flyTo(
+        target: LatLng(focusTarget.latitude - 0.02, focusTarget.longitude + 0.01),
+        zoom: 11.5,
+        tilt: 45.0,
+        bearing: bear * 0.25,
       );
     } else {
       // Return to clean planning view
-      _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(_initialCamera),
-      );
+      await _mapController?.flyTo(_initialCamera, mb.MapAnimationOptions(duration: 600));
     }
   }
 
   void _onExploreTap() {
     HapticFeedback.mediumImpact();
     // Zoom to fit all destinations with cinematic island sweep
-    _mapController?.animateCamera(
-      CameraUpdate.newCameraPosition(const CameraPosition(
-        target:  LatLng(11.6200, 124.3200),
-        zoom:    10.8,
-        tilt:    35.0,
-        bearing: 8.0,
-      )),
+    _flyTo(
+      target:  const LatLng(11.6200, 124.3200),
+      zoom:    10.8,
+      tilt:    35.0,
+      bearing: 8.0,
     );
   }
 
@@ -1133,26 +1490,15 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     return Scaffold(
       body: Stack(
         children: [
-          // ── 1. Google Map ──────────────────────────────────────────────────
+          // ── 1. Mapbox Map ──────────────────────────────────────────────────
           AnimatedOpacity(
             opacity:  _mapReady ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 800),
-            child: GoogleMap(
-              initialCameraPosition: _initialCamera,
-              onMapCreated:          _onMapCreated,
-              markers:               _markers,
-              polylines:             _polylines,
-              // Apply custom style only in planning mode (hybrid has satellite)
-              style:                 _hybridMode ? null : _mapStyleJson,
-              myLocationButtonEnabled: false,
-              zoomControlsEnabled:     false,
-              mapToolbarEnabled:       false,
-              compassEnabled:          true,
-              buildingsEnabled:        true,
-              tiltGesturesEnabled:     true,
-              rotateGesturesEnabled:   true,
-              mapType:                 _mapType,
-              onTap:                   (_) => _clearSelection(),
+            // Tap handling is wired natively via `mb.TapInteraction` in `_onMapCreated`, not a
+            // GestureDetector here — see `_handleMapTapAtPoint`'s doc comment for why.
+            child: mb.MapWidget(
+              styleUri:     mb.MapboxStyles.STANDARD,
+              onMapCreated: _onMapCreated,
             ),
           ),
 
@@ -1222,28 +1568,44 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
             ),
           ),
 
-          // ── 8. Navigation chip (appears after route is drawn) ───────────────
-          if (_showNavChip && _selectedDestination != null)
+          // ── 6b. F11 step 5 — download the drawn route as an image (Personal Transpo only) ──
+          if (widget.initialDestinationId != null && _currentRoutePoints.length >= 2)
             Positioned(
-              bottom: widget.navClearance + 180.h + 16.h,
-              left:  14.w,
-              right: 14.w,
-              child: _NavigationChip(
-                destination: _selectedDestination!,
-                onClose:     _clearSelection,
+              right: 12.w,
+              top:   140.h + 4 * 56.h, // stack below _QuickActions' 4 buttons
+              child: Material(
+                color: Colors.white,
+                shape: const CircleBorder(),
+                elevation: 3,
+                child: IconButton(
+                  tooltip: 'Download route as image',
+                  onPressed: _downloadingRouteImage ? null : _downloadRouteImage,
+                  icon: _downloadingRouteImage
+                      ? SizedBox(
+                          width: 18.sp, height: 18.sp,
+                          child: const CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(Icons.download_rounded, color: AppColors.primary, size: 20.sp),
+                ),
               ),
             ),
 
-          // ── 9. Bottom route summary panel ──────────────────────────────────
-          Positioned(
-            bottom: 0, left: 0, right: 0,
-            child: _BottomRoutePanel(
-              legs:         _dynamicLegs,
-              expanded:     _panelExpanded,
-              navClearance: widget.navClearance,
-              onToggle:     () => setState(() => _panelExpanded = !_panelExpanded),
+          // ── 7b. Floating destination card (compact — leaves the map + the route ─
+          //        polyline it just drew visible around it, unlike a full dialog) ─
+          // Waits for `_destinationCardVisible` (set once the route draw finishes — see
+          // `_selectDestination`) instead of showing the instant a destination is picked.
+          if (_selectedDestination != null && _destinationCardVisible)
+            Positioned(
+              left: 14.w,
+              right: 14.w,
+              top: 128.h, // just below the TopBar — leaves the rest of the map, and the route
+                          // polyline fitted into it, visible below the card
+              child: _DestinationModal(
+                destination:  _selectedDestination!,
+                onViewRoutes: _viewRoutesForSelected,
+                onClose:      _clearSelection,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -1678,158 +2040,6 @@ class _TravelDotPainter extends CustomPainter {
       old.progress != progress || old.routePoints != routePoints;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Navigation Chip — floating summary after route is drawn
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _NavigationChip extends StatelessWidget {
-  const _NavigationChip({
-    required this.destination,
-    required this.onClose,
-  });
-
-  final _Destination destination;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final dur    = destination.duration;
-    final fare   = destination.fare;
-    final hasSea = destination.category == _SpotCategory.island;
-
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 11.h),
-      decoration: BoxDecoration(
-        color:        Colors.white,
-        borderRadius: BorderRadius.circular(18.r),
-        boxShadow: [
-          BoxShadow(
-            color:      Colors.black.withValues(alpha: 0.18),
-            blurRadius: 24,
-            offset:     const Offset(0, 6),
-          ),
-        ],
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Route icon
-          Container(
-            width:  36.r,
-            height: 36.r,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1E3A8A), Color(0xFF0EA5E9)],
-              ),
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Icon(
-              hasSea ? Icons.sailing_rounded : Icons.navigation_rounded,
-              color: Colors.white,
-              size:  18.sp,
-            ),
-          ),
-          SizedBox(width: 12.w),
-
-          // Route text
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text('Current Location',
-                        style: TextStyle(
-                          fontSize:   11.sp,
-                          fontWeight: FontWeight.w700,
-                          color:      AppColors.textPrimary,
-                        )),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4.w),
-                      child: Icon(Icons.arrow_forward_rounded,
-                          size: 10.sp, color: AppColors.textSecondary),
-                    ),
-                    Flexible(
-                      child: Text(destination.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize:   11.sp,
-                            fontWeight: FontWeight.w800,
-                            color:      AppColors.primary,
-                          )),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 3.h),
-                Row(
-                  children: [
-                    Icon(Icons.access_time_rounded,
-                        size: 10.sp, color: AppColors.textSecondary),
-                    SizedBox(width: 3.w),
-                    Text(dur,
-                        style: TextStyle(
-                          fontSize: 9.5.sp,
-                          color:    AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        )),
-                    SizedBox(width: 10.w),
-                    Icon(Icons.payments_rounded,
-                        size: 10.sp, color: AppColors.accent),
-                    SizedBox(width: 3.w),
-                    Text(fare,
-                        style: TextStyle(
-                          fontSize:   9.5.sp,
-                          color:      AppColors.accent,
-                          fontWeight: FontWeight.w700,
-                        )),
-                    if (hasSea) ...[ 
-                      SizedBox(width: 8.w),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 6.w, vertical: 2.h),
-                        decoration: BoxDecoration(
-                          color:        const Color(0xFF06B6D4).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text('🌊 Sea',
-                            style: TextStyle(
-                              fontSize:   8.sp,
-                              fontWeight: FontWeight.w700,
-                              color:      const Color(0xFF0891B2),
-                            )),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Close button
-          GestureDetector(
-            onTap: onClose,
-            child: Container(
-              width:  28.r,
-              height: 28.r,
-              decoration: BoxDecoration(
-                color:        AppColors.divider.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Icon(Icons.close_rounded,
-                  size: 14.sp, color: AppColors.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    )
-        .animate()
-        .fade(duration: 350.ms)
-        .slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Quick actions panel
@@ -1969,12 +2179,14 @@ class _QuickBtn extends StatelessWidget {
 // Premium Destination Modal (bottom sheet)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Full-featured premium destination modal shown when a map marker is tapped.
-/// Presented via showGeneralDialog as a centered, fade+scale dialog card (no bottom-sheet
-/// slide), with an explicit close button since there is no drag-to-dismiss handle.
+/// Compact floating card shown when a map marker is tapped — placed via `Positioned` in the map
+/// screen's own Stack (near the top, below the TopBar), NOT a full-screen dialog. A full-screen
+/// dialog would sit on top of the map and hide the land/sea route polyline `_drawRouteToDestination`
+/// draws for the selected destination; this card instead leaves most of the map (and that polyline)
+/// visible around it, with an explicit close button since there is no barrier to tap outside of.
 ///
 /// Features:
-///   • Centered scrollable card, capped to a readable max width/height on tablets
+///   • Compact scrollable card, height-capped so the map stays visible beneath it
 ///   • Real destination photo header with gradient overlay
 ///   • Category badge + Hidden Gem badge + advisory chip
 ///   • Tourism highlights row (icons)
@@ -1986,9 +2198,11 @@ class _DestinationModal extends StatefulWidget {
   const _DestinationModal({
     required this.destination,
     required this.onViewRoutes,
+    required this.onClose,
   });
   final _Destination destination;
   final VoidCallback  onViewRoutes;
+  final VoidCallback  onClose;
 
   @override
   State<_DestinationModal> createState() => _DestinationModalState();
@@ -1998,6 +2212,7 @@ class _DestinationModalState extends State<_DestinationModal>
     with SingleTickerProviderStateMixin {
 
   bool _saved = false;
+  bool _collapsed = false;
   late final AnimationController _heartCtrl;
   late final Animation<double>   _heartScale;
 
@@ -2025,6 +2240,69 @@ class _DestinationModalState extends State<_DestinationModal>
     HapticFeedback.selectionClick();
     setState(() => _saved = !_saved);
     _heartCtrl.forward(from: 0);
+  }
+
+  void _toggleCollapsed() {
+    HapticFeedback.selectionClick();
+    setState(() => _collapsed = !_collapsed);
+  }
+
+  /// Always-visible header row — lets the tourist shrink the card down to just this bar (map +
+  /// route polyline fully visible beneath it) without losing the selection entirely, then bring
+  /// the full card back with the same tap. The existing X button (over the hero image, further
+  /// down) still fully dismisses the selection; this one just hides/shows the card's body.
+  Widget _buildHandleBar() {
+    return GestureDetector(
+      onTap:    _toggleCollapsed,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16.w, 12.h, 12.w, _collapsed ? 12.h : 2.h),
+        child: Row(
+          children: [
+            Container(
+              width:  8.r,
+              height: 8.r,
+              decoration: BoxDecoration(color: _cat.color, shape: BoxShape.circle),
+            ),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                _dest.name,
+                maxLines:  1,
+                overflow:  TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize:   13.sp,
+                  fontWeight: FontWeight.w800,
+                  color:      AppColors.textPrimary,
+                ),
+              ),
+            ),
+            SizedBox(width: 6.w),
+            Icon(
+              _collapsed
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              size:  18.sp,
+              color: AppColors.textSecondary,
+            ),
+            SizedBox(width: 4.w),
+            Text(
+              _collapsed ? 'Show' : 'Hide',
+              style: TextStyle(
+                fontSize:   10.5.sp,
+                fontWeight: FontWeight.w700,
+                color:      AppColors.textSecondary,
+              ),
+            ),
+            SizedBox(width: 12.w),
+            GestureDetector(
+              onTap: widget.onClose,
+              child: Icon(Icons.close_rounded, size: 18.sp, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -2146,35 +2424,46 @@ class _DestinationModalState extends State<_DestinationModal>
 
   @override
   Widget build(BuildContext context) {
-    final mediaSize = MediaQuery.of(context).size;
-    final maxWidth  = math.min(mediaSize.width - 32.w, 480.0);
-    final maxHeight = mediaSize.height * 0.86;
+    // Positioned by the parent (left/right insets, a fixed `top`) — this just needs to cap its own
+    // HEIGHT so most of the map (and the route polyline on it) stays visible below the card; width
+    // comes entirely from the parent's constraints.
+    final maxHeight = MediaQuery.of(context).size.height * 0.40;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
-        child: Material(
-          type:  MaterialType.transparency,
-          child: Container(
-            decoration: BoxDecoration(
-              color:        Colors.white,
-              borderRadius: BorderRadius.circular(28.r),
-              boxShadow: [
-                BoxShadow(
-                  color:      Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 40,
-                  offset:     const Offset(0, 16),
-                ),
-              ],
+    return Material(
+      type:  MaterialType.transparency,
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration: BoxDecoration(
+          color:        Colors.white,
+          borderRadius: BorderRadius.circular(24.r),
+          boxShadow: [
+            BoxShadow(
+              color:      Colors.black.withValues(alpha: 0.30),
+              blurRadius: 28,
+              offset:     const Offset(0, 10),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHandleBar(),
+            Flexible(
+              child: AnimatedSize(
+                duration:  const Duration(milliseconds: 260),
+                curve:     Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _collapsed
+                    ? const SizedBox(width: double.infinity)
+                    : Stack(
+          children: [
+            ListView(
+              shrinkWrap: true,
+              padding:    EdgeInsets.zero,
+              physics:    const BouncingScrollPhysics(),
               children: [
-                ListView(
-                  shrinkWrap: true,
-                  padding:    EdgeInsets.zero,
-                  physics:    const BouncingScrollPhysics(),
-                  children: [
 
               // ── Hero image ─────────────────────────────────────────────────
               Padding(
@@ -2182,7 +2471,7 @@ class _DestinationModalState extends State<_DestinationModal>
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20.r),
                   child: SizedBox(
-                    height: 200.h,
+                    height: 130.h,
                     width:  double.infinity,
                     child: Stack(
                       fit: StackFit.expand,
@@ -2647,7 +2936,7 @@ class _DestinationModalState extends State<_DestinationModal>
                   top:   12.h,
                   right: 12.w,
                   child: GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
+                    onTap: widget.onClose,
                     child: Container(
                       width:  36.r,
                       height: 36.r,
@@ -2660,10 +2949,12 @@ class _DestinationModalState extends State<_DestinationModal>
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
+          ],
+        ), // Stack
+              ), // AnimatedSize
+            ), // Flexible
+          ],
+        ), // Column
       ),
     );
   }
@@ -2750,296 +3041,6 @@ class _InfoTile extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Bottom route summary panel
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _BottomRoutePanel extends StatelessWidget {
-  const _BottomRoutePanel({
-    required this.legs,
-    required this.expanded,
-    required this.navClearance,
-    required this.onToggle,
-  });
-  final List<_RouteLeg> legs;
-  final bool            expanded;
-  final double          navClearance;
-  final VoidCallback    onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomPad = navClearance + 12.h;
-    final isDark    = Theme.of(context).brightness == Brightness.dark;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 380),
-      curve:    Curves.easeOutCubic,
-      decoration: BoxDecoration(
-        color:        isDark ? DarkColors.card : Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-        boxShadow: [
-          BoxShadow(
-            color:      Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-            blurRadius: 28,
-            offset:     const Offset(0, -6),
-          ),
-        ],
-        border: isDark ? Border.all(color: DarkColors.border, width: 1) : null,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag handle + header
-          GestureDetector(
-            onTap:     onToggle,
-            behavior:  HitTestBehavior.opaque,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 8.h),
-              child: Column(
-                children: [
-                  // Handle
-                  Container(
-                    width:  40.w,
-                    height: 4.h,
-                    decoration: BoxDecoration(
-                      color:        isDark ? DarkColors.divider : AppColors.divider,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  SizedBox(height: 10.h),
-                  Row(
-                    children: [
-                      // Transport icons
-                      Row(
-                        children: [
-                          _TransportIcon(
-                            icon:  Icons.airport_shuttle_rounded,
-                            color: isDark ? AppColors.oceanCyan : AppColors.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          _TransportIcon(
-                            icon:  Icons.two_wheeler_rounded,
-                            color: AppColors.warning,
-                          ),
-                          const SizedBox(width: 4),
-                          _TransportIcon(
-                            icon:  Icons.sailing_rounded,
-                            color: const Color(0xFF0891B2),
-                          ),
-                        ],
-                      ),
-                      SizedBox(width: 10.w),
-                      Expanded(
-                        child: Text('Route Summary',
-                            style: TextStyle(
-                              fontSize:   13.sp,
-                              fontWeight: FontWeight.w800,
-                              color:      isDark ? DarkColors.text : AppColors.textPrimary,
-                            )),
-                      ),
-                      // Total fare
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 10.w, vertical: 4.h),
-                        decoration: BoxDecoration(
-                          color:        AppColors.accent.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text('₱ 1,330–2,060',
-                            style: TextStyle(
-                              color:      AppColors.accent,
-                              fontSize:   10.sp,
-                              fontWeight: FontWeight.w700,
-                            )),
-                      ),
-                      SizedBox(width: 6.w),
-                      Icon(
-                        expanded
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_up_rounded,
-                        color: isDark ? DarkColors.subtext : AppColors.textSecondary,
-                        size:  18.sp,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Route legs list
-          AnimatedSize(
-            duration: const Duration(milliseconds: 380),
-            curve:    Curves.easeOutCubic,
-            child: SizedBox(
-              height: expanded ? 235.h : 88.h,
-              child: ListView.separated(
-                physics:          const BouncingScrollPhysics(),
-                padding:          EdgeInsets.fromLTRB(14.w, 0, 14.w, bottomPad),
-                itemCount:        legs.length,
-                separatorBuilder: (_, _) => SizedBox(height: 7.h),
-                itemBuilder: (_, i) => _LegTile(leg: legs[i], index: i),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ).animate().slideY(begin: 0.25, end: 0, delay: 400.ms, duration: 500.ms,
-        curve: Curves.easeOutCubic).fade(delay: 400.ms);
-  }
-}
-
-class _TransportIcon extends StatelessWidget {
-  const _TransportIcon({required this.icon, required this.color});
-  final IconData icon;
-  final Color    color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width:  22.r,
-      height: 22.r,
-      decoration: BoxDecoration(
-        color:        color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6.r),
-      ),
-      child: Icon(icon, color: color, size: 12.sp),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Route leg tile
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _LegTile extends StatelessWidget {
-  const _LegTile({required this.leg, required this.index});
-  final _RouteLeg leg;
-  final int       index;
-
-  Color get _color {
-    if (leg.isSea)                         return const Color(0xFF0891B2);
-    if (leg.transport.contains('Habal'))   return AppColors.warning;
-    if (leg.transport.contains('Multicab')) return AppColors.primary;
-    return AppColors.accentSoft;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color  = _color;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: EdgeInsets.all(10.r),
-      decoration: BoxDecoration(
-        color: leg.isSea
-            ? (isDark ? const Color(0xFF0C2434) : const Color(0xFFF0F9FF))
-            : (isDark ? DarkColors.elevated : Colors.white),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: leg.isSea
-              ? (isDark ? const Color(0xFF164E63) : const Color(0xFFBAE6FD))
-              : (isDark ? DarkColors.border : AppColors.divider),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width:  34.r,
-            height: 34.r,
-            decoration: BoxDecoration(
-              color:        color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Icon(leg.icon, color: color, size: 16.sp),
-          ),
-          SizedBox(width: 10.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(leg.from,
-                          overflow:  TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize:   11.sp,
-                            fontWeight: FontWeight.w700,
-                            color:      isDark ? DarkColors.text : AppColors.textPrimary,
-                          )),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4.w),
-                      child: Icon(Icons.arrow_forward_rounded,
-                          size: 11.sp, color: AppColors.textSecondary),
-                    ),
-                    Flexible(
-                      child: Text(leg.to,
-                          overflow:  TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize:   11.sp,
-                            fontWeight: FontWeight.w700,
-                            color:      color,
-                          )),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 1.h),
-                Row(
-                  children: [
-                    Text(leg.transport,
-                        style: TextStyle(
-                          fontSize: 9.5.sp,
-                          color:    AppColors.textSecondary,
-                        )),
-                    Text('  ·  ',
-                        style: TextStyle(
-                          fontSize: 9.5.sp,
-                          color:    AppColors.divider,
-                        )),
-                    Text(leg.duration,
-                        style: TextStyle(
-                          fontSize: 9.5.sp,
-                          color:    AppColors.textSecondary,
-                        )),
-                    if (leg.isSea) ...[
-                      SizedBox(width: 5.w),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 5.w, vertical: 1.h),
-                        decoration: BoxDecoration(
-                          color:        const Color(0xFF0891B2).withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text('🌊 Sea',
-                            style: TextStyle(
-                              fontSize:   8.sp,
-                              fontWeight: FontWeight.w700,
-                              color:      const Color(0xFF0891B2),
-                            )),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Text(leg.fare,
-              style: TextStyle(
-                color:      AppColors.accent,
-                fontSize:   10.sp,
-                fontWeight: FontWeight.w700,
-              )),
-        ],
-      ),
-    )
-        .animate(delay: (500 + index * 65).ms)
-        .fade(duration: 350.ms)
-        .slideX(begin: 0.05, end: 0);
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Error card
@@ -3068,7 +3069,11 @@ class _MapErrorCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.map_outlined, color: AppColors.warning, size: 48.sp),
+            SizedBox(
+              width:  72.w,
+              height: 72.w,
+              child: Lottie.asset(AppAssets.mapLottie, fit: BoxFit.contain),
+            ),
             SizedBox(height: 12.h),
             Text('Map could not load',
                 style: TextStyle(
@@ -3087,6 +3092,149 @@ class _MapErrorCard extends StatelessWidget {
                 height:   1.6,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── F11 — Personal Transportation sea-crossing panel ───────────────────────────
+
+/// Bottom sheet shown when Personal Transpo's deep-linked destination needs a sea crossing: the
+/// boat leg's real fare/schedule/provider from `getSeaCrossingInfo`, plus EVERY advisory for this
+/// destination — unfiltered, since Personal mode has no alternative route to fall back to.
+class _SeaCrossingSheet extends StatelessWidget {
+  const _SeaCrossingSheet({required this.seaInfo, required this.advisories});
+  final SeaCrossingInfo seaInfo;
+  final List<TravelAdvisory> advisories;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36.w, height: 4.h,
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+            ),
+            SizedBox(height: 16.h),
+            Row(
+              children: [
+                Icon(Icons.directions_boat_filled_rounded, color: AppColors.info, size: 22.sp),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    'This destination needs a sea crossing',
+                    style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+            if (seaInfo.portName != null) ...[
+              SizedBox(height: 4.h),
+              Text(
+                'Drive to ${seaInfo.portName}, then take a boat the rest of the way.',
+                style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary),
+              ),
+            ],
+            SizedBox(height: 16.h),
+            for (final leg in seaInfo.legs)
+              Container(
+                margin: EdgeInsets.only(bottom: 10.h),
+                padding: EdgeInsets.all(12.r),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(color: AppColors.info.withValues(alpha: 0.18)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${leg.fromName} → ${leg.toName}',
+                      style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                    ),
+                    SizedBox(height: 4.h),
+                    Row(
+                      children: [
+                        Text(leg.fareLabel,
+                            style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w800, color: AppColors.accent)),
+                        SizedBox(width: 10.w),
+                        Text('${leg.durationMinutes} min',
+                            style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                    if (leg.providerName != null) ...[
+                      SizedBox(height: 4.h),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(leg.providerName!,
+                                style: TextStyle(fontSize: 11.5.sp, color: AppColors.textSecondary),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                          if (leg.providerVerified) ...[
+                            SizedBox(width: 4.w),
+                            Icon(Icons.verified_rounded, size: 12.sp, color: AppColors.primary),
+                          ],
+                        ],
+                      ),
+                    ],
+                    if (leg.scheduleDepartureTimes != null && leg.scheduleDepartureTimes!.isNotEmpty) ...[
+                      SizedBox(height: 4.h),
+                      Text(
+                        'Departs: ${leg.scheduleDepartureTimes!.join(', ')}',
+                        style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            if (advisories.isNotEmpty) ...[
+              SizedBox(height: 4.h),
+              Text(
+                'Advisories',
+                style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              ),
+              SizedBox(height: 8.h),
+              for (final a in advisories)
+                Container(
+                  margin: EdgeInsets.only(bottom: 8.h),
+                  padding: EdgeInsets.all(10.r),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10.r),
+                    border: Border.all(color: AppColors.warning.withValues(alpha: 0.22)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 14.sp, color: AppColors.warning),
+                      SizedBox(width: 6.w),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(a.title,
+                                style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w700)),
+                            Text(a.message, style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ],
         ),
       ),

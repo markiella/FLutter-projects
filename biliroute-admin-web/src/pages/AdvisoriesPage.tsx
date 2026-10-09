@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { AlertTriangle, Plus, Search, RefreshCw, Edit2, PauseCircle, CheckCircle2, XCircle, Clock, AlertCircle } from 'lucide-react';
 import { advisoryAdminApi } from '../api/advisoryAdmin.api';
 import { AdvisoryFormModal } from '../components/advisories/AdvisoryFormModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { Advisory, AdvisorySeverity } from '../types';
 
 export const AdvisoriesPage: React.FC = () => {
@@ -14,6 +15,7 @@ export const AdvisoriesPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -66,6 +68,13 @@ export const AdvisoriesPage: React.FC = () => {
       return true;
     });
   }, [advisories, searchQuery, selectedCategory, selectedSeverity, selectedStatus]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedCategory, selectedSeverity, selectedStatus]);
+
+  const pageItems = useMemo(
+    () => filteredAdvisories.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredAdvisories, page],
+  );
 
   const handleOpenAddModal = () => {
     setEditingAdvisory(null);
@@ -289,7 +298,7 @@ export const AdvisoriesPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredAdvisories.map((a) => {
+              pageItems.map((a) => {
                 const isActionLoading = actionLoadingId === a._id;
                 const effDateStr = a.effectiveFrom ? new Date(a.effectiveFrom).toLocaleDateString() : 'N/A';
                 const expDateStr = a.expiresAt ? new Date(a.expiresAt).toLocaleDateString() : 'Indefinite';
@@ -342,6 +351,13 @@ export const AdvisoriesPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredAdvisories.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Advisory Form Modal */}
       <AdvisoryFormModal

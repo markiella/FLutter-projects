@@ -23,17 +23,23 @@ const generateOTP = () => {
  * "temp credentials" mechanism, and no plaintext password is ever produced
  * or transmitted for these accounts.
  */
+// A new code can be requested at most once per this many ms (F1 hardening) — independent of the
+// wrong-guess lockout, this throttles how often a fresh code can be MINTED/sent at all.
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+
+/** True if a code was sent too recently to send another one yet. */
+const isOtpResendThrottled = (user) =>
+  Boolean(user.otpLastSentAt && Date.now() - user.otpLastSentAt.getTime() < OTP_RESEND_COOLDOWN_MS);
+
 const triggerPasswordResetOtp = async (user) => {
+  if (isOtpResendThrottled(user)) return; // silently no-op — caller already returns its generic message
   const otp = generateOTP();
   const salt = await bcrypt.genSalt(10);
   user.otpHash = await bcrypt.hash(otp, salt);
   user.otpExpiresAt = new Date(Date.now() + (parseInt(process.env.OTP_EXPIRES_MINUTES) || 10) * 60 * 1000);
+  user.otpLastSentAt = new Date();
+  user.resetOtpAttempts(); // a freshly issued code gets a clean slate of guesses
   await user.save();
-
-  console.log(`\n======================================================`);
-  console.log(`📬 [PASSWORD SETUP OTP] Email: ${user.email}`);
-  console.log(`🔑 Verification Code: >>> ${otp} <<<`);
-  console.log(`======================================================\n`);
 
   await emailService.sendPasswordResetEmail(user.email, otp, user.fullName);
 };
@@ -67,14 +73,12 @@ exports.register = async (req, res, next) => {
       otpExpiresAt,
     });
 
+    user.otpLastSentAt = new Date();
+    await user.save();
+
     const token = generateToken(user._id);
 
-    console.log(`\n======================================================`);
-    console.log(`📬 [REGISTRATION OTP] Email: ${email}`);
-    console.log(`🔑 Verification Code: >>> ${otp} <<<`);
-    console.log(`======================================================\n`);
-
-    // Send real email via SMTP / Gmail
+    // Send real email via SMTP / Gmail (dev fallback logs the code only when no SMTP configured)
     await emailService.sendVerificationEmail(email, otp, fullName);
 
     res.status(201).json({
@@ -135,7 +139,7 @@ exports.login = async (req, res, next) => {
 exports.verifyEmail = async (req, res, next) => {
   try {
     const { otp } = req.body;
-    const user = await User.findById(req.userId).select('+otpHash +otpExpiresAt');
+    const user = await User.findById(req.userId).select('+otpHash +otpExpiresAt +otpAttempts +otpLockedUntil');
 
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
@@ -145,8 +149,16 @@ exports.verifyEmail = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Email is already verified' });
     }
 
+    if (user.isOtpLocked()) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many wrong codes. Try again in 15 minutes, or request a new one.',
+      });
+    }
+
     const isValidOtp = await user.compareOtp(otp);
     if (!isValidOtp) {
+      await user.recordFailedOtp();
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP code' });
     }
 
@@ -154,6 +166,7 @@ exports.verifyEmail = async (req, res, next) => {
     user.emailVerifiedAt = new Date();
     user.otpHash = null;
     user.otpExpiresAt = null;
+    user.resetOtpAttempts();
     await user.save();
 
     res.status(200).json({
@@ -168,7 +181,7 @@ exports.verifyEmail = async (req, res, next) => {
 
 exports.resendOtp = async (req, res, next) => {
   try {
-    const user = await User.findById(req.userId).select('+otpHash +otpExpiresAt');
+    const user = await User.findById(req.userId).select('+otpHash +otpExpiresAt +otpLastSentAt');
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
@@ -177,16 +190,20 @@ exports.resendOtp = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Email is already verified' });
     }
 
+    if (isOtpResendThrottled(user)) {
+      return res.status(429).json({
+        success: false,
+        message: 'A code was already sent recently. Please wait a moment before requesting another.',
+      });
+    }
+
     const otp = generateOTP();
     const salt = await bcrypt.genSalt(10);
     user.otpHash = await bcrypt.hash(otp, salt);
     user.otpExpiresAt = new Date(Date.now() + (parseInt(process.env.OTP_EXPIRES_MINUTES) || 10) * 60 * 1000);
+    user.otpLastSentAt = new Date();
+    user.resetOtpAttempts();
     await user.save();
-
-    console.log(`\n======================================================`);
-    console.log(`📬 [RESEND OTP] Email: ${user.email}`);
-    console.log(`🔑 Verification Code: >>> ${otp} <<<`);
-    console.log(`======================================================\n`);
 
     await emailService.sendVerificationEmail(user.email, otp, user.fullName);
 
@@ -202,21 +219,17 @@ exports.resendOtp = async (req, res, next) => {
 exports.forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+otpHash +otpExpiresAt');
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+otpHash +otpExpiresAt +otpLastSentAt +otpAttempts +otpLockedUntil');
 
-    if (!user) {
-      // Don't reveal account existence for security
-      return res.status(200).json({
-        success: true,
-        message: 'If the email exists in our system, a password reset OTP has been sent.',
-      });
+    // Same response whether the account exists, doesn't, or just hit the resend cooldown —
+    // varying the message by any of those cases would leak account existence/state.
+    if (user) {
+      await triggerPasswordResetOtp(user);
     }
-
-    await triggerPasswordResetOtp(user);
 
     res.status(200).json({
       success: true,
-      message: 'Password reset OTP sent to your email',
+      message: 'If the email exists in our system, a password reset OTP has been sent.',
     });
   } catch (error) {
     next(error);
@@ -226,14 +239,23 @@ exports.forgotPassword = async (req, res, next) => {
 exports.resetPassword = async (req, res, next) => {
   try {
     const { email, otp, newPassword } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash +otpHash +otpExpiresAt');
+    const user = await User.findOne({ email: email.toLowerCase() })
+      .select('+passwordHash +otpHash +otpExpiresAt +otpAttempts +otpLockedUntil');
 
     if (!user) {
       return res.status(400).json({ success: false, message: 'Invalid email or OTP' });
     }
 
+    if (user.isOtpLocked()) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many wrong codes. Try again in 15 minutes, or request a new one.',
+      });
+    }
+
     const isValidOtp = await user.compareOtp(otp);
     if (!isValidOtp) {
+      await user.recordFailedOtp();
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP code' });
     }
 
@@ -241,6 +263,7 @@ exports.resetPassword = async (req, res, next) => {
     user.passwordHash = await bcrypt.hash(newPassword, salt);
     user.otpHash = null;
     user.otpExpiresAt = null;
+    user.resetOtpAttempts();
     await user.save();
 
     res.status(200).json({

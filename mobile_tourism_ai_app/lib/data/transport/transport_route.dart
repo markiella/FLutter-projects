@@ -65,6 +65,29 @@ enum TransportType {
       this == TransportType.boat ||
       this == TransportType.boatCharter ||
       this == TransportType.ferry;
+
+  /// Standing, informational guidance per mode (F12) — always shown for every mode used in a
+  /// displayed route, never conditional on route data. Not from the database: this is static
+  /// traveler guidance, same for every route that uses the mode.
+  String? get tip {
+    switch (this) {
+      case TransportType.habalHabal:
+        return 'Fare is negotiable (pakyaw/pakyawan). Confirm the price with the driver before boarding.';
+      case TransportType.tricycle:
+        return 'A special/pakyaw trip (just for you) costs more than a shared ride. Confirm which one you\'re getting before boarding.';
+      case TransportType.boat:
+      case TransportType.boatCharter:
+      case TransportType.ferry:
+        return 'Sea conditions can change departure times. Confirm the schedule with the operator on the day of travel.';
+      case TransportType.multicab:
+      case TransportType.jeepney:
+      case TransportType.van:
+      case TransportType.bus:
+        return 'Boarding and drop-off points along the route are informal — ask the driver/conductor to confirm your stop.';
+      case TransportType.other:
+        return null;
+    }
+  }
 }
 
 // ── TransportRoute model ───────────────────────────────────────────────────────
@@ -89,6 +112,11 @@ class TransportRoute {
     this.departureInfo,
     this.arrivalInfo,
     this.rawMode,
+    this.fareIsNegotiable = false,
+    this.providerVerified = false,
+    this.providerContactNumber,
+    this.scheduleDepartureTimes,
+    this.scheduleOperatingDays,
   });
 
   /// Origin municipality or landmark.
@@ -131,6 +159,20 @@ class TransportRoute {
   /// Transport mode text exactly as sent by the backend (used when [type] is [TransportType.other]).
   final String? rawMode;
 
+  /// True for negotiated fares (e.g. habal-habal pakyaw) — [officialFare] still holds a
+  /// typical/reference amount, but [fareLabel] shows "Fare varies" instead when this is set.
+  final bool fareIsNegotiable;
+
+  /// True only when the backend's provider for this step has `verificationStatus: 'verified'`.
+  final bool providerVerified;
+
+  /// Only ever non-null when the provider has recorded consent to share it — the backend never
+  /// sends a contact number otherwise.
+  final String? providerContactNumber;
+
+  final List<String>? scheduleDepartureTimes;
+  final List<String>? scheduleOperatingDays;
+
   /// Factory constructor parsing backend embedded step JSON.
   factory TransportRoute.fromJson(Map<String, dynamic> json) {
     final modeStr = json['transportMode'] as String? ?? json['type'] as String? ?? '';
@@ -151,6 +193,11 @@ class TransportRoute {
       departureInfo: json['departureInfo'] as String?,
       arrivalInfo: json['arrivalInfo'] as String?,
       rawMode: modeStr,
+      fareIsNegotiable: json['fareIsNegotiable'] as bool? ?? false,
+      providerVerified: json['providerVerified'] as bool? ?? false,
+      providerContactNumber: json['providerContactNumber'] as String?,
+      scheduleDepartureTimes: (json['scheduleDepartureTimes'] as List?)?.map((e) => e.toString()).toList(),
+      scheduleOperatingDays: (json['scheduleOperatingDays'] as List?)?.map((e) => e.toString()).toList(),
     );
   }
 
@@ -181,7 +228,13 @@ class TransportRoute {
 
   // ── Derived helpers ─────────────────────────────────────────────────────────
 
-  String get fareLabel => '₱$officialFare';
+  /// "Fare varies" for a negotiated leg (e.g. habal-habal pakyaw), "Free" for a known ₱0 leg,
+  /// otherwise the fixed official amount. Never shows "₱0" for an unknown/negotiated fare.
+  String get fareLabel {
+    if (fareIsNegotiable) return 'Fare varies';
+    if (officialFare == 0) return 'Free';
+    return '₱$officialFare';
+  }
 
   String get durationLabel {
     if (durationMinutes < 60) return '$durationMinutes min';

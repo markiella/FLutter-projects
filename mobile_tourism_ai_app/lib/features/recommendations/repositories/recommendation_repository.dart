@@ -87,4 +87,45 @@ class TouristRecommendationRepository extends ChangeNotifier {
     notifyListeners();
     return _routes;
   }
+
+  /// The revised Commute flow's no-preference path (F9): asks the backend for every feasible
+  /// route, ranked shortest-time-first with no scoring/weights, instead of the weighted/ranked
+  /// `fetchRecommendations`. Stores the full list in the same `_routes`/status shape, so the
+  /// first entry is the best route and the rest are F10's alternatives — no separate query.
+  Future<List<RouteOption>> fetchDirectRoute({
+    required DestinationItem destination,
+    required String originName,
+    DateTime? travelDate,
+  }) async {
+    final seq = ++_requestSeq;
+    _status = RecommendationStatus.loading;
+    _routes = [];
+    _error = null;
+    _originName = originName;
+    _destinationId = destination.backendId;
+    _destinationName = destination.title;
+    _profile = 'recommended'; // not used by this path — kept for display-only fields' sake
+    notifyListeners();
+
+    try {
+      final backendId = destination.backendId;
+      if (backendId == null) {
+        throw ArgumentError('Destination has no backend id');
+      }
+      final remote = await _apiService.getRankedRoutes(
+        originName: originName,
+        destinationId: backendId,
+        travelDate: travelDate,
+      );
+      if (seq != _requestSeq) return remote; // a newer request superseded this one
+      _routes = remote.where((r) => r.segments.isNotEmpty).toList();
+      _status = _routes.isEmpty ? RecommendationStatus.empty : RecommendationStatus.success;
+    } catch (e) {
+      if (seq != _requestSeq) return const [];
+      _error = e;
+      _status = RecommendationStatus.error;
+    }
+    notifyListeners();
+    return _routes;
+  }
 }

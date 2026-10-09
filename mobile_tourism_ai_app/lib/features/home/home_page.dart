@@ -112,7 +112,7 @@ class _HomePageState extends State<HomePage> {
             if (destinationRepo.isUsingFallback)
               SliverToBoxAdapter(
                 child: SectionStateCard(
-                  icon:    Icons.cloud_off_rounded,
+                  isError: true,
                   message: l10n.offlineDataNotice,
                   onRetry: destinationRepo.fetchDestinations,
                 ),
@@ -212,8 +212,7 @@ class _HomePageState extends State<HomePage> {
             ),
             if (destinationRepo.isLoading && allDestinations.isEmpty)
               SliverToBoxAdapter(
-                child: SectionStateCard(
-                    icon: Icons.landscape_rounded, message: l10n.loading, isLoading: true),
+                child: SectionStateCard(message: l10n.loading, isLoading: true),
               )
             else if (results.isEmpty)
               SliverToBoxAdapter(

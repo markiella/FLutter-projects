@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 import 'package:provider/provider.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
@@ -56,7 +59,15 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
   bool          _originsLoading = false;
   Object?       _originsError;
 
-  late final RouteApiService _routeApi = widget.routeApi ?? RouteApiService();
+  /// Set only when `_origin` was auto-resolved from the device's live GPS fix (not the manual chip
+  /// picker) — drives the "Resolved from your location" banner + the live-location-to-starting-point
+  /// polyline preview. Cleared the moment the tourist picks a different origin manually.
+  NearestStartingPointResult? _gpsResolved;
+  LatLng?                     _userLatLng;
+  bool                        _resolvingLocation = false;
+
+  late final RouteApiService  _routeApi        = widget.routeApi ?? RouteApiService();
+  final LocationService       _locationService = LocationService();
 
   @override
   void initState() {
@@ -66,6 +77,42 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
     _loadOrigins();
     if (_origin != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fetchRoutes());
+    } else {
+      // No origin carried in from an earlier screen — try to resolve one from the tourist's live
+      // location. The manual chip picker (built from _origins) remains available immediately either
+      // way; this only pre-fills it when it succeeds, it never blocks the screen.
+      _resolveOriginFromGps();
+    }
+  }
+
+  /// Resolves the device's live GPS position to the nearest active municipal starting point. Silent,
+  /// best-effort: any failure (service off, permission denied, nothing in range, network error) just
+  /// leaves `_origin` null so the existing manual chip picker is the fallback — never surfaced as a
+  /// blocking error on this screen.
+  Future<void> _resolveOriginFromGps() async {
+    if (!mounted) return;
+    setState(() => _resolvingLocation = true);
+    try {
+      final locationResult = await _locationService.getCurrentPosition();
+      if (!locationResult.isSuccess || locationResult.position == null) return;
+      final pos = locationResult.position!;
+      if (!mounted) return;
+      final nearest = await _routeApi.getNearestStartingPoint(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+      );
+      if (!mounted || nearest == null) return;
+      setState(() {
+        _userLatLng  = LatLng(pos.latitude, pos.longitude);
+        _gpsResolved = nearest;
+        _origin      = nearest.name;
+        _selectedId  = null;
+      });
+      _fetchRoutes();
+    } catch (_) {
+      // Swallow — manual origin selection remains fully available.
+    } finally {
+      if (mounted) setState(() => _resolvingLocation = false);
     }
   }
 
@@ -99,18 +146,31 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
   }
 
   void _selectOrigin(String? o) {
-    setState(() { _origin = o; _selectedId = null; });
+    setState(() {
+      _origin = o;
+      _selectedId = null;
+      // A manual pick overrides/clears any GPS auto-resolution — the banner and polyline preview
+      // are only shown while the current origin actually came from GPS.
+      if (o != _gpsResolved?.name) _gpsResolved = null;
+    });
     _fetchRoutes();
   }
 
   void _proceed(RouteOption? selected) {
     final origin = _origin;
     if (selected == null || origin == null) return;
+    final gps = (_gpsResolved?.name == origin) ? _gpsResolved : null;
     // Forward payload (with destination + origin) to generating screen
     final payload = (widget.payload ?? TransitionPayload(
       destinationName: widget.destination,
       heroTag: 'dest_image_${widget.destination.toLowerCase().replaceAll(' ', '_')}',
-    )).copyWith(destinationName: widget.destination, originName: origin);
+    )).copyWith(
+      destinationName: widget.destination,
+      originName: origin,
+      originResolvedByGps: gps != null,
+      originLatitude: gps?.latitude,
+      originLongitude: gps?.longitude,
+    );
     context.push(AppRouter.generating, extra: payload);
   }
 
@@ -226,6 +286,42 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
   }
 
   Widget _buildOriginPicker(AppLocalizations l10n) {
+    final resolved = _gpsResolved;
+    // The manual chip picker (fallback) is ALWAYS available immediately — GPS resolution never hides
+    // or blocks it, it only ever adds a banner above it once/if it succeeds.
+    final chipPicker = _buildOriginChips(l10n);
+
+    final children = <Widget>[
+      if (_resolvingLocation && _origin == null) ...[
+        Row(
+          children: [
+            SizedBox(width: 14.w, height: 14.w, child: const CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                'Checking your location for the nearest starting point…',
+                style: TextStyle(fontSize: 11.5.sp, color: AppColors.textSecondary),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 10.h),
+      ],
+      if (resolved != null && _origin == resolved.name) ...[
+        _ResolvedOriginBanner(
+          resolved: resolved,
+          userLatLng: _userLatLng,
+          onChangeManually: () => _selectOrigin(null),
+        ),
+        SizedBox(height: 10.h),
+      ],
+      chipPicker,
+    ];
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+
+  Widget _buildOriginChips(AppLocalizations l10n) {
     if (_originsLoading && _origin == null) {
       return const LinearProgressIndicator();
     }
@@ -260,11 +356,11 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
   Widget _buildStateCard(AppLocalizations l10n, TouristRouteRepository repo) {
     if (_origin == null) {
       if (_originsLoading) {
-        return SectionStateCard(icon: Icons.route_rounded, message: l10n.loading, isLoading: true);
+        return SectionStateCard(message: l10n.loading, isLoading: true);
       }
       if (_originsError != null) {
         return SectionStateCard(
-            icon: Icons.cloud_off_rounded, message: l10n.serverUnreachable, onRetry: _loadOrigins);
+            isError: true, message: l10n.serverUnreachable, onRetry: _loadOrigins);
       }
       if (_origins != null && _origins!.isEmpty) {
         return SectionStateCard(icon: Icons.alt_route_rounded, message: l10n.routeOriginsEmpty);
@@ -272,11 +368,11 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
       return SectionStateCard(icon: Icons.pin_drop_outlined, message: l10n.routeChooseOrigin);
     }
     if (repo.isLoading) {
-      return SectionStateCard(icon: Icons.route_rounded, message: l10n.loading, isLoading: true);
+      return SectionStateCard(message: l10n.loading, isLoading: true);
     }
     if (repo.isUsingFallback && repo.errorMessage != null) {
       return SectionStateCard(
-          icon: Icons.cloud_off_rounded, message: l10n.serverUnreachable, onRetry: _fetchRoutes);
+          isError: true, message: l10n.serverUnreachable, onRetry: _fetchRoutes);
     }
     return SectionStateCard(
         icon: Icons.alt_route_rounded, message: l10n.routeNoneForOrigin(_origin!));
@@ -461,6 +557,132 @@ class _SourceBanner extends StatelessWidget {
         ],
       ),
     ).animate(delay: 150.ms).fade(duration: 400.ms);
+  }
+}
+
+// ── Resolved-origin banner (GPS → nearest starting point) ─────────────────────
+
+/// Shown when `_origin` was auto-resolved from the tourist's live GPS fix. Confirms which municipal
+/// starting point was matched, how far away it currently is, and — when the live fix is available —
+/// draws a small live-location-to-starting-point polyline preview, the same straight-line construction
+/// already used on the main map screen (map_preview_screen.dart's `_drawRouteToDestination`).
+class _ResolvedOriginBanner extends StatelessWidget {
+  const _ResolvedOriginBanner({
+    required this.resolved,
+    required this.userLatLng,
+    required this.onChangeManually,
+  });
+
+  final NearestStartingPointResult resolved;
+  final LatLng?                    userLatLng;
+  final VoidCallback               onChangeManually;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color:        AppColors.success.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14.r),
+        border:       Border.all(color: AppColors.success.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.my_location_rounded, color: AppColors.success, size: 16.sp),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    style: TextStyle(fontSize: 12.5.sp, color: AppColors.textPrimary),
+                    children: [
+                      const TextSpan(text: 'Resolved from your location: '),
+                      TextSpan(
+                        text: resolved.name,
+                        style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.success),
+                      ),
+                      TextSpan(text: ' · ${resolved.distanceKm.toStringAsFixed(1)} km away'),
+                    ],
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onChangeManually,
+                style: TextButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 6.w), minimumSize: Size.zero),
+                child: Text('Change', style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+          if (userLatLng != null && resolved.latitude != null && resolved.longitude != null) ...[
+            SizedBox(height: 10.h),
+            _OriginPolylinePreview(
+              userLatLng: userLatLng!,
+              startLatLng: LatLng(resolved.latitude!, resolved.longitude!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Small, non-interactive two-point map: tourist's live location → the resolved starting point.
+class _OriginPolylinePreview extends StatelessWidget {
+  const _OriginPolylinePreview({required this.userLatLng, required this.startLatLng});
+  final LatLng userLatLng;
+  final LatLng startLatLng;
+
+  @override
+  Widget build(BuildContext context) {
+    final userPoint  = mb.Point(coordinates: mb.Position(userLatLng.longitude, userLatLng.latitude));
+    final startPoint = mb.Point(coordinates: mb.Position(startLatLng.longitude, startLatLng.latitude));
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12.r),
+      child: SizedBox(
+        height: 120.h,
+        child: IgnorePointer( // preview only — the main map screen is where panning/zooming belongs
+          child: mb.MapWidget(
+            onMapCreated: (map) async {
+              // No pan/zoom gestures on this read-only preview — matches the old liteModeEnabled intent.
+              await map.gestures.updateSettings(mb.GesturesSettings(
+                rotateEnabled: false, scrollEnabled: false, pinchToZoomEnabled: false,
+                doubleTapToZoomInEnabled: false, quickZoomEnabled: false, pitchEnabled: false,
+              ));
+              final points = await map.annotations.createPointAnnotationManager();
+              await points.create(mb.PointAnnotationOptions(
+                geometry:  userPoint,
+                iconImage: 'marker-15',
+                iconColor: const Color(0xFF3B82F6).toARGB32(),
+                iconSize:  1.4,
+              ));
+              await points.create(mb.PointAnnotationOptions(
+                geometry:  startPoint,
+                iconImage: 'marker-15',
+                iconColor: AppColors.success.toARGB32(),
+                iconSize:  1.4,
+              ));
+              final lines = await map.annotations.createPolylineAnnotationManager();
+              await lines.create(mb.PolylineAnnotationOptions(
+                geometry:  mb.LineString(coordinates: [userPoint.coordinates, startPoint.coordinates]),
+                lineColor: AppColors.success.toARGB32(),
+                lineWidth: 3,
+              ));
+              await Future.delayed(const Duration(milliseconds: 200));
+              final camera = await map.cameraForCoordinates(
+                [userPoint, startPoint],
+                mb.MbxEdgeInsets(top: 40, left: 40, bottom: 40, right: 40),
+                null,
+                null,
+              );
+              await map.flyTo(camera, mb.MapAnimationOptions(duration: 400));
+            },
+          ),
+        ),
+      ),
+    );
   }
 }
 

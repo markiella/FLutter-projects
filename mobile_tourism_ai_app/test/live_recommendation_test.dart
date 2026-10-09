@@ -45,21 +45,32 @@ void main() {
     ApiConfig.customLanIp = 'localhost';
     final api = ApiClient();
 
-    // Real published destinations and the origins that really have routes.
+    // Real published destinations and the real municipal starting points (all 8 — most have no
+    // authored route yet, which is expected; only Naval does today). Try every origin against
+    // every destination until one pair actually has a route — fully data-driven, makes no
+    // assumption about which specific origin/destination combination currently has real data.
     final dests = await api.get('/destinations') as List;
     final origins = await RouteApiService().getAvailableOrigins();
     expect(origins, isNotEmpty);
-    final origin = origins.first;
 
-    // Find a destination that has a route from that origin (data-driven).
     final rec = RecommendationApiService();
+    String? origin;
     String? destId;
     Map<String, dynamic>? destJson;
-    for (final d in dests) {
-      final r = await rec.queryRecommendations(originName: origin, destinationId: d['_id'] as String);
-      if (r.isNotEmpty) { destId = d['_id'] as String; destJson = Map<String, dynamic>.from(d as Map); break; }
+    outer:
+    for (final o in origins) {
+      for (final d in dests) {
+        final r = await rec.queryRecommendations(originName: o, destinationId: d['_id'] as String);
+        if (r.isNotEmpty) {
+          origin = o;
+          destId = d['_id'] as String;
+          destJson = Map<String, dynamic>.from(d as Map);
+          break outer;
+        }
+      }
     }
-    expect(destId, isNotNull, reason: 'no destination with a route from $origin');
+    expect(destId, isNotNull, reason: 'no origin/destination pair has a route yet');
+    origin!;
 
     final routes = await rec.queryRecommendations(
         originName: origin, destinationId: destId!, preferenceProfile: 'recommended');

@@ -10,6 +10,7 @@ const { destinationValidation } = require('../validators/destination.validator')
 router.get('/', destController.getPublishedDestinations);
 router.get('/nearby', destController.getNearbyDestinations);
 router.get('/category/:category', destController.getDestinationsByCategory);
+router.get('/:id/sea-crossing', destController.getSeaCrossingInfo);
 router.get('/:slug', destController.getDestinationBySlug);
 
 // Admin-only endpoints

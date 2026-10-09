@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, MapPin } from 'lucide-react';
 import { destinationAdminApi } from '../../api/destinationAdmin.api';
 import { stakeholderApi } from '../../api/stakeholder.api';
@@ -87,7 +88,7 @@ export const AssignDestinationModal: React.FC<AssignDestinationModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed', inset: 0, backgroundColor: 'rgba(10, 46, 115, 0.5)', backdropFilter: 'blur(4px)',
@@ -183,6 +184,7 @@ export const AssignDestinationModal: React.FC<AssignDestinationModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

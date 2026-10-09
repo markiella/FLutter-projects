@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, CheckCircle2, XCircle, ClipboardList, UserCheck, ArrowRight, AlertTriangle } from 'lucide-react';
 import type { Destination, DestinationSubmission, User } from '../../types';
 
@@ -122,7 +123,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
   const isEdit = submission.submissionType === 'edit';
   const claim = submission.approvalClaim;
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed', inset: 0, backgroundColor: 'rgba(10, 46, 115, 0.5)', backdropFilter: 'blur(4px)',
@@ -284,6 +285,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

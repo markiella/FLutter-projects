@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { destinationAdminApi } from '../api/destinationAdmin.api';
 import { DestinationFormModal } from '../components/destinations/DestinationFormModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { Destination, PublicationStatus, VerificationStatus } from '../types';
 
 export const DestinationsPage: React.FC = () => {
@@ -27,6 +28,7 @@ export const DestinationsPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedVerification, setSelectedVerification] = useState<string>('all');
   const [selectedPublication, setSelectedPublication] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -80,6 +82,13 @@ export const DestinationsPage: React.FC = () => {
       return true;
     });
   }, [destinations, searchQuery, selectedCategory, selectedVerification, selectedPublication]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedCategory, selectedVerification, selectedPublication]);
+
+  const pageItems = useMemo(
+    () => filteredDestinations.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredDestinations, page],
+  );
 
   const handleOpenAddModal = () => {
     setEditingDestination(null);
@@ -335,7 +344,7 @@ export const DestinationsPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredDestinations.map((dest) => {
+              pageItems.map((dest) => {
                 const lng = dest.geoJson?.coordinates?.[0] ?? 'N/A';
                 const lat = dest.geoJson?.coordinates?.[1] ?? 'N/A';
                 const isActionLoading = actionLoadingId === dest._id;
@@ -421,6 +430,13 @@ export const DestinationsPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredDestinations.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Destination Add/Edit Modal */}
       <DestinationFormModal

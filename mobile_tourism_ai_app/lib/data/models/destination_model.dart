@@ -132,6 +132,7 @@ class DestinationItem {
     required this.province,
     required this.category,
     required this.rating,
+    this.ratingCount = 0,
     required this.imageAsset,
     required this.description,
     required this.categoryColor,
@@ -166,6 +167,10 @@ class DestinationItem {
   final String province;
   final String category;
   final double rating;
+
+  /// Number of visible reviews behind [rating] once real reviews exist (F18). 0 for a
+  /// destination with no reviews yet — [rating] in that case is still the legacy hand-set value.
+  final int ratingCount;
   final String imageAsset;
   final String description;
   final Color  categoryColor;
@@ -349,7 +354,13 @@ class DestinationItem {
       municipality: locationMap?['municipality'] as String? ?? json['municipality'] as String? ?? '',
       province: locationMap?['province'] as String? ?? json['province'] as String? ?? 'Biliran Province',
       category: categoryStr,
-      rating: (json['rating'] as num?)?.toDouble() ?? 4.5,
+      // F18: a real review-based average takes priority over the legacy hand-set `rating` once
+      // the destination has at least one visible review; falls back to the old field, then a
+      // neutral default, exactly as before for destinations nobody has reviewed yet.
+      rating: (json['ratingAverage'] as num?)?.toDouble() ??
+          (json['rating'] as num?)?.toDouble() ??
+          4.5,
+      ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 0,
       imageAsset: coverUrl,
       description: json['description'] as String? ?? '',
       categoryColor: _resolveCategoryColor(categoryStr),

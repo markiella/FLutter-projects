@@ -42,13 +42,20 @@ const auditLogSchema = new mongoose.Schema({
       'submitted_destination_submission',
       'approved_destination_submission',
       'rejected_destination_submission',
+      // ─── Starting points (Phase A) ────────────────────────────────────────
+      'created_starting_point',
+      'edited_starting_point',
+      'deactivated_starting_point',
+      // ─── Reviews (F18) ─────────────────────────────────────────────────────
+      'hid_review',
+      'unhid_review',
     ],
   },
 
   entityType: {
     type: String,
     required: true,
-    enum: ['destination', 'provider', 'route', 'schedule', 'advisory', 'field_survey', 'settings', 'user', 'destination_submission'],
+    enum: ['destination', 'provider', 'route', 'schedule', 'advisory', 'field_survey', 'settings', 'user', 'destination_submission', 'starting_point', 'review'],
   },
   entityId: { type: mongoose.Schema.Types.ObjectId, required: true },
   entityLabel: { type: String, default: '' }, // human-readable name

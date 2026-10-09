@@ -39,6 +39,20 @@ export interface GeoJsonPoint {
   coordinates: [number, number]; // [longitude, latitude]
 }
 
+export type StartingPointStatus = 'active' | 'inactive';
+
+/** One per municipality — the Commute GPS-snap target. `geoJson: null` = no coordinate yet. */
+export interface StartingPoint {
+  _id: string;
+  name: string; // must match the Route.originName strings it resolves to
+  municipality: string;
+  geoJson: GeoJsonPoint | null;
+  description: string;
+  status: StartingPointStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface OtherFee {
   label: string;
   amount: number;

@@ -6,9 +6,10 @@ const { restrictTo } = require('../middleware/role');
 const validate = require('../middleware/validate');
 const { listNotificationsValidation, notificationIdValidation } = require('../validators/notification.validator');
 
-// Admin and stakeholder accounts only (tourists have no notification feed). `protect` still rejects
+// Any logged-in account — tourists now have a notification feed too (F14: review replies,
+// favourite-destination advisories, route-availability alerts). `protect` still rejects
 // suspended accounts, so a suspended stakeholder cannot read notifications until reactivated.
-router.use(protect, restrictTo('admin', 'stakeholder'));
+router.use(protect, restrictTo('admin', 'stakeholder', 'tourist'));
 
 router.get('/', listNotificationsValidation, validate, notificationController.getNotifications);
 router.get('/unread-count', notificationController.getUnreadCount);

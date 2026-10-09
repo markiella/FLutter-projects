@@ -37,17 +37,6 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!--
-          ╔══════════════════════════════════════════════════════════╗
-          ║  GOOGLE MAPS API KEY — replace before building           ║
-          ║  1. Go to https://console.cloud.google.com               ║
-          ║  2. Enable "Maps SDK for Android"                        ║
-          ║  3. Create an API key and paste it below                 ║
-          ╚══════════════════════════════════════════════════════════╝
-        -->
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyCq0HYji6eBtDzdeVtekFe9kO_8oOySdTk" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

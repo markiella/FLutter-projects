@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Calendar, AlertCircle } from 'lucide-react';
 import { providerAdminApi } from '../../api/providerAdmin.api';
 import { routeAdminApi } from '../../api/routeAdmin.api';
@@ -155,7 +156,7 @@ export const ScheduleFormModal: React.FC<ScheduleFormModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -412,6 +413,7 @@ export const ScheduleFormModal: React.FC<ScheduleFormModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

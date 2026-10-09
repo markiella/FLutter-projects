@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle, AlertCircle } from 'lucide-react';
 import { destinationAdminApi } from '../../api/destinationAdmin.api';
 import { routeAdminApi } from '../../api/routeAdmin.api';
@@ -172,7 +173,7 @@ export const AdvisoryFormModal: React.FC<AdvisoryFormModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -426,6 +427,7 @@ export const AdvisoryFormModal: React.FC<AdvisoryFormModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

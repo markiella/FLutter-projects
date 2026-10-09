@@ -27,6 +27,19 @@ class EmailService {
   }
 
   /**
+   * F1 hardening: the raw code is only ever printed to the console as a DEV fallback, when no
+   * real SMTP transporter is configured — once real email delivery works, nothing sensitive
+   * should be sitting in server logs (acceptance scenario: "nothing is printed to the console").
+   */
+  logOtpForDev(label, toEmail, otp) {
+    if (this.transporter) return;
+    console.log(`\n======================================================`);
+    console.log(`📬 [${label} — DEV FALLBACK, no SMTP configured] Email: ${toEmail}`);
+    console.log(`🔑 Code: >>> ${otp} <<<`);
+    console.log(`======================================================\n`);
+  }
+
+  /**
    * Send 6-digit OTP email for account verification
    */
   async sendVerificationEmail(toEmail, otp, fullName = 'Tourist') {
@@ -62,10 +75,7 @@ class EmailService {
       </div>
     `;
 
-    console.log(`\n======================================================`);
-    console.log(`[EMAIL DISPATCH] Destination: ${toEmail}`);
-    console.log(`[EMAIL DISPATCH] Verification OTP: >>> ${otp} <<<`);
-    console.log(`======================================================\n`);
+    this.logOtpForDev('REGISTRATION OTP', toEmail, otp);
 
     if (this.transporter) {
       try {
@@ -111,10 +121,7 @@ class EmailService {
       </div>
     `;
 
-    console.log(`\n======================================================`);
-    console.log(`[EMAIL DISPATCH] Destination: ${toEmail}`);
-    console.log(`[EMAIL DISPATCH] Password Reset OTP: >>> ${otp} <<<`);
-    console.log(`======================================================\n`);
+    this.logOtpForDev('PASSWORD RESET OTP', toEmail, otp);
 
     if (this.transporter) {
       try {

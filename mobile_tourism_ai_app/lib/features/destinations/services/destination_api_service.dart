@@ -71,4 +71,80 @@ class DestinationApiService {
     }
     return [];
   }
+
+  /// GET /api/v1/destinations/:id/sea-crossing
+  /// F11 (Personal Transportation): detects whether this destination needs a sea crossing, from
+  /// real Commute route data — see the backend's doc comment on `getSeaCrossingInfo` for why
+  /// there's no dedicated port/sea-crossing field this reads directly.
+  Future<SeaCrossingInfo> getSeaCrossingInfo(String destinationId) async {
+    final response = await _apiClient.get('/destinations/$destinationId/sea-crossing');
+    if (response is Map<String, dynamic>) {
+      return SeaCrossingInfo.fromJson(response);
+    }
+    return const SeaCrossingInfo(requiresSeaCrossing: false, portName: null, legs: []);
+  }
+}
+
+/// A sea-crossing leg's fare/duration/provider info, surfaced from a real Commute `Route`'s boat
+/// step — see [DestinationApiService.getSeaCrossingInfo].
+class SeaCrossingLeg {
+  const SeaCrossingLeg({
+    required this.fromName,
+    required this.toName,
+    required this.transportMode,
+    required this.farePHP,
+    required this.fareIsNegotiable,
+    required this.durationMinutes,
+    this.providerName,
+    this.providerVerified = false,
+    this.providerContactNumber,
+    this.scheduleDepartureTimes,
+    this.scheduleOperatingDays,
+  });
+
+  final String fromName;
+  final String toName;
+  final String transportMode;
+  final int farePHP;
+  final bool fareIsNegotiable;
+  final int durationMinutes;
+  final String? providerName;
+  final bool providerVerified;
+  final String? providerContactNumber;
+  final List<String>? scheduleDepartureTimes;
+  final List<String>? scheduleOperatingDays;
+
+  String get fareLabel => fareIsNegotiable ? 'Fare varies' : '₱$farePHP';
+
+  factory SeaCrossingLeg.fromJson(Map<String, dynamic> json) => SeaCrossingLeg(
+        fromName: json['fromName'] as String? ?? '',
+        toName: json['toName'] as String? ?? '',
+        transportMode: json['transportMode'] as String? ?? '',
+        farePHP: (json['farePHP'] as num?)?.toInt() ?? 0,
+        fareIsNegotiable: json['fareIsNegotiable'] as bool? ?? false,
+        durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
+        providerName: json['providerName'] as String?,
+        providerVerified: json['providerVerified'] as bool? ?? false,
+        providerContactNumber: json['providerContactNumber'] as String?,
+        scheduleDepartureTimes: (json['scheduleDepartureTimes'] as List?)?.map((e) => e.toString()).toList(),
+        scheduleOperatingDays: (json['scheduleOperatingDays'] as List?)?.map((e) => e.toString()).toList(),
+      );
+}
+
+class SeaCrossingInfo {
+  const SeaCrossingInfo({required this.requiresSeaCrossing, required this.portName, required this.legs});
+
+  final bool requiresSeaCrossing;
+  final String? portName;
+  final List<SeaCrossingLeg> legs;
+
+  factory SeaCrossingInfo.fromJson(Map<String, dynamic> json) {
+    final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
+    final legsJson = data['legs'] as List?;
+    return SeaCrossingInfo(
+      requiresSeaCrossing: data['requiresSeaCrossing'] as bool? ?? false,
+      portName: data['portName'] as String?,
+      legs: legsJson?.whereType<Map<String, dynamic>>().map(SeaCrossingLeg.fromJson).toList() ?? const [],
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, UserPlus } from 'lucide-react';
 import { stakeholderApi, type CreateStakeholderPayload } from '../../api/stakeholder.api';
 
@@ -52,7 +53,7 @@ export const StakeholderFormModal: React.FC<StakeholderFormModalProps> = ({ isOp
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed', inset: 0, backgroundColor: 'rgba(10, 46, 115, 0.5)', backdropFilter: 'blur(4px)',
@@ -161,6 +162,7 @@ export const StakeholderFormModal: React.FC<StakeholderFormModalProps> = ({ isOp
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

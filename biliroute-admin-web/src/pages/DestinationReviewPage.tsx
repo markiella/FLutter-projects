@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, Search, CheckCircle2, XCircle, Clock, Eye, AlertCircle, PlusCircle, Pencil } from 'lucide-react';
 import { destinationSubmissionApi } from '../api/destinationSubmission.api';
 import { SubmissionReviewModal } from '../components/destinationReview/SubmissionReviewModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { Destination, DestinationSubmission, DestinationSubmissionStatus, User } from '../types';
 
 function destinationLabel(d: DestinationSubmission['destinationId']): string {
@@ -23,6 +24,7 @@ export const DestinationReviewPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<'all' | DestinationSubmissionStatus>('all');
+  const [page, setPage] = useState(1);
 
   const [selected, setSelected] = useState<DestinationSubmission | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -59,6 +61,13 @@ export const DestinationReviewPage: React.FC = () => {
       return true;
     });
   }, [submissions, searchQuery, selectedStatus]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedStatus]);
+
+  const pageItems = useMemo(
+    () => filtered.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filtered, page],
+  );
 
   // The list payload only carries a slim destination (_id, slug, name, status),
   // so a diff built from it would show every "current" value as missing. Fetch
@@ -198,7 +207,7 @@ export const DestinationReviewPage: React.FC = () => {
             ) : filtered.length === 0 ? (
               <tr><td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>No submissions match your search or filter.</td></tr>
             ) : (
-              filtered.map((s) => (
+              pageItems.map((s) => (
                 <tr key={s._id}>
                   <td>
                     <strong style={{ display: 'block', color: 'var(--text-primary)' }}>
@@ -236,6 +245,13 @@ export const DestinationReviewPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filtered.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       <SubmissionReviewModal
         key={selected?._id ?? 'closed'}

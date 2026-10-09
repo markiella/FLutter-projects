@@ -65,6 +65,7 @@ app.use('/api/v1/destinations', require('./src/routes/destination.routes'));
 app.use('/api/v1/routes', require('./src/routes/route.routes'));
 app.use('/api/v1/recommendations', require('./src/routes/recommendation.routes'));
 app.use('/api/v1/providers', require('./src/routes/provider.routes'));
+app.use('/api/v1/starting-points', require('./src/routes/startingPoint.routes'));
 app.use('/api/v1/schedules', require('./src/routes/schedule.routes'));
 app.use('/api/v1/advisories', require('./src/routes/advisory.routes'));
 app.use('/api/v1/field-surveys', require('./src/routes/fieldSurvey.routes'));
@@ -72,6 +73,7 @@ app.use('/api/v1/admin', require('./src/routes/admin.routes'));
 app.use('/api/v1/stakeholder', require('./src/routes/stakeholder.routes'));
 app.use('/api/v1/admin/destination-submissions', require('./src/routes/destinationSubmission.routes'));
 app.use('/api/v1/notifications', require('./src/routes/notification.routes'));
+app.use('/api/v1/reviews', require('./src/routes/review.routes'));
 
 // 404 Handler for undefined routes
 app.use('*', (req, res) => {

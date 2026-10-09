@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X, FileText, User, Calendar, ShieldCheck, HardDrive } from 'lucide-react';
 import type { AuditLog } from '../../types';
 
@@ -53,7 +54,7 @@ export const AuditLogDetailModal: React.FC<AuditLogDetailModalProps> = ({
   const sanitizedPrev = log.previousValue ? sanitizeObject(log.previousValue) : null;
   const sanitizedNew = log.newValue ? sanitizeObject(log.newValue) : null;
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -233,6 +234,7 @@ export const AuditLogDetailModal: React.FC<AuditLogDetailModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

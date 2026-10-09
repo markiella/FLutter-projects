@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,16 +7,18 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../data/providers/biliran_providers.dart';
 import '../../../data/providers/service_provider.dart';
 import '../../../widgets/ambient/ambient_particles.dart';
+import '../../reviews/widgets/reviews_section.dart';
+import '../widgets/transport_mode_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Destination Details Screen
@@ -173,6 +176,15 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
                     child: _SafetySection(item: item),
                   ),
                 ),
+
+                // 10. Reviews (F18)
+                if (item.backendId != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
+                      child: ReviewsSection(destinationId: item.backendId!),
+                    ),
+                  ),
 
                 // Bottom clearance for sticky bar
                 SliverToBoxAdapter(child: SizedBox(height: 110.h)),
@@ -400,7 +412,9 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
                             const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 14),
                             SizedBox(width: 3.w),
                             Text(
-                              item.rating.toStringAsFixed(1),
+                              item.ratingCount > 0
+                                  ? '${item.rating.toStringAsFixed(1)} (${item.ratingCount})'
+                                  : item.rating.toStringAsFixed(1),
                               style: TextStyle(color: Colors.white, fontSize: 12.sp, fontWeight: FontWeight.w700),
                             ),
                           ],
@@ -1144,18 +1158,21 @@ class _MiniMapSection extends StatefulWidget {
 }
 
 class _MiniMapSectionState extends State<_MiniMapSection> {
-  final Completer<GoogleMapController> _mapCompleter = Completer();
+  final Completer<mb.MapboxMap> _mapCompleter = Completer();
   final LocationService _locationService = LocationService();
   Position? _userPosition;
   StreamSubscription<Position>? _positionStreamSub;
+  mb.PointAnnotationManager?   _pointManager;
+  mb.PolylineAnnotationManager? _polylineManager;
+  mb.CircleAnnotationManager?  _circleManager;
 
   DestinationItem get item => widget.item;
 
-  LatLng get _destLoc => LatLng(item.lat, item.lng);
+  mb.Point get _destLoc => mb.Point(coordinates: mb.Position(item.lng, item.lat));
 
-  LatLng get _originLoc => _userPosition != null
-      ? LatLng(_userPosition!.latitude, _userPosition!.longitude)
-      : _kNavalTerminal;
+  mb.Point get _originLoc => _userPosition != null
+      ? mb.Point(coordinates: mb.Position(_userPosition!.longitude, _userPosition!.latitude))
+      : mb.Point(coordinates: mb.Position(_kNavalTerminal.longitude, _kNavalTerminal.latitude));
 
   String get _originName => _userPosition != null ? 'Your Location' : _kNavalTerminalName;
 
@@ -1173,8 +1190,8 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
           _userPosition = res.position;
         });
         if (_mapCompleter.isCompleted) {
-          final ctrl = await _mapCompleter.future;
-          _fitBounds(ctrl);
+          final map = await _mapCompleter.future;
+          await _renderAnnotations(map);
         }
       }
     } catch (_) {}
@@ -1184,6 +1201,9 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
         setState(() {
           _userPosition = pos;
         });
+        if (_mapCompleter.isCompleted) {
+          _mapCompleter.future.then((map) => _renderAnnotations(map));
+        }
       }
     });
   }
@@ -1191,27 +1211,81 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
   @override
   void dispose() {
     _positionStreamSub?.cancel();
-    _mapCompleter.future.then((ctrl) => ctrl.dispose());
     super.dispose();
   }
 
-  Future<void> _fitBounds(GoogleMapController ctrl) async {
-    final bounds = LatLngBounds(
-      southwest: LatLng(
-        _originLoc.latitude  < _destLoc.latitude  ? _originLoc.latitude  : _destLoc.latitude,
-        _originLoc.longitude < _destLoc.longitude ? _originLoc.longitude : _destLoc.longitude,
-      ),
-      northeast: LatLng(
-        _originLoc.latitude  > _destLoc.latitude  ? _originLoc.latitude  : _destLoc.latitude,
-        _originLoc.longitude > _destLoc.longitude ? _originLoc.longitude : _destLoc.longitude,
-      ),
-    );
+  /// Re-draws the origin/destination markers, the dashed-style preview line, and the two pulse
+  /// circles from the current `_originLoc`/`_destLoc`, then fits the camera to both. Mapbox's
+  /// annotation API is imperative (unlike Google Maps' declarative `markers:`/`polylines:` widget
+  /// props), so this has to be called explicitly whenever the origin moves (GPS first-fix, the
+  /// position stream, or the manual "locate me" tap) instead of happening automatically on rebuild.
+  Future<void> _renderAnnotations(mb.MapboxMap map) async {
+    final points    = _pointManager    ??= await map.annotations.createPointAnnotationManager();
+    final polylines = _polylineManager ??= await map.annotations.createPolylineAnnotationManager();
+    final circles   = _circleManager   ??= await map.annotations.createCircleAnnotationManager();
+    if (!mounted) return;
+
+    await points.deleteAll();
+    await polylines.deleteAll();
+    await circles.deleteAll();
+
+    await points.create(mb.PointAnnotationOptions(
+      geometry:  _originLoc,
+      iconImage: 'marker-15',
+      iconColor: const Color(0xFF3B82F6).toARGB32(),
+      iconSize:  1.6,
+      textField: _userPosition != null ? 'Your Location' : 'Naval Terminal',
+      textOffset: const [0, -2],
+      textColor: Colors.white.toARGB32(),
+      textHaloColor: Colors.black.toARGB32(),
+      textHaloWidth: 1.2,
+    ));
+    await points.create(mb.PointAnnotationOptions(
+      geometry:  _destLoc,
+      iconImage: 'marker-15',
+      iconColor: (item.isFieldVerified ? const Color(0xFF10B981) : const Color(0xFFEF4444)).toARGB32(),
+      iconSize:  1.6,
+      textField: item.title,
+      textOffset: const [0, -2],
+      textColor: Colors.white.toARGB32(),
+      textHaloColor: Colors.black.toARGB32(),
+      textHaloWidth: 1.2,
+    ));
+
+    await polylines.create(mb.PolylineAnnotationOptions(
+      geometry:  mb.LineString(coordinates: [_originLoc.coordinates, _destLoc.coordinates]),
+      lineColor: const Color(0xFF60A5FA).toARGB32(),
+      lineWidth: 3,
+    ));
+
+    await circles.create(mb.CircleAnnotationOptions(
+      geometry:          _originLoc,
+      circleRadius:      26,
+      circleColor:       const Color(0x223B82F6).toARGB32(),
+      circleStrokeColor: const Color(0xFF3B82F6).toARGB32(),
+      circleStrokeWidth: 2,
+    ));
+    await circles.create(mb.CircleAnnotationOptions(
+      geometry:          _destLoc,
+      circleRadius:      20,
+      circleColor:       (item.isFieldVerified ? const Color(0x2210B981) : const Color(0x22EF4444)).toARGB32(),
+      circleStrokeColor: (item.isFieldVerified ? const Color(0xFF10B981) : const Color(0xFFEF4444)).toARGB32(),
+      circleStrokeWidth: 2,
+    ));
+
+    await _fitBounds(map);
+  }
+
+  Future<void> _fitBounds(mb.MapboxMap map) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (mounted) {
-      await ctrl.animateCamera(
-        CameraUpdate.newLatLngBounds(bounds, 52),
-      );
-    }
+    if (!mounted) return;
+    final camera = await map.cameraForCoordinates(
+      [_originLoc, _destLoc],
+      mb.MbxEdgeInsets(top: 52, left: 52, bottom: 52, right: 52),
+      null,
+      null,
+    );
+    await map.flyTo(camera, mb.MapAnimationOptions(duration: 600));
   }
 
   Future<void> _onLocateMe() async {
@@ -1229,20 +1303,13 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
     }
     if (res.position != null && mounted) {
       setState(() => _userPosition = res.position);
-      final ctrl = await _mapCompleter.future;
-      _fitBounds(ctrl);
+      final map = await _mapCompleter.future;
+      await _renderAnnotations(map);
     }
   }
 
   void _navigateToRouteSelection(BuildContext context) {
-    context.push(
-      AppRouter.routeSelection,
-      extra: TransitionPayload(
-        destinationName: item.title,
-        heroTag:         item.heroTag,
-        imageAsset:      item.imageAsset,
-      ),
-    );
+    startNavigationFlow(context, item);
   }
 
   @override
@@ -1271,82 +1338,13 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
             ),
             child: Stack(
               children: [
-                GoogleMap(
-                  initialCameraPosition: CameraPosition(
-                    target: LatLng(
-                      (_originLoc.latitude  + _destLoc.latitude)  / 2,
-                      (_originLoc.longitude + _destLoc.longitude) / 2,
-                    ),
-                    zoom: 8.8,
-                  ),
-                  onMapCreated: (ctrl) {
-                    if (!_mapCompleter.isCompleted) _mapCompleter.complete(ctrl);
-                    _fitBounds(ctrl);
-                  },
-                  mapType:                 MapType.hybrid,
-                  myLocationButtonEnabled: false,
-                  zoomControlsEnabled:     false,
-                  compassEnabled:          false,
-                  rotateGesturesEnabled:   false,
-
-                  markers: {
-                    Marker(
-                      markerId:   const MarkerId('origin'),
-                      position:   _originLoc,
-                      icon:       BitmapDescriptor.defaultMarkerWithHue(
-                                    BitmapDescriptor.hueAzure),
-                      infoWindow: InfoWindow(
-                        title:   _userPosition != null ? '📍 Your Location' : '🚐 Naval Terminal',
-                        snippet: _userPosition != null ? 'Real-time device location' : 'Default origin point',
-                      ),
-                    ),
-                    Marker(
-                      markerId:   const MarkerId('destination'),
-                      position:   _destLoc,
-                      icon:       BitmapDescriptor.defaultMarkerWithHue(
-                                    item.isFieldVerified
-                                        ? BitmapDescriptor.hueGreen
-                                        : BitmapDescriptor.hueRed),
-                      infoWindow: InfoWindow(
-                        title:   item.title,
-                        snippet: item.isFieldVerified
-                            ? '✅ Field-verified coordinates'
-                            : 'Estimated location',
-                      ),
-                    ),
-                  },
-
-                  polylines: {
-                    Polyline(
-                      polylineId: const PolylineId('preview_route'),
-                      points:     [_originLoc, _destLoc],
-                      color:      const Color(0xFF60A5FA),
-                      width:      3,
-                      patterns:   [PatternItem.dash(22), PatternItem.gap(14)],
-                    ),
-                  },
-
-                  circles: {
-                    Circle(
-                      circleId:    const CircleId('origin_pulse'),
-                      center:      _originLoc,
-                      radius:      700,
-                      fillColor:   const Color(0x223B82F6),
-                      strokeColor: const Color(0xFF3B82F6),
-                      strokeWidth: 2,
-                    ),
-                    Circle(
-                      circleId:    const CircleId('dest_glow'),
-                      center:      _destLoc,
-                      radius:      500,
-                      fillColor:   item.isFieldVerified
-                          ? const Color(0x2210B981)
-                          : const Color(0x22EF4444),
-                      strokeColor: item.isFieldVerified
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFFEF4444),
-                      strokeWidth: 2,
-                    ),
+                mb.MapWidget(
+                  styleUri: mb.MapboxStyles.SATELLITE_STREETS, // closest Mapbox equivalent to MapType.hybrid
+                  onMapCreated: (map) async {
+                    if (!_mapCompleter.isCompleted) _mapCompleter.complete(map);
+                    await map.compass.updateSettings(mb.CompassSettings(enabled: false));
+                    await map.gestures.updateSettings(mb.GesturesSettings(rotateEnabled: false));
+                    await _renderAnnotations(map);
                   },
                 ),
 
@@ -1894,14 +1892,7 @@ class _RouteCard extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 14.h),
               child: GestureDetector(
-                onTap: () => context.push(
-                  '${AppRouter.routeSelection}?destination=${Uri.encodeComponent(item.title)}',
-                  extra: TransitionPayload(
-                    destinationName: item.title,
-                    heroTag:         item.heroTag,
-                    imageAsset:      item.imageAsset,
-                  ),
-                ),
+                onTap: () => startNavigationFlow(context, item),
                 child: Container(
                   padding: EdgeInsets.symmetric(vertical: 12.h),
                   decoration: BoxDecoration(
@@ -1992,14 +1983,7 @@ class _BottomBarState extends State<_BottomBar> {
   bool _pressed = false;
 
   void _navigate(BuildContext ctx) {
-    ctx.push(
-      AppRouter.routeSelection,
-      extra: TransitionPayload(
-        destinationName: widget.item.title,
-        heroTag:         widget.item.heroTag,
-        imageAsset:      widget.item.imageAsset,
-      ),
-    );
+    startNavigationFlow(ctx, widget.item);
   }
 
   @override

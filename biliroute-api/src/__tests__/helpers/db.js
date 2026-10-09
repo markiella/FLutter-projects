@@ -18,9 +18,20 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
 
 let mongod = null;
 
+/**
+ * Waits for every registered model's indexes (including `unique` ones) to finish building.
+ * `mongoose.connect()` alone doesn't guarantee this — index creation happens in the background
+ * per model on first use, so a test that calls `Model.create()` immediately after connecting can
+ * race ahead of a unique index actually existing yet, intermittently letting a duplicate through.
+ */
+async function waitForIndexes() {
+  await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
+}
+
 async function startStandalone() {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
+  await waitForIndexes();
 }
 
 /**
@@ -48,6 +59,7 @@ async function tryStartReplicaSet() {
   try {
     mongod = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     await mongoose.connect(mongod.getUri());
+    await waitForIndexes();
     return { ok: true };
   } catch (error) {
     mongod = null;

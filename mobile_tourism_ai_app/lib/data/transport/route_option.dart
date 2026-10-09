@@ -55,6 +55,8 @@ class RouteOption {
     this.numberOfTransfers,
     this.safetyStatus,
     this.availabilityNote,
+    this.fareIsVariable = false,
+    this.advisories = const [],
   });
 
   final String           id;
@@ -74,6 +76,15 @@ class RouteOption {
   final int?    numberOfTransfers;     // Route.numberOfTransfers
   final String? safetyStatus;          // safe | caution | warning | unsafe
   final String? availabilityNote;
+
+  /// True when any step's fare is negotiated — [totalFareLabel] shows "Fare varies" instead of a
+  /// summed number, since a negotiated leg has no fixed amount to add up.
+  final bool fareIsVariable;
+
+  /// Non-blocking advisories attached to this route (title/message/severity/category — whatever
+  /// the backend's populated `activeAdvisoryIds` sent). Blocking (Critical) advisories never reach
+  /// here at all — the backend already excludes any route affected by one before this point.
+  final List<Map<String, dynamic>> advisories;
 
   /// Factory constructor parsing backend Route document JSON.
   factory RouteOption.fromJson(Map<String, dynamic> json) {
@@ -110,6 +121,11 @@ class RouteOption {
       numberOfTransfers: (json['numberOfTransfers'] as num?)?.toInt(),
       safetyStatus: json['safetyStatus'] as String?,
       availabilityNote: json['availabilityNote'] as String?,
+      fareIsVariable: json['fareIsVariable'] as bool? ?? false,
+      advisories: (json['activeAdvisoryIds'] as List?)
+              ?.whereType<Map<String, dynamic>>()
+              .toList() ??
+          const [],
     );
   }
 
@@ -144,7 +160,11 @@ class RouteOption {
   int get transfers =>
       numberOfTransfers ?? (segments.isEmpty ? 0 : segments.length - 1);
 
-  String get totalFareLabel => '₱$totalFare';
+  String get totalFareLabel {
+    if (fareIsVariable) return 'Fare varies';
+    if (totalFare == 0) return 'Free';
+    return '₱$totalFare';
+  }
 
   String get totalDurationLabel {
     final h = totalDurationMinutes ~/ 60;

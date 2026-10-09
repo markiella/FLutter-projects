@@ -3,8 +3,10 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
@@ -17,6 +19,7 @@ import '../../destinations/repositories/destination_repository.dart';
 import '../../home/widgets/section_state_card.dart';
 import '../../map/route_destination_map_screen.dart';
 import '../../recommendations/repositories/recommendation_repository.dart';
+import '../../routes/services/route_api_service.dart';
 import 'route_display.dart';
 
 /// Theme-aware colours for this screen (light / dark / high contrast).
@@ -80,9 +83,20 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulseCtrl;
 
+  /// F6 "no route" recovery: set when the tourist picks a different starting point from the
+  /// reachable-alternatives list after their original/suggested one had no route here. Overrides
+  /// the payload's origin for every use on this screen — re-requesting under the new origin is
+  /// `_switchOrigin`'s job, not this getter's.
+  String? _overrideOrigin;
+
   String? get _origin {
-    final o = widget.payload?.originName;
+    final o = _overrideOrigin ?? widget.payload?.originName;
     return (o == null || o.isEmpty) ? null : o;
+  }
+
+  void _switchOrigin(String newOrigin) {
+    setState(() => _overrideOrigin = newOrigin);
+    _request(force: true);
   }
 
   String? get _destName => widget.payload?.destinationName;
@@ -117,9 +131,20 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     }
     final dest = context.read<TouristDestinationRepository>().findByName(name);
     if (dest == null) return; // never substitute another destination
-    final profile = AuthRepository.instance.isLoggedIn
-        ? AuthRepository.instance.currentSession.preferenceProfile
-        : 'recommended';
+    if (widget.payload?.useDirectRoute ?? false) {
+      // Retrying must stay on the no-preference path — falling through to the scored
+      // `fetchRecommendations` here would silently reintroduce ranking on a retry.
+      rec.fetchDirectRoute(
+        destination: dest,
+        originName: origin,
+        travelDate: widget.payload?.travelDate,
+      );
+      return;
+    }
+    final profile = widget.payload?.preferenceProfile ??
+        (AuthRepository.instance.isLoggedIn
+            ? AuthRepository.instance.currentSession.preferenceProfile
+            : 'recommended');
     rec.fetchRecommendations(
       destination: dest,
       originName: origin,
@@ -162,6 +187,8 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                 imageAsset: imageAsset,
                 destName: destName,
                 route: best,
+                origin: origin,
+                travelDate: widget.payload?.travelDate,
               ),
             ),
             if (best == null)
@@ -175,6 +202,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                     destName,
                     matches,
                     destKnown,
+                    destItem,
                   ),
                 ),
               )
@@ -198,6 +226,20 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                   child: _FareBreakdownCard(route: best),
                 ),
               ),
+              if (best.advisories.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
+                    child: _AdvisoriesCard(advisories: best.advisories),
+                  ),
+                ),
+              if (_tipsFor(best).isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
+                    child: _TipsCard(tips: _tipsFor(best)),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 8.h),
@@ -244,6 +286,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     String destName,
     bool matches,
     bool destKnown,
+    DestinationItem? destItem,
   ) {
     if (origin == null) {
       return _stateWithBack(
@@ -263,20 +306,37 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
         rec.status == RecommendationStatus.loading ||
         rec.status == RecommendationStatus.idle) {
       return SectionStateCard(
-        icon: Icons.route_rounded,
         message: l10n.itineraryLoading,
         isLoading: true,
       );
     }
     if (rec.status == RecommendationStatus.empty) {
-      return _stateWithBack(
-        l10n,
-        Icons.alt_route_rounded,
-        l10n.itineraryEmpty(origin, destName),
+      final destId = destItem?.backendId;
+      return Column(
+        children: [
+          SectionStateCard(
+            icon: Icons.alt_route_rounded,
+            message: l10n.itineraryEmpty(origin, destName),
+          ),
+          if (destId != null)
+            Padding(
+              padding: EdgeInsets.only(top: 12.h),
+              child: _NoRouteFallback(
+                destinationId: destId,
+                excludeOrigin: origin,
+                onPick: _switchOrigin,
+              ),
+            ),
+          TextButton(
+            onPressed: () => context.pop(),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: Text(l10n.goBack),
+          ),
+        ],
       );
     }
     return SectionStateCard(
-      icon: Icons.cloud_off_rounded,
+      isError: true,
       message: rec.isOffline ? l10n.serverUnreachable : l10n.itineraryError,
       onRetry: () => _request(force: true),
     );
@@ -313,6 +373,18 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
       notes.add('${l10n.advisoryCatSafety}: $safety');
     }
     return notes;
+  }
+
+  /// Standing per-mode tips (F12) for every distinct transport type used in this route — always
+  /// shown, not conditional on anything in the route data itself.
+  List<String> _tipsFor(RouteOption r) {
+    final seen = <String>{};
+    final tips = <String>[];
+    for (final s in r.segments) {
+      final tip = s.type.tip;
+      if (tip != null && seen.add(s.type.label)) tips.add(tip);
+    }
+    return tips;
   }
 
   Widget _buildSummaryRow(
@@ -421,6 +493,8 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     required String imageAsset,
     required String destName,
     required RouteOption? route,
+    String? origin,
+    DateTime? travelDate,
   }) {
     final l10n = AppLocalizations.of(context)!;
     final source = route?.segments.first.fareSource;
@@ -520,13 +594,26 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    route == null ? destName : route.routeSummary,
+                    route == null
+                        ? (origin != null ? '$origin → $destName' : destName)
+                        : route.routeSummary,
                     style: TextStyle(
                       fontSize: 13.sp,
                       color: Colors.white.withValues(alpha: 0.92),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                  if (travelDate != null) ...[
+                    SizedBox(height: 2.h),
+                    Text(
+                      _formatTravelDate(travelDate),
+                      style: TextStyle(
+                        fontSize: 11.5.sp,
+                        color: Colors.white.withValues(alpha: 0.75),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                   if (source != null && source.isNotEmpty) ...[
                     SizedBox(height: 10.h),
                     Container(
@@ -618,6 +705,218 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
         ),
       ),
       animIndex: 0,
+    );
+  }
+}
+
+// ── F6 "no route from {start}" recovery list ───────────────────────────────────
+
+/// Shown under the empty-result message: active starting points that DO have a route to this
+/// destination, nearest first. The app never auto-switches the tourist's origin — this just
+/// gives them real alternatives to tap; picking one re-requests under that origin via [onPick].
+class _NoRouteFallback extends StatefulWidget {
+  const _NoRouteFallback({
+    required this.destinationId,
+    required this.excludeOrigin,
+    required this.onPick,
+  });
+  final String destinationId;
+  final String excludeOrigin;
+  final void Function(String origin) onPick;
+
+  @override
+  State<_NoRouteFallback> createState() => _NoRouteFallbackState();
+}
+
+class _NoRouteFallbackState extends State<_NoRouteFallback> {
+  final RouteApiService _routeApi = RouteApiService();
+  final LocationService _locationService = LocationService();
+  List<NearestStartingPointResult>? _results;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final locationResult = await _locationService.getCurrentPosition();
+      final pos = locationResult.position;
+      final results = await _routeApi.getReachableStartingPoints(
+        latitude: pos?.latitude ?? 0,
+        longitude: pos?.longitude ?? 0,
+        destinationId: widget.destinationId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _results = results.where((r) => r.name != widget.excludeOrigin).toList();
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: SizedBox(
+          width: 20, height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    final results = _results;
+    if (results == null || results.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color: _Pal(context).card,
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(color: _Pal(context).line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Try a different starting point:',
+            style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700, color: _Pal(context).text),
+          ),
+          SizedBox(height: 8.h),
+          for (final r in results)
+            Padding(
+              padding: EdgeInsets.only(bottom: results.last == r ? 0 : 6.h),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10.r),
+                  onTap: () => widget.onPick(r.name),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 8.w),
+                    child: Row(
+                      children: [
+                        Icon(Icons.place_outlined, size: 16.sp, color: AppColors.primary),
+                        SizedBox(width: 8.w),
+                        Expanded(
+                          child: Text(r.name, style: TextStyle(fontSize: 12.5.sp, fontWeight: FontWeight.w600)),
+                        ),
+                        Text(
+                          '${r.distanceKm.toStringAsFixed(1)} km',
+                          style: TextStyle(fontSize: 11.sp, color: _Pal(context).sub),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Tips (F12 — standing per-mode guidance) ───────────────────────────────────
+
+class _TipsCard extends StatelessWidget {
+  const _TipsCard({required this.tips});
+  final List<String> tips;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color: AppColors.info.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: AppColors.info.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final t in tips)
+            Padding(
+              padding: EdgeInsets.only(bottom: tips.last == t ? 0 : 6.h),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline_rounded, size: 14.sp, color: AppColors.info),
+                  SizedBox(width: 6.w),
+                  Expanded(
+                    child: Text(
+                      t,
+                      style: TextStyle(fontSize: 11.5.sp, height: 1.4, color: _Pal(context).text),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Advisories (F12 — non-blocking; a blocking one already removed the route) ─────────────────
+
+class _AdvisoriesCard extends StatelessWidget {
+  const _AdvisoriesCard({required this.advisories});
+  final List<Map<String, dynamic>> advisories;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12.r),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final a in advisories)
+            Padding(
+              padding: EdgeInsets.only(bottom: advisories.last == a ? 0 : 8.h),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 14.sp, color: AppColors.warning),
+                  SizedBox(width: 6.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if ((a['title'] as String?)?.isNotEmpty ?? false)
+                          Text(
+                            a['title'] as String,
+                            style: TextStyle(
+                              fontSize: 11.5.sp,
+                              fontWeight: FontWeight.w700,
+                              color: _Pal(context).text,
+                            ),
+                          ),
+                        if ((a['message'] as String?)?.isNotEmpty ?? false)
+                          Text(
+                            a['message'] as String,
+                            style: TextStyle(fontSize: 11.sp, height: 1.4, color: _Pal(context).sub),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -731,6 +1030,73 @@ class _OtherOptions extends StatelessWidget {
   }
 }
 
+/// "Departs every 30 min" style text derived from a schedule's raw departure-time list — falls
+/// back to listing the times directly when there are too few to describe as an interval.
+int? _minutesOfDay(String t) {
+  final parts = t.split(':');
+  if (parts.length != 2) return null;
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  if (h == null || m == null) return null;
+  return h * 60 + m;
+}
+
+String _formatTravelDate(DateTime d) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[d.month - 1]} ${d.day}, ${d.year}';
+}
+
+String _departureLabel(List<String> times) {
+  if (times.length < 2) return 'Departs ${times.join(', ')}';
+  final mins = times.map(_minutesOfDay).whereType<int>().toList()..sort();
+  if (mins.length < 2) return 'Departs ${times.join(', ')}';
+  final gaps = <int>[for (var i = 1; i < mins.length; i++) mins[i] - mins[i - 1]];
+  final allEqual = gaps.every((g) => g == gaps.first);
+  if (allEqual) return 'Departs every ${gaps.first} min';
+  return 'Departs ${times.join(', ')}';
+}
+
+/// Provider name, a "Verified" badge when applicable, and a tap-to-call icon shown only when the
+/// backend sent a contact number (which it only does when the provider recorded consent).
+class _ProviderLine extends StatelessWidget {
+  const _ProviderLine({required this.step});
+  final dynamic step;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = step.providerName as String?;
+    final verified = step.providerVerified as bool;
+    final phone = step.providerContactNumber as String?;
+    if (name == null) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            name,
+            style: TextStyle(fontSize: 10.5.sp, color: _Pal(context).sub),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (verified) ...[
+          SizedBox(width: 4.w),
+          Icon(Icons.verified_rounded, size: 12.sp, color: AppColors.primary),
+        ],
+        if (phone != null) ...[
+          SizedBox(width: 6.w),
+          GestureDetector(
+            onTap: () => launchUrl(Uri.parse('tel:$phone')),
+            child: Icon(Icons.call_rounded, size: 13.sp, color: AppColors.success),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 // ── Fare breakdown card ────────────────────────────────────────────────────────
 
 class _FareBreakdownCard extends StatelessWidget {
@@ -823,14 +1189,38 @@ class _FareBreakdownCard extends StatelessWidget {
                           [
                             transportLabel(steps[i], l10n),
                             formatDuration(l10n, steps[i].durationMinutes),
-                            if (steps[i].providerName != null)
-                              steps[i].providerName!,
                           ].join(' · '),
                           style: TextStyle(
                             fontSize: 10.5.sp,
                             color: _Pal(context).sub,
                           ),
                         ),
+                        if (steps[i].providerName != null)
+                          Padding(
+                            padding: EdgeInsets.only(top: 3.h),
+                            child: _ProviderLine(step: steps[i]),
+                          ),
+                        if (steps[i].scheduleDepartureTimes != null &&
+                            steps[i].scheduleDepartureTimes!.isNotEmpty)
+                          Padding(
+                            padding: EdgeInsets.only(top: 2.h),
+                            child: Text(
+                              _departureLabel(steps[i].scheduleDepartureTimes!),
+                              style: TextStyle(fontSize: 10.sp, color: _Pal(context).sub),
+                            ),
+                          ),
+                        if (steps[i].notes != null && steps[i].notes!.isNotEmpty)
+                          Padding(
+                            padding: EdgeInsets.only(top: 2.h),
+                            child: Text(
+                              steps[i].notes!,
+                              style: TextStyle(
+                                fontSize: 10.sp,
+                                fontStyle: FontStyle.italic,
+                                color: _Pal(context).sub,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

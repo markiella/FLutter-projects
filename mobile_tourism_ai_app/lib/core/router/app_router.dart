@@ -11,7 +11,10 @@ import '../../features/destinations/details/destination_details_screen.dart';
 import '../../features/home/pages/category_list_page.dart';
 import '../../features/home/pages/destinations_list_page.dart';
 import '../../features/itinerary/edit/edit_itinerary_screen.dart';
+import '../../features/itinerary/first_mile/getting_to_start_screen.dart';
 import '../../features/itinerary/generating/generating_screen.dart';
+import '../../features/notifications/screens/notification_inbox_screen.dart';
+import '../../features/itinerary/input/plan_trip_screen.dart';
 import '../../features/itinerary/result/itinerary_result_screen.dart';
 import '../../features/itinerary/route_selection/route_selection_screen.dart';
 import '../../features/map/map_preview_screen.dart';
@@ -23,6 +26,7 @@ import '../../features/profile/saved_destinations_screen.dart';
 import '../../navigation/main_navigation.dart';
 import '../transitions/app_transitions.dart';
 import '../transitions/transition_data.dart';
+import '../transitions/transport_mode.dart';
 
 /// Centralised navigation configuration for BiliRoute.
 ///
@@ -59,6 +63,10 @@ class AppRouter {
   static const String savedDestinations  = '/saved-destinations';
   static const String editProfile        = '/edit-profile';
   static const String routeMap           = '/route-map';
+  static const String mapPreview         = '/map-preview';
+  static const String planTrip           = '/plan-trip';
+  static const String gettingToStart     = '/getting-to-start';
+  static const String notifications      = '/notifications';
 
   // ── Default fallback payload (for direct navigation / deep links) ────────
   static TransitionPayload _payloadFromExtra(GoRouterState state) {
@@ -185,12 +193,64 @@ class AppRouter {
       ),
 
       // ── MapPreviewScreen as full-screen overlay ──────────────────────────
+      // `extra`, when a String, is a destination id to auto-select on load (e.g. Personal
+      // Transpo jumping straight into that destination's real driving route) — null shows the
+      // plain, nothing-selected map exactly as today.
       GoRoute(
-        path: '/map-preview',
+        path: mapPreview,
         name: 'map-preview',
         pageBuilder: (context, state) => AppTransitions.fadeScale(
           state,
-          const MapPreviewScreen(),
+          MapPreviewScreen(initialDestinationId: state.extra as String?),
+        ),
+      ),
+
+      // ── PlanTripScreen pushed standalone (not the tab) — reached from a destination's "how are
+      // you traveling?" choice (`startNavigationFlow`). `extra`, when a DestinationItem, pre-fills
+      // the destination and locks the mode to Commute (Personal Transpo short-circuits straight to
+      // the map before ever reaching here — see `startNavigationFlow`), so this screen only needs
+      // to collect starting point, date, and ranking preference.
+      GoRoute(
+        path: planTrip,
+        name: 'plan-trip',
+        pageBuilder: (context, state) {
+          final dest = state.extra is DestinationItem ? state.extra as DestinationItem : null;
+          return AppTransitions.slideUp(
+            state,
+            PlanTripScreen(
+              initialDestination: dest,
+              initialMode: dest != null ? TransportMode.commute : null,
+            ),
+          );
+        },
+      ),
+
+      // ── Getting to the starting point (F8) — walk/sikad-sikad/motorcycle picker, only reached
+      // when the starting point was GPS-resolved (see PlanTripScreen._onProceed).
+      GoRoute(
+        path: gettingToStart,
+        name: 'getting-to-start',
+        pageBuilder: (context, state) {
+          final args = state.extra as GettingToStartArgs;
+          return AppTransitions.slideUp(
+            state,
+            GettingToStartScreen(
+              payload: args.payload,
+              userLatLng: args.userLatLng,
+              startLatLng: args.startLatLng,
+              startName: args.startName,
+            ),
+          );
+        },
+      ),
+
+      // ── Notifications inbox (F14) ─────────────────────────────────────────
+      GoRoute(
+        path: notifications,
+        name: 'notifications',
+        pageBuilder: (context, state) => AppTransitions.slideUp(
+          state,
+          const NotificationInboxScreen(),
         ),
       ),
 

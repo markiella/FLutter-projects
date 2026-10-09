@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
 import 'admin/data/repositories/admin_auth_repository.dart';
@@ -12,18 +13,27 @@ import 'admin/data/repositories/route_repository.dart';
 import 'admin/data/repositories/schedule_repository.dart';
 import 'admin/data/repositories/user_repository.dart';
 import 'app.dart';
+import 'core/network/mapbox_config.dart';
 import 'core/preferences/user_preferences_notifier.dart';
+import 'core/recent_searches/recent_search_store.dart';
 import 'core/saved/saved_destinations_notifier.dart';
 import 'core/services/voice_search_service.dart';
 import 'core/theme/theme_notifier.dart';
 import 'features/advisories/repositories/advisory_repository.dart';
 import 'features/auth/repositories/auth_repository.dart';
 import 'features/destinations/repositories/destination_repository.dart';
+import 'features/notifications/repositories/notification_repository.dart';
 import 'features/recommendations/repositories/recommendation_repository.dart';
 import 'features/routes/repositories/route_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Same public Mapbox token already used for Directions (lib/core/network/mapbox_config.dart) — now
+  // also powers map tile rendering via mapbox_maps_flutter. Must be set before any MapWidget mounts.
+  if (MapboxConfig.isConfigured) {
+    MapboxOptions.setAccessToken(MapboxConfig.accessToken);
+  }
 
   // Load persisted theme before the first frame
   final themeNotifier = ThemeNotifier();
@@ -36,6 +46,10 @@ void main() async {
   // Load persisted user preferences (font size + language)
   final prefsNotifier = UserPreferencesNotifier();
   await prefsNotifier.load();
+
+  // Load persisted recent searches (F17 — device-local, never on the backend)
+  final recentSearchesStore = RecentSearchesStore();
+  await recentSearchesStore.load();
 
   runApp(
     MultiProvider(
@@ -51,6 +65,12 @@ void main() async {
 
         // ── Saved Destinations ────────────────────────────────────────────────
         ChangeNotifierProvider<SavedDestinationsNotifier>.value(value: savedNotifier),
+
+        // ── Recent Searches (F17) ───────────────────────────────────────────────
+        ChangeNotifierProvider<RecentSearchesStore>.value(value: recentSearchesStore),
+
+        // ── Notifications (F14) ──────────────────────────────────────────────────
+        ChangeNotifierProvider(create: (_) => TouristNotificationRepository()),
 
         // ── Core repositories (tourist app + admin portal) ───────────────────
         ChangeNotifierProvider(create: (_) => TouristDestinationRepository()),

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Navigation, AlertCircle } from 'lucide-react';
 import { destinationAdminApi } from '../../api/destinationAdmin.api';
 import { providerAdminApi } from '../../api/providerAdmin.api';
@@ -272,7 +273,7 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
@@ -685,6 +686,7 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

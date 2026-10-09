@@ -1,70 +1,262 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_strings.dart';
+import '../../../core/recent_searches/recent_search_store.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/transitions/transition_data.dart';
+import '../../../core/transitions/transport_mode.dart';
+import '../../../data/models/destination_model.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../destinations/repositories/destination_repository.dart';
+import '../../home/widgets/section_state_card.dart';
+import '../../routes/services/route_api_service.dart';
+import '../../routes/services/starting_point_resolver.dart';
+import '../first_mile/getting_to_start_screen.dart';
 
-/// Screen that collects travel preferences before finding the best route.
+/// Entry screen for finding a route: pick how you're traveling, where to, and (for Commute) where
+/// from, when, and what to optimize for — then either see the real best-match recommended route,
+/// or jump straight into live navigation (Personal Transpo).
+///
+/// Used two ways:
+///  - As the "Routes" tab (`initialDestination`/`initialMode` both null): picks everything,
+///    starting from "how are you traveling?".
+///  - Pushed standalone from a destination's own "how are you traveling?" choice
+///    (`startNavigationFlow`), already knowing the destination and that Commute was chosen — in
+///    which case those two pickers are replaced with a locked summary instead of being asked again.
 ///
 /// [navClearance] — extra bottom space so content clears the floating nav bar.
 /// The back button is only rendered when the screen is pushed as a full route
 /// (context.canPop() == true), not when it is embedded as a tab.
 class PlanTripScreen extends StatefulWidget {
-  const PlanTripScreen({super.key, this.navClearance = 0});
+  const PlanTripScreen({
+    super.key,
+    this.navClearance = 0,
+    this.initialDestination,
+    this.initialMode,
+  });
 
   /// Bottom padding that clears the floating navigation bar.
   final double navClearance;
+
+  /// Pre-chosen destination (from `startNavigationFlow`) — when set, the destination picker is
+  /// replaced with a locked summary instead of asking again.
+  final DestinationItem? initialDestination;
+
+  /// Pre-chosen transport mode (always [TransportMode.commute] today — Personal Transpo
+  /// short-circuits straight to the map before ever reaching this screen) — when set, the mode
+  /// toggle is hidden instead of asking again.
+  final TransportMode? initialMode;
 
   @override
   State<PlanTripScreen> createState() => _PlanTripScreenState();
 }
 
 class _PlanTripScreenState extends State<PlanTripScreen> {
-  // ── Form state ─────────────────────────────────────────────────────────────
-  String _selectedStart         = 'Tacloban Airport';
-  double _budget                = 2000;
-  int    _hoursAvailable        = 8;
-  final  Set<String> _prefs     = {'Beach', 'Nature'};
-  String _priority              = 'balanced';
-  int    _travelers             = 2;
+  late TransportMode     _mode;
+  DestinationItem?       _destination;
+  int                    _travelers = 2;
+  DateTime               _travelDate = DateTime.now();
 
-  // ── Static option lists ────────────────────────────────────────────────────
-  static const _startingPoints = [
-    'Tacloban Airport',
-    'Ormoc Port',
-    'Naval Terminal, Biliran',
-    'Kawayan Port, Biliran',
-    'Biliran Port',
-    'Maripipi Port',
-    'Cebu (via ferry)',
-  ];
+  /// Starting point. Resolved from the device's live GPS fix when possible; the manual chip
+  /// picker (sourced from the real municipal starting points) is always available as a fallback —
+  /// never defaulted to a hardcoded place.
+  String?       _origin;
+  List<String>? _origins;
+  bool          _originsLoading = false;
+  Object?       _originsError;
 
-  static const _preferenceOptions = [
-    'Budget-Friendly', 'Fastest Route', 'Fewer Transfers',
-    'Avoid Sea Travel', 'Scenic Route',
-    'Nature',          'Cultural Sites',
-  ];
+  /// Set only when `_origin` was auto-resolved from the device's live GPS fix, not picked
+  /// manually — drives the "Resolved from your location" banner. Cleared the moment the tourist
+  /// picks a different origin.
+  NearestStartingPointResult? _gpsResolved;
+  bool                        _resolvingLocation = false;
 
-  static const _priorityOptions = [
-    (value: 'budget',   icon: Icons.savings_rounded,   label: 'Cheapest'),
-    (value: 'time',     icon: Icons.bolt_rounded,      label: 'Fastest'),
-    (value: 'balanced', icon: Icons.balance_rounded,   label: 'Balanced'),
-  ];
+  /// Algorithm 1 (F6): the up-to-5 candidates computed by [StartingPointResolver], shown for
+  /// manual choice whenever nothing qualified for auto-suggest (nearest > 3km, or offline with
+  /// no cached list at all).
+  List<NearestStartingPointResult> _candidates = [];
 
-  // ── Helpers ────────────────────────────────────────────────────────────────
-  String get _budgetDisplay =>
-      '₱${_budget.toStringAsFixed(0).replaceAllMapped(
-            RegExp(r'\B(?=(\d{3})+(?!\d))'),
-            (m) => ',',
-          )}';
+  /// The tourist's own live position at the moment [_gpsResolved] was resolved — needed
+  /// separately for F8 (distance/time FROM here TO the starting point); [_gpsResolved]'s own
+  /// lat/lng are the starting point's coordinates, not the tourist's.
+  Position? _userPosition;
+
+  /// First-mile guidance (Phase 3): a UI judgment call, not real routing data — under 500m reads
+  /// as walkable, farther suggests riding a trike/habal-habal. Thresholds are deliberately rough.
+  bool get _firstMileIsWalk => (_gpsResolved?.distanceKm ?? 0) < 0.5;
+
+  String get _firstMileHint {
+    final gps = _gpsResolved;
+    if (gps == null) return '';
+    return _firstMileIsWalk
+        ? 'Walk to ${gps.name} — roughly ${(gps.distanceKm * 1000).round()} m away.'
+        : 'Ride a trike/habal-habal to ${gps.name} — roughly ${gps.distanceKm.toStringAsFixed(1)} km away.';
+  }
+
+  final RouteApiService       _routeApi        = RouteApiService();
+  final LocationService       _locationService = LocationService();
+  final StartingPointResolver _resolver        = StartingPointResolver();
+
+  bool get _isPrefilled => widget.initialDestination != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode        = widget.initialMode ?? TransportMode.commute;
+    _destination = widget.initialDestination;
+    _loadOrigins();
+    _resolveOriginFromGps();
+  }
+
+  /// Algorithm 1 (F6) in full: resolves the device's live GPS position to the top-5 nearest
+  /// active starting points by Haversine distance, refines that order using real Mapbox walking
+  /// distance when online (falls back to the Haversine order, labelled "approx.", when offline
+  /// or if the refinement fails), then auto-suggests the nearest only if it's within 3km —
+  /// otherwise the tourist picks from the 5 candidates themselves (see `_buildOriginContent`).
+  ///
+  /// Deliberately ignores [_destination] entirely — the suggestion is a pure "this is right next
+  /// to you" answer, never silently narrowed or swapped to a farther point just because it
+  /// happens to have a route. If the suggested point turns out to have no route to the chosen
+  /// destination, that's surfaced later as its own explicit "no route from here" recovery step
+  /// (F6, `ItineraryResultScreen`), not papered over here. Silent, best-effort: any failure
+  /// (service off, permission denied, nothing in range, network error) just leaves `_origin`
+  /// null so the manual chip picker remains the fallback.
+  Future<void> _resolveOriginFromGps() async {
+    if (!mounted) return;
+    setState(() => _resolvingLocation = true);
+    try {
+      final locationResult = await _locationService.getCurrentPosition();
+      if (!locationResult.isSuccess || locationResult.position == null) return;
+      final pos = locationResult.position!;
+      if (!mounted) return;
+      final resolution = await _resolver.resolve(latitude: pos.latitude, longitude: pos.longitude);
+      if (!mounted) return;
+      setState(() {
+        _candidates   = resolution.candidates;
+        _userPosition = pos;
+        if (resolution.autoSuggested != null) {
+          _gpsResolved = resolution.autoSuggested;
+          _origin      = resolution.autoSuggested!.name;
+        }
+      });
+    } catch (_) {
+      // Swallow — manual origin selection remains fully available.
+    } finally {
+      if (mounted) setState(() => _resolvingLocation = false);
+    }
+  }
+
+  Future<void> _loadOrigins() async {
+    setState(() { _originsLoading = true; _originsError = null; });
+    try {
+      final o = await _routeApi.getAvailableOrigins();
+      if (!mounted) return;
+      setState(() { _origins = o; _originsLoading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _originsError = e; _originsLoading = false; });
+    }
+  }
+
+  void _onDestinationSelected(DestinationItem? d) {
+    setState(() => _destination = d);
+  }
+
+  void _selectOrigin(String? o) {
+    setState(() {
+      _origin = o;
+      // A manual pick overrides/clears any GPS auto-resolution.
+      if (o != _gpsResolved?.name) _gpsResolved = null;
+    });
+  }
+
+  /// F7: default today, past dates not selectable.
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _travelDate.isBefore(now) ? now : _travelDate,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked != null && mounted) setState(() => _travelDate = picked);
+  }
+
+  bool get _canProceed => _mode == TransportMode.commute
+      ? (_origin != null && _destination != null)
+      : (_destination != null);
+
+  void _onProceed() {
+    final dest = _destination;
+    if (dest == null) return;
+
+    if (_mode == TransportMode.personal) {
+      // Skip the Commute route flow entirely — go straight to live navigation (the real Mapbox
+      // driving route from wherever the tourist is right now to this destination).
+      context.push(AppRouter.mapPreview, extra: dest.id);
+      return;
+    }
+
+    final origin = _origin;
+    if (origin == null) return;
+    final gps = (_gpsResolved?.name == origin) ? _gpsResolved : null;
+
+    // F17 — record this origin/destination/date combination so it can be re-run later from
+    // the Recent Searches list. Device-local only, never sent to the backend.
+    context.read<RecentSearchesStore>().record(RecentSearch(
+          originName: origin,
+          destinationName: dest.title,
+          travelDate: _travelDate,
+        ));
+
+    final payload = TransitionPayload.fromDestination(
+      id:         dest.id,
+      name:       dest.title,
+      imageAsset: dest.imageAsset,
+    ).copyWith(
+      originName:          origin,
+      originResolvedByGps: gps != null,
+      originLatitude:      gps?.latitude,
+      originLongitude:     gps?.longitude,
+      useDirectRoute:      true,
+      travelDate:          _travelDate,
+    );
+
+    // F8: only meaningful when the starting point was GPS-resolved — a manually-picked origin
+    // has no live tourist position to measure "getting there" distance/time from, so that case
+    // skips straight to F9 exactly as before.
+    final userPos = _userPosition;
+    if (gps != null && userPos != null && gps.latitude != null && gps.longitude != null) {
+      context.push(
+        AppRouter.gettingToStart,
+        extra: GettingToStartArgs(
+          payload:     payload,
+          userLatLng:  LatLng(userPos.latitude, userPos.longitude),
+          startLatLng: LatLng(gps.latitude!, gps.longitude!),
+          startName:   gps.name,
+        ),
+      );
+      return;
+    }
+    // Straight to the single most direct route — no preference scoring, no ranking, no
+    // intermediate "browse multiple route cards" step. See TransitionPayload.useDirectRoute.
+    context.push(AppRouter.generating, extra: payload);
+  }
 
   @override
   Widget build(BuildContext context) {
     final canPop = context.canPop();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n   = AppLocalizations.of(context)!;
+    final recentSearches = context.watch<RecentSearchesStore>().searches;
     return Scaffold(
       backgroundColor: isDark ? DarkColors.background : AppColors.backgroundStart,
       appBar: _buildAppBar(context, showBack: canPop),
@@ -77,56 +269,45 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ── Starting point ─────────────────────────────────────
-                  _SectionCard(
-                    animIndex: 0,
-                    child: _buildStartingPoint(),
-                  ),
+                  // ── Recent searches (F17; only on the general "Routes tab" entry point) ──
+                  if (!_isPrefilled && recentSearches.isNotEmpty) ...[
+                    _SectionCard(animIndex: 0, child: _buildRecentSearches(recentSearches)),
+                    SizedBox(height: 14.h),
+                  ],
 
-                  SizedBox(height: 14.h),
+                  // ── How are you traveling? (hidden once already chosen) ───
+                  if (!_isPrefilled) ...[
+                    _SectionCard(animIndex: 0, child: _buildTransportMode()),
+                    SizedBox(height: 14.h),
+                  ],
 
-                  // ── Budget ─────────────────────────────────────────────
+                  // ── Destination ──────────────────────────────────────────
                   _SectionCard(
                     animIndex: 1,
-                    child: _buildBudget(),
+                    child: _isPrefilled
+                        ? _buildDestinationSummary(widget.initialDestination!)
+                        : _buildDestinationPicker(l10n),
                   ),
 
                   SizedBox(height: 14.h),
 
-                  // ── Time available ─────────────────────────────────────
-                  _SectionCard(
-                    animIndex: 2,
-                    child: _buildTimeAvailable(),
-                  ),
+                  // ── Starting point (Commute only) ────────────────────────
+                  if (_mode == TransportMode.commute) ...[
+                    _SectionCard(animIndex: 2, child: _buildStartingPoint(l10n)),
+                    SizedBox(height: 14.h),
 
-                  SizedBox(height: 14.h),
-
-                  // ── Destination preferences ────────────────────────────
-                  _SectionCard(
-                    animIndex: 3,
-                    child: _buildPreferences(),
-                  ),
-
-                  SizedBox(height: 14.h),
-
-                  // ── Travel priority ────────────────────────────────────
-                  _SectionCard(
-                    animIndex: 4,
-                    child: _buildPriority(),
-                  ),
-
-                  SizedBox(height: 14.h),
+                    // ── Travel date ─────────────────────────────────────────
+                    _SectionCard(animIndex: 3, child: _buildDate()),
+                    SizedBox(height: 14.h),
+                  ],
 
                   // ── Number of travelers ────────────────────────────────
-                  _SectionCard(
-                    animIndex: 5,
-                    child: _buildTravelers(),
-                  ),
+                  _SectionCard(animIndex: 5, child: _buildTravelers()),
 
                   SizedBox(height: 20.h),
 
-                  // ── Generate button (inline, not bottomSheet) ────────────
-                  _buildGenerateButton(context),
+                  // ── Proceed button (inline, not bottomSheet) ─────────────
+                  _buildProceedButton(context),
 
                   // ── Clearance for floating nav bar ─────────────────────
                   SizedBox(height: widget.navClearance + 20.h),
@@ -134,6 +315,42 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// F17: re-runs a past origin/destination/date combination exactly, skipping straight to the
+  /// result — matches the spec's "tapping one re-runs the search." Silently does nothing if the
+  /// destination it refers to no longer exists (never substitutes another one).
+  void _runRecentSearch(RecentSearch search) {
+    final dest = context.read<TouristDestinationRepository>().findByName(search.destinationName);
+    if (dest == null) return;
+    final payload = TransitionPayload.fromDestination(
+      id:         dest.id,
+      name:       dest.title,
+      imageAsset: dest.imageAsset,
+    ).copyWith(
+      originName:     search.originName,
+      useDirectRoute: true,
+      travelDate:     search.travelDate,
+    );
+    context.push(AppRouter.generating, extra: payload);
+  }
+
+  Widget _buildRecentSearches(List<RecentSearch> searches) {
+    return _FormSection(
+      icon: Icons.history_rounded,
+      iconColor: AppColors.textSecondary,
+      label: 'Recent searches',
+      child: Wrap(
+        spacing: 8.w, runSpacing: 8.h,
+        children: [
+          for (final s in searches)
+            ActionChip(
+              label: Text('${s.originName} → ${s.destinationName}'),
+              onPressed: () => _runRecentSearch(s),
+            ),
         ],
       ),
     );
@@ -182,209 +399,336 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  // ── Section: Starting point dropdown ──────────────────────────────────────
-  Widget _buildStartingPoint() {
+  // ── Section: transport mode toggle ─────────────────────────────────────────
+  Widget _buildTransportMode() {
     return _FormSection(
-      icon: Icons.my_location_rounded,
+      icon: Icons.compare_arrows_rounded,
       iconColor: AppColors.primary,
-      label: AppStrings.startingPoint,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
-        decoration: BoxDecoration(
-          color: AppColors.backgroundStart,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: DropdownButton<String>(
-          value: _selectedStart,
-          isExpanded: true,
-          underline: const SizedBox.shrink(),
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: AppColors.textSecondary, size: 20.sp),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w500,
-              ),
-          items: _startingPoints
-              .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-              .toList(),
-          onChanged: (v) => setState(() => _selectedStart = v ?? _selectedStart),
-        ),
-      ),
-    );
-  }
-
-  // ── Section: Budget slider ─────────────────────────────────────────────────
-  Widget _buildBudget() {
-    return _FormSection(
-      icon: Icons.wallet_rounded,
-      iconColor: AppColors.accent,
-      label: AppStrings.budgetLabel,
-      trailing: Text(
-        _budgetDisplay,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w700,
-            ),
-      ),
-      child: SliderTheme(
-        data: SliderTheme.of(context).copyWith(
-          trackHeight: 4,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
-          activeTrackColor: AppColors.primary,
-          inactiveTrackColor: AppColors.divider,
-          thumbColor: AppColors.primary,
-          overlayColor: AppColors.primary.withValues(alpha: 0.12),
-        ),
-        child: Slider(
-          min: 500,
-          max: 15000,
-          divisions: 58,
-          value: _budget,
-          onChanged: (v) => setState(() => _budget = v),
-        ),
-      ),
-    );
-  }
-
-  // ── Section: Time available stepper ───────────────────────────────────────
-  Widget _buildTimeAvailable() {
-    return _FormSection(
-      icon: Icons.schedule_rounded,
-      iconColor: AppColors.info,
-      label: AppStrings.timeLabel,
+      label: 'How are you traveling?',
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            '$_hoursAvailable ${_hoursAvailable == 1 ? "hour" : "hours"}',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
+          Expanded(
+            child: _ModeButton(
+              icon:     Icons.commute_rounded,
+              label:    'Commute',
+              selected: _mode == TransportMode.commute,
+              onTap:    () => setState(() => _mode = TransportMode.commute),
+            ),
           ),
-          Row(
-            children: [
-              _StepperButton(
-                icon: Icons.remove,
-                onTap: () {
-                  if (_hoursAvailable > 1) {
-                    setState(() => _hoursAvailable--);
-                  }
-                },
-              ),
-              SizedBox(width: 12.w),
-              _StepperButton(
-                icon: Icons.add,
-                onTap: () {
-                  if (_hoursAvailable < 24) {
-                    setState(() => _hoursAvailable++);
-                  }
-                },
-                isPrimary: true,
-              ),
-            ],
+          SizedBox(width: 8.w),
+          Expanded(
+            child: _ModeButton(
+              icon:     Icons.directions_car_filled_rounded,
+              label:    'Personal Transpo',
+              selected: _mode == TransportMode.personal,
+              onTap:    () => setState(() => _mode = TransportMode.personal),
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ── Section: Destination preferences chips ────────────────────────────────
-  Widget _buildPreferences() {
-    return _FormSection(
-      icon: Icons.favorite_rounded,
-      iconColor: AppColors.danger,
-      label: AppStrings.preferencesLabel,
-      child: Wrap(
-        spacing: 8.w,
-        runSpacing: 8.h,
-        children: _preferenceOptions.map((pref) {
-          final selected = _prefs.contains(pref);
-          return FilterChip(
-            label: Text(pref),
+  // ── Section: destination picker ────────────────────────────────────────────
+  Widget _buildDestinationPicker(AppLocalizations l10n) {
+    final repo = context.watch<TouristDestinationRepository>();
+
+    Widget content;
+    if (repo.isLoading && repo.destinations.isEmpty) {
+      content = SectionStateCard(message: l10n.loading, isLoading: true);
+    } else if (repo.destinations.isEmpty) {
+      content = SectionStateCard(
+          icon: Icons.location_off_outlined, message: l10n.noDestinationsAvailable);
+    } else {
+      content = Wrap(
+        spacing: 8.w, runSpacing: 8.h,
+        children: repo.destinations.map((d) {
+          final selected = d.id == _destination?.id;
+          return ChoiceChip(
+            label:    Text(d.title),
             selected: selected,
-            onSelected: (v) => setState(() {
-              if (v) {
-                _prefs.add(pref);
-              } else {
-                _prefs.remove(pref);
-              }
-            }),
-            selectedColor: AppColors.primary,
-            checkmarkColor: Colors.white,
-            backgroundColor: AppColors.backgroundStart,
-            side: BorderSide(
-              color: selected ? AppColors.primary : AppColors.divider,
-            ),
-            labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected ? Colors.white : AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
+            onSelected: (sel) => _onDestinationSelected(sel ? d : null),
           );
         }).toList(),
+      );
+    }
+
+    return _FormSection(
+      icon: Icons.location_on_rounded,
+      iconColor: AppColors.accentSoft,
+      label: 'Where do you want to go?',
+      child: content,
+    );
+  }
+
+  /// Locked, read-only confirmation of the destination already chosen on the previous screen —
+  /// go back (the AppBar's back button) to pick a different one instead of re-picking here.
+  Widget _buildDestinationSummary(DestinationItem dest) {
+    return _FormSection(
+      icon: Icons.location_on_rounded,
+      iconColor: AppColors.accentSoft,
+      label: 'Where do you want to go?',
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10.r),
+            child: SizedBox(
+              width: 44.r, height: 44.r,
+              child: dest.imageAsset.startsWith('http')
+                  ? Image.network(dest.imageAsset, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(color: AppColors.backgroundStart))
+                  : Image.asset(dest.imageAsset, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(color: AppColors.backgroundStart)),
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(dest.title,
+                    style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                Text(dest.municipality,
+                    style: TextStyle(fontSize: 11.5.sp, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  // ── Section: Travel priority chips ────────────────────────────────────────
-  Widget _buildPriority() {
+  // ── Section: starting point ────────────────────────────────────────────────
+  Widget _buildStartingPoint(AppLocalizations l10n) {
     return _FormSection(
-      icon: Icons.tune_rounded,
-      iconColor: AppColors.success,
-      label: AppStrings.priorityLabel,
-      child: Row(
-        children: _priorityOptions.map((opt) {
-          final selected = _priority == opt.value;
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(
-                right: opt.value != 'balanced' ? 8.w : 0,
+      icon: Icons.my_location_rounded,
+      iconColor: AppColors.primary,
+      label: AppStrings.startingPoint,
+      child: _buildOriginContent(l10n),
+    );
+  }
+
+  Widget _buildOriginContent(AppLocalizations l10n) {
+    final children = <Widget>[
+      if (_resolvingLocation && _origin == null) ...[
+        Row(
+          children: [
+            SizedBox(width: 14.w, height: 14.w, child: const CircularProgressIndicator(strokeWidth: 2)),
+            SizedBox(width: 8.w),
+            Expanded(
+              child: Text(
+                'Checking your location for the nearest starting point…',
+                style: TextStyle(fontSize: 11.5.sp, color: AppColors.textSecondary),
               ),
-              child: GestureDetector(
-                onTap: () => setState(() => _priority = opt.value),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: EdgeInsets.symmetric(vertical: 10.h),
-                  decoration: BoxDecoration(
-                    color:
-                        selected ? AppColors.primary : AppColors.backgroundStart,
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(
-                      color: selected ? AppColors.primary : AppColors.divider,
+            ),
+          ],
+        ),
+        SizedBox(height: 10.h),
+      ],
+      if (_gpsResolved != null && _origin == _gpsResolved!.name) ...[
+        Container(
+          padding: EdgeInsets.all(10.r),
+          decoration: BoxDecoration(
+            color:        AppColors.success.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(12.r),
+            border:       Border.all(color: AppColors.success.withValues(alpha: 0.25)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.my_location_rounded, color: AppColors.success, size: 15.sp),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        style: TextStyle(fontSize: 12.sp, color: AppColors.textPrimary),
+                        children: [
+                          const TextSpan(text: 'Resolved from your location: '),
+                          TextSpan(
+                            text: _gpsResolved!.name,
+                            style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.success),
+                          ),
+                          TextSpan(
+                            text: ' · ${_gpsResolved!.distanceKm.toStringAsFixed(1)} km away'
+                                '${_gpsResolved!.isApprox ? ' (approx.)' : ''}',
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        opt.icon,
-                        size: 20.sp,
-                        color:
-                            selected ? Colors.white : AppColors.textSecondary,
+                  TextButton(
+                    onPressed: () => _selectOrigin(null),
+                    style: TextButton.styleFrom(
+                        padding: EdgeInsets.symmetric(horizontal: 6.w), minimumSize: Size.zero),
+                    child: Text('Change', style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              SizedBox(height: 6.h),
+              // First-mile guidance — a rough mode hint derived from distance, not real routing
+              // data, so the wording stays hedged ("roughly") rather than presenting it as
+              // precise turn-by-turn navigation.
+              Padding(
+                padding: EdgeInsets.only(left: 23.w),
+                child: Row(
+                  children: [
+                    Icon(
+                      _firstMileIsWalk ? Icons.directions_walk_rounded : Icons.two_wheeler_rounded,
+                      color: AppColors.textSecondary,
+                      size: 13.sp,
+                    ),
+                    SizedBox(width: 6.w),
+                    Expanded(
+                      child: Text(
+                        _firstMileHint,
+                        style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary),
                       ),
-                      SizedBox(height: 4.h),
-                      Text(
-                        opt.label,
-                        style:
-                            Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: selected
-                                      ? Colors.white
-                                      : AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 10.h),
+      ],
+      // Algorithm 1 (F6): nothing was within the 3km auto-suggest threshold — offer the same
+      // top-5 candidates the resolver computed, instead of only the full (unsorted) municipality
+      // list below.
+      if (_gpsResolved == null && _candidates.isNotEmpty) ...[
+        _buildCandidateList(),
+        SizedBox(height: 10.h),
+      ],
+      _buildOriginChips(l10n),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+
+  Widget _buildCandidateList() {
+    return Container(
+      padding: EdgeInsets.all(10.r),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundStart,
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nothing is close by — pick the nearest starting point:',
+            style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+          ),
+          SizedBox(height: 8.h),
+          for (final c in _candidates)
+            Padding(
+              padding: EdgeInsets.only(bottom: c == _candidates.last ? 0 : 6.h),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8.r),
+                  onTap: () => setState(() {
+                    _gpsResolved = c;
+                    _origin      = c.name;
+                  }),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 6.w),
+                    child: Row(
+                      children: [
+                        Icon(Icons.place_outlined, size: 15.sp, color: AppColors.primary),
+                        SizedBox(width: 8.w),
+                        Expanded(
+                          child: Text(c.name, style: TextStyle(fontSize: 12.5.sp, fontWeight: FontWeight.w600)),
+                        ),
+                        Text(
+                          '${c.distanceKm.toStringAsFixed(1)} km${c.isApprox ? ' (approx.)' : ''}',
+                          style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          );
-        }).toList(),
+        ],
       ),
     );
   }
 
-  // ── Section: Number of travelers ──────────────────────────────────────────
+  Widget _buildOriginChips(AppLocalizations l10n) {
+    if (_originsLoading && _origin == null) {
+      return const LinearProgressIndicator();
+    }
+    if (_originsError != null && _origins == null) {
+      return SectionStateCard(
+          isError: true, message: l10n.serverUnreachable, onRetry: _loadOrigins);
+    }
+    if (_origins == null || _origins!.isEmpty) {
+      return Text(
+        _origin == null ? '' : '${l10n.routeStartingFrom}: $_origin',
+        style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.routeStartingFrom,
+            style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700)),
+        SizedBox(height: 6.h),
+        Wrap(
+          spacing: 8.w, runSpacing: 4.h,
+          children: [
+            for (final o in {..._origins!, ?_origin})
+              ChoiceChip(
+                label:    Text(o),
+                selected: o == _origin,
+                onSelected: (sel) => _selectOrigin(sel ? o : null),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ── Section: travel date ───────────────────────────────────────────────────
+  Widget _buildDate() {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final label = '${months[_travelDate.month - 1]} ${_travelDate.day}, ${_travelDate.year}';
+    return _FormSection(
+      icon: Icons.event_rounded,
+      iconColor: AppColors.info,
+      label: 'When are you traveling?',
+      child: GestureDetector(
+        onTap: _pickDate,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+          decoration: BoxDecoration(
+            color: AppColors.backgroundStart,
+            borderRadius: BorderRadius.circular(12.r),
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.calendar_today_rounded, size: 16.sp, color: AppColors.textSecondary),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+              ),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 18.sp, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Section: number of travelers ──────────────────────────────────────────
   Widget _buildTravelers() {
     return _FormSection(
       icon: Icons.group_rounded,
@@ -423,42 +767,52 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  // ── Generate button (inline inside scroll content) ──────────────────────
-  Widget _buildGenerateButton(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16.r),
-        onTap: () => context.push(
-          '${AppRouter.routeSelection}?destination=Sambawan+Island',
-        ),
-        child: Ink(
-          padding: EdgeInsets.symmetric(vertical: 18.h),
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            borderRadius: BorderRadius.circular(16.r),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.30),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.route_rounded, color: Colors.white, size: 20.sp),
-              SizedBox(width: 10.w),
-              Text(
-                'Find Best Route',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16.sp,
-                    ),
-              ),
-            ],
+  // ── Proceed button (inline inside scroll content) ──────────────────────
+  Widget _buildProceedButton(BuildContext context) {
+    final enabled = _canProceed;
+    final label = _mode == TransportMode.personal ? 'Start Navigation' : 'Find Best Route';
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 250),
+      opacity: enabled ? 1.0 : 0.45,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16.r),
+          onTap: enabled ? _onProceed : null,
+          child: Ink(
+            padding: EdgeInsets.symmetric(vertical: 18.h),
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              borderRadius: BorderRadius.circular(16.r),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.30),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _mode == TransportMode.personal
+                      ? Icons.navigation_rounded
+                      : Icons.route_rounded,
+                  color: Colors.white,
+                  size: 20.sp,
+                ),
+                SizedBox(width: 10.w),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16.sp,
+                      ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -506,14 +860,12 @@ class _FormSection extends StatelessWidget {
     required this.iconColor,
     required this.label,
     required this.child,
-    this.trailing,
   });
 
   final IconData icon;
   final Color    iconColor;
   final String   label;
   final Widget   child;
-  final Widget?  trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -542,12 +894,60 @@ class _FormSection extends StatelessWidget {
                     ),
               ),
             ),
-            ?trailing,
           ],
         ),
         SizedBox(height: 12.h),
         child,
       ],
+    );
+  }
+}
+
+/// Segmented toggle button for Commute vs. Personal Transpo.
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final IconData     icon;
+  final String       label;
+  final bool         selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.symmetric(vertical: 12.h),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.backgroundStart,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.divider,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              size: 20.sp,
+              color: selected ? Colors.white : AppColors.textSecondary,
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: selected ? Colors.white : AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

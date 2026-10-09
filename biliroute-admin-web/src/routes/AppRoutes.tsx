@@ -10,6 +10,7 @@ import { DestinationsPage } from '../pages/DestinationsPage';
 import { FieldSurveysPage } from '../pages/FieldSurveysPage';
 import { RoutesPage } from '../pages/RoutesPage';
 import { ProvidersPage } from '../pages/ProvidersPage';
+import { StartingPointsPage } from '../pages/StartingPointsPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AdvisoriesPage } from '../pages/AdvisoriesPage';
 import { RecommendationSettingsPage } from '../pages/RecommendationSettingsPage';
@@ -40,6 +41,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="field-surveys" element={<FieldSurveysPage />} />
         <Route path="routes" element={<RoutesPage />} />
         <Route path="providers" element={<ProvidersPage />} />
+        <Route path="starting-points" element={<StartingPointsPage />} />
         <Route path="schedules" element={<SchedulesPage />} />
         <Route path="advisories" element={<AdvisoriesPage />} />
         <Route path="recommendation-settings" element={<RecommendationSettingsPage />} />

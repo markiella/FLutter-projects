@@ -21,9 +21,13 @@ const NOTIFICATION_TYPES = [
   'destination_published',
   'destination_archived',
   'destination_deleted',
+  // → tourists (F14's 3 decided notification types)
+  'review_reply',
+  'advisory_favorite',
+  'route_available',
 ];
 
-const NOTIFICATION_CATEGORIES = ['submission', 'assignment', 'account', 'destination'];
+const NOTIFICATION_CATEGORIES = ['submission', 'assignment', 'account', 'destination', 'review', 'advisory', 'route'];
 
 const notificationSchema = new mongoose.Schema({
   recipientId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -32,7 +36,7 @@ const notificationSchema = new mongoose.Schema({
   title: { type: String, required: true, maxlength: 140 },
   message: { type: String, required: true, maxlength: 600 },
   // Reference only. Each frontend maps (entityType, entityId) to its own routes; the API never sends URLs.
-  entityType: { type: String, enum: ['destination_submission', 'destination', 'user'], default: null },
+  entityType: { type: String, enum: ['destination_submission', 'destination', 'user', 'review'], default: null },
   entityId: { type: mongoose.Schema.Types.ObjectId, default: null },
   readAt: { type: Date, default: null },
   // Stable identity of the underlying event for this recipient; makes creation idempotent.

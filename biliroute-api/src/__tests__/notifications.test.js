@@ -303,10 +303,10 @@ describe('Notifications', () => {
       }
     };
 
-    test('unauthenticated → 401; tourist → 403; suspended stakeholder → 403 (existing blocking preserved)', async () => {
+    test('unauthenticated → 401; tourist → 200 (F14: tourists have a notification feed too); suspended stakeholder → 403 (existing blocking preserved)', async () => {
       expect((await request(app).get('/api/v1/notifications')).status).toBe(401);
       const tourist = await createUser({ role: 'tourist' });
-      expect((await request(app).get('/api/v1/notifications').set(auth(tokenFor(tourist)))).status).toBe(403);
+      expect((await request(app).get('/api/v1/notifications').set(auth(tokenFor(tourist)))).status).toBe(200);
       const sus = await stakeholder(null, { accountStatus: 'suspended' });
       expect((await request(app).get('/api/v1/notifications').set(auth(sus.token))).status).toBe(403);
       expect((await request(app).get('/api/v1/notifications/unread-count').set(auth(sus.token))).status).toBe(403);

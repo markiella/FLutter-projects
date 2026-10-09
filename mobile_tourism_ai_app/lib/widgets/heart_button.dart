@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../core/router/app_router.dart';
 import '../core/saved/saved_destinations_notifier.dart';
+import '../features/auth/repositories/auth_repository.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HeartButton — animated save/unsave toggle for destination cards
@@ -47,10 +50,37 @@ class _HeartButtonState extends State<HeartButton>
     super.dispose();
   }
 
+  /// F17: favourites require an account — a guest tapping the heart is asked to log in rather
+  /// than silently saving to local device storage (which would be lost on reinstall and never
+  /// show up in the account-backed Favourites list other devices could see).
   Future<void> _onTap() async {
+    if (!AuthRepository.instance.isLoggedIn) {
+      _promptLogin();
+      return;
+    }
     HapticFeedback.lightImpact();
     await context.read<SavedDestinationsNotifier>().toggle(widget.destinationId);
     _scaleCtrl.forward(from: 0);
+  }
+
+  void _promptLogin() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Log in to save destinations'),
+        content: const Text('Favourites are saved to your account so you can find them again later.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Not now')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.push(AppRouter.login);
+            },
+            child: const Text('Log in'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

@@ -502,12 +502,11 @@ class _TravelAdvisorySectionState extends State<TravelAdvisorySection>
     final l10n = AppLocalizations.of(context)!;
 
     if (advisoryRepo.isLoading && !advisoryRepo.hasLoaded) {
-      return SectionStateCard(
-          icon: Icons.shield_outlined, message: l10n.loading, isLoading: true);
+      return SectionStateCard(message: l10n.loading, isLoading: true);
     }
     if (advisoryRepo.hasError && advisories.isEmpty) {
       return SectionStateCard(
-        icon:    Icons.cloud_off_rounded,
+        isError: true,
         message: advisoryRepo.isOffline ? l10n.serverUnreachable : l10n.advisoriesError,
         onRetry: advisoryRepo.fetchActiveAdvisories,
       );

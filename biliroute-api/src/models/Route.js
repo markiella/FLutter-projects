@@ -23,6 +23,11 @@ const routeStepSchema = new mongoose.Schema({
     enum: ['per_person', 'per_charter'],
     default: 'per_person',
   },
+  // True for negotiated fares (e.g. habal-habal pakyaw) — `farePHP` still holds a typical/reference
+  // amount (the schema has no nullable-fare path yet), but the tourist-facing display shows
+  // "Fare varies" instead of the number whenever this is set. Defaults false so no existing route
+  // changes behavior until an admin explicitly marks a step negotiable.
+  fareIsNegotiable: { type: Boolean, default: false },
   durationMinutes: { type: Number, required: true, min: 1 },
   fareSource: { type: String, default: 'Biliran Tourism Office' },
 

@@ -13,7 +13,17 @@ class ApiConfig {
 
   // Override this string if testing on a physical mobile device over local Wi-Fi LAN
   // e.g., '192.168.1.18'
-  static String? customLanIp = '192.168.1.18';
+  //
+  // Currently 'localhost': the router's WiFi has AP/client isolation enabled (confirmed —
+  // phone and PC are on the same 192.168.1.0/24 subnet but still got ERR_ADDRESS_UNREACHABLE
+  // over WiFi), so the phone can't reach the PC's LAN IP directly. Routing through 'localhost'
+  // instead works because `adb reverse tcp:5000 tcp:5000` forwards the phone's own
+  // localhost:5000 to the PC's localhost:5000 over the USB cable — bypassing WiFi entirely for
+  // this connection. Re-run `adb reverse tcp:5000 tcp:5000` after every reconnect/reboot (it
+  // doesn't persist), or switch this back to the LAN IP once AP isolation is turned off on the
+  // router.
+  static String? customLanIp = 'localhost';
+
 
   /// Dynamically computes the appropriate API base URL based on execution platform
   static String get baseUrl {

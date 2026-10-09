@@ -61,14 +61,13 @@ class CategoryListPage extends StatelessWidget {
         children: [
           if (repo.isUsingFallback)
             SectionStateCard(
-              icon:    Icons.cloud_off_rounded,
+              isError: true,
               message: l10n.offlineDataNotice,
               onRetry: repo.fetchDestinations,
             ),
           Expanded(
             child: repo.isLoading && entries.isEmpty
-                ? SectionStateCard(
-                    icon: Icons.category_rounded, message: l10n.loading, isLoading: true)
+                ? SectionStateCard(message: l10n.loading, isLoading: true)
                 : entries.isEmpty
                     ? SectionStateCard(
                         icon:    Icons.category_outlined,

@@ -1,24 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:lottie/lottie.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 
 /// Shared loading / empty / error card for Home sections.
 /// Height is content-driven so large font settings never clip.
+///
+/// Loading and error both play the same `map_loading` Lottie animation (there is no dedicated
+/// "error" animation asset in assets/animations, and the project's own standing rule is never to
+/// fabricate a missing asset) — a genuine empty-content notice ("no advisories yet", "no moments
+/// yet") still uses its own plain category icon, so that meaning isn't lost under one shared
+/// animation.
 class SectionStateCard extends StatelessWidget {
   const SectionStateCard({
     super.key,
-    required this.icon,
+    this.icon,
     required this.message,
     this.onRetry,
     this.isLoading = false,
-  });
+    this.isError = false,
+  }) : assert(icon != null || isLoading || isError,
+            'icon is required unless isLoading or isError is true');
 
-  final IconData      icon;
+  final IconData?     icon;
   final String        message;
   final VoidCallback? onRetry;
   final bool          isLoading;
+  final bool          isError;
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +47,12 @@ class SectionStateCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            if (isLoading)
-              const SizedBox(
-                  width: 24, height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2.5))
+            if (isLoading || isError)
+              SizedBox(
+                width:  56.r,
+                height: 56.r,
+                child: Lottie.asset(AppAssets.mapLottie, fit: BoxFit.contain),
+              )
             else
               Icon(icon, size: 28.sp, color: AppColors.textSecondary),
             SizedBox(height: 8.h),

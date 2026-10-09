@@ -3,6 +3,7 @@ import { Plus, Search, RefreshCw, Edit2, PauseCircle, Trash2, CheckCircle2, Aler
 import { routeAdminApi } from '../api/routeAdmin.api';
 import { destinationAdminApi } from '../api/destinationAdmin.api';
 import { RouteFormModal } from '../components/routes/RouteFormModal';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { Route, Destination, SafetyStatus } from '../types';
 
 export const RoutesPage: React.FC = () => {
@@ -15,6 +16,7 @@ export const RoutesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedDestination, setSelectedDestination] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -64,6 +66,13 @@ export const RoutesPage: React.FC = () => {
       return true;
     });
   }, [routes, searchQuery, selectedDestination, selectedStatus]);
+
+  useEffect(() => setPage(1), [searchQuery, selectedDestination, selectedStatus]);
+
+  const pageItems = useMemo(
+    () => filteredRoutes.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredRoutes, page],
+  );
 
   const handleOpenAddModal = () => {
     setEditingRoute(null);
@@ -280,7 +289,7 @@ export const RoutesPage: React.FC = () => {
                 </td>
               </tr>
             ) : (
-              filteredRoutes.map((r) => {
+              pageItems.map((r) => {
                 const isActionLoading = actionLoadingId === r._id;
                 const stepsSummary = r.steps?.map((s) => `${s.fromName} → ${s.toName} (${s.transportMode})`).join('  |  ');
 
@@ -360,6 +369,13 @@ export const RoutesPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredRoutes.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       {/* Route Builder Modal */}
       <RouteFormModal

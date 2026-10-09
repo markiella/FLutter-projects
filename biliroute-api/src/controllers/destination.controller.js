@@ -1,7 +1,16 @@
 const Destination = require('../models/Destination');
+const Route = require('../models/Route');
 const User = require('../models/User');
 const { logAudit } = require('../services/audit.service');
 const notificationEvents = require('../services/notification.events');
+// Registers the TransportProvider/TransportSchedule schemas with Mongoose so
+// `.populate('steps.providerId')`/`.populate('steps.scheduleId')` below can resolve them —
+// Mongoose needs a model required somewhere before populate can use its ref, and nothing else
+// in this controller's own module graph happens to load them.
+require('../models/TransportProvider');
+require('../models/TransportSchedule');
+
+const SEA_MODES = ['Boat', 'Boat Charter', 'Ferry'];
 
 // ─── Public / Tourist Endpoints ─────────────────────────────────────────────
 
@@ -51,6 +60,66 @@ exports.getDestinationBySlug = async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: destination,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * F11 (Personal Transportation): "the app automatically checks whether the destination needs a
+ * sea crossing." There is no dedicated port/sea-crossing entity in the schema — this detects it
+ * from the real data that DOES exist: any active, available Commute `Route` to this destination
+ * that has a boat leg. When one exists, its boat step(s) are the only real source of boat
+ * fare/schedule/provider info, so they're surfaced here even though Personal mode otherwise has
+ * nothing to do with Commute routes or their ranking.
+ *
+ * Returns `{ requiresSeaCrossing: false }` (not a 404) when nothing qualifies — a land-reachable
+ * destination is a valid, expected answer.
+ */
+exports.getSeaCrossingInfo = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const route = await Route.findOne({
+      destinationId: id,
+      isActive: true,
+      isAvailable: true,
+      hasSeaTravel: true,
+    })
+      .sort({ totalDurationMinutes: 1 })
+      .populate('steps.providerId')
+      .populate('steps.scheduleId');
+
+    if (!route) {
+      return res.status(200).json({ success: true, data: { requiresSeaCrossing: false } });
+    }
+
+    const seaSteps = route.steps.filter((s) => SEA_MODES.includes(s.transportMode));
+    if (seaSteps.length === 0) {
+      return res.status(200).json({ success: true, data: { requiresSeaCrossing: false } });
+    }
+
+    const legs = seaSteps.map((s) => {
+      const provider = s.providerId;
+      const schedule = s.scheduleId;
+      return {
+        fromName: s.fromName,
+        toName: s.toName,
+        transportMode: s.transportMode,
+        farePHP: s.farePHP,
+        fareIsNegotiable: s.fareIsNegotiable,
+        durationMinutes: s.durationMinutes,
+        providerName: s.providerName,
+        providerVerified: provider ? provider.verificationStatus === 'verified' : false,
+        providerContactNumber: provider && provider.contactConsent ? provider.contactNumber : null,
+        scheduleDepartureTimes: schedule ? schedule.departureTimes : null,
+        scheduleOperatingDays: schedule ? schedule.operatingDays : null,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { requiresSeaCrossing: true, portName: seaSteps[0].fromName, legs },
     });
   } catch (error) {
     next(error);

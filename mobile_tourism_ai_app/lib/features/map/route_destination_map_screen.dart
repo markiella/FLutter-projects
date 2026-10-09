@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+// Only used here for the plain LatLng value type carried through `mapBuilder` (and asserted on by
+// existing tests) — the actual map rendering below is Mapbox, not Google Maps.
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
 
 import '../../core/theme/app_colors.dart';
 import '../../data/models/destination_model.dart';
@@ -100,16 +103,23 @@ class RouteDestinationMapScreen extends StatelessWidget {
     );
   }
 
-  static Widget _googleMap(BuildContext context, LatLng target, String title) => GoogleMap(
-        initialCameraPosition: CameraPosition(target: target, zoom: 12),
-        markers: {
-          Marker(
-            markerId: const MarkerId('destination'),
-            position: target,
-            infoWindow: InfoWindow(title: title),
-          ),
+  static Widget _googleMap(BuildContext context, LatLng target, String title) => mb.MapWidget(
+        onMapCreated: (mb.MapboxMap map) async {
+          await map.setCamera(mb.CameraOptions(
+            center: mb.Point(coordinates: mb.Position(target.longitude, target.latitude)),
+            zoom: 12,
+          ));
+          final manager = await map.annotations.createPointAnnotationManager();
+          await manager.create(mb.PointAnnotationOptions(
+            geometry: mb.Point(coordinates: mb.Position(target.longitude, target.latitude)),
+            textField: title,
+            textOffset: [0, -2],
+            textColor: Colors.black.toARGB32(),
+            textHaloColor: Colors.white.toARGB32(),
+            textHaloWidth: 1.5,
+            iconImage: 'marker-15', // Mapbox Maki built-in icon — no custom asset needed
+            iconSize: 1.6,
+          ));
         },
-        myLocationButtonEnabled: false,
-        zoomControlsEnabled: true,
       );
 }

@@ -15,6 +15,9 @@ function buildApp() {
   app.use('/api/v1/stakeholder', require('../../routes/stakeholder.routes'));
   app.use('/api/v1/admin/destination-submissions', require('../../routes/destinationSubmission.routes'));
   app.use('/api/v1/notifications', require('../../routes/notification.routes'));
+  app.use('/api/v1/starting-points', require('../../routes/startingPoint.routes'));
+  app.use('/api/v1/recommendations', require('../../routes/recommendation.routes'));
+  app.use('/api/v1/reviews', require('../../routes/review.routes'));
 
   app.use('*', (req, res) => res.status(404).json({ success: false, message: 'Not found' }));
   app.use(require('../../middleware/errorHandler'));
