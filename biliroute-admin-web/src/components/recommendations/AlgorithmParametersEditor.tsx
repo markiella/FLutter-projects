@@ -6,7 +6,7 @@ import type { AlgorithmParameters, AlgorithmSpeeds } from '../../types';
 
 type NumKey =
   | 'farThresholdM' | 'walkingRangeM' | 'candidateCount' | 'maxAccuracyM' | 'maxFixAgeSeconds'
-  | 'maxRoadConnectorM' | 'roadsidePlaceM' | 'roadsideDetourM' | 'maxRoadOffsetM' | 'outsideBiliranM';
+  | 'maxRoadConnectorM' | 'roadsidePlaceM' | 'roadsideDetourM' | 'maxRoadOffsetM' | 'outsideBiliranM' | 'mapStopRadiusM';
 
 const PARAMS: { key: NumKey; label: string; unit: string; hint: string }[] = [
   { key: 'farThresholdM', label: 'T — far warning distance', unit: 'm', hint: 'Straight-line distance beyond which the suggestion carries the far warning.' },
@@ -15,6 +15,7 @@ const PARAMS: { key: NumKey; label: string; unit: string; hint: string }[] = [
   { key: 'roadsidePlaceM', label: 'Roadside waiting place radius', unit: 'm', hint: 'Map tab, waiting by the road: a junction or starting point within this distance of the tourist\'s own road entry is where they are told to wait — never one ahead of that entry toward the destination. Design choice (not from the paper) — validate in the field.' },
   { key: 'roadsideDetourM', label: 'Roadside detour margin', unit: 'm', hint: 'Map tab: the trip starts at the roadside instead of the starting point only when that saves at least this much overall. Design choice — validate in the field.' },
   { key: 'maxRoadOffsetM', label: 'Roadside reach', unit: 'm', hint: 'Map tab: farther than this from the main road there is no roadside option; the tourist is sent to a starting point.' },
+  { key: 'mapStopRadiusM', label: 'Map starting-point radius', unit: 'm', hint: 'Commute on the Map tab: only terminals, waiting sheds and ports within this distance of the tourist are shown (the nearest is always kept). A destination within W that is closer than the nearest one is reached by a green walking path instead.' },
   { key: 'outsideBiliranM', label: 'Outside-Biliran distance', unit: 'm', hint: 'When the phone is farther than this from every Biliran starting point or junction, Home and Plan trip show the "Getting to Biliran" guide instead of a far starting point.' },
   { key: 'candidateCount', label: 'k — candidates', unit: '', hint: 'Nearest starting points refined with road distance (1 suggested + k-1 alternatives).' },
   { key: 'maxAccuracyM', label: 'A — max GPS accuracy', unit: 'm', hint: 'A worse fix asks the tourist to refresh or set the location manually.' },
@@ -119,6 +120,7 @@ export const AlgorithmParametersEditor: React.FC = () => {
         roadsideDetourM: num('roadsideDetourM'),
         maxRoadOffsetM: num('maxRoadOffsetM'),
         outsideBiliranM: num('outsideBiliranM'),
+        mapStopRadiusM: num('mapStopRadiusM'),
         candidateCount: Math.round(num('candidateCount')),
         maxAccuracyM: num('maxAccuracyM'),
         maxFixAgeSeconds: num('maxFixAgeSeconds'),

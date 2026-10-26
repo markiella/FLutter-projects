@@ -9,6 +9,7 @@ export interface UpdateAlgorithmParametersPayload {
   roadsideDetourM?: number;
   maxRoadOffsetM?: number;
   outsideBiliranM?: number;
+  mapStopRadiusM?: number;
   composeSeaTrips?: boolean;
   candidateCount?: number;
   maxAccuracyM?: number;

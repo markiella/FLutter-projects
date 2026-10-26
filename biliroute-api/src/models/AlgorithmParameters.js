@@ -46,6 +46,9 @@ const algorithmParametersSchema = new mongoose.Schema({
   maxRoadOffsetM: { ...positive, default: 1500 },
   // Farther than this (m) from every Biliran starting point or junction, the app shows the "Getting to Biliran" guide.
   outsideBiliranM: { ...positive, default: 15000 },
+  // Commute on the Map tab: only the terminals, waiting sheds and ports within this distance (m) of the
+  // tourist's live location are shown (the nearest one is always kept). Hidden in no-GPS mode: all show.
+  mapStopRadiusM: { ...positive, default: 3000 },
   // Phase 4: compose boat trips from the network (port → sea leg → port → road) instead of using the stored
   // sea routes. OFF until the admin has reviewed the comparison report; switching it off restores the old answers.
   composeSeaTrips: { type: Boolean, default: false },

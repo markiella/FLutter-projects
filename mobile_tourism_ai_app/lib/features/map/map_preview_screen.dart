@@ -29,6 +29,7 @@ import '../../../core/services/directions_service.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/services/offline_network.dart';
 import '../../../core/services/personal_route_planner.dart';
+import '../../../core/services/walking_route_planner.dart';
 import '../../../core/transitions/transport_mode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../routes/services/offline_starting_point_suggester.dart';
@@ -407,6 +408,13 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   /// Opened through "Personal transport" it is Personal; otherwise the last choice is remembered.
   TransportMode _mapMode = TransportMode.commute;
   PersonalRoute? _personalRoute;
+
+  /// Commute, destination closer than the nearest terminal and within the walking range: the walk straight there
+  /// (null when the transit chain is drawn instead).
+  WalkingRoute? _walkingRoute;
+
+  /// The starting-point pins in range of the commuter, for the Map's pin filter (null = show all).
+  Set<String>? _stopsInRange;
   static const _mapModeKey = 'biliroute_map_mode';
   LatLng? _boardingPoint;
   maplibre.Circle? _boardingCircle;
@@ -525,6 +533,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       final pos = result.position!;
       setState(() => _userPosition = pos);
       _updateUserMarker(pos);
+      _refreshStopRange();
 
       // Skip the "center on me" camera move when a Personal Transpo deep-link destination is
       // still waiting on this very GPS fix to fire — otherwise this camera move plays, then the
@@ -569,6 +578,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         if (!mounted) return;
         setState(() => _userPosition = position);
         _updateUserMarker(position);
+        _refreshStopRange();
         _reanchorRouteToUser(position);
       },
       onError: (_) {},
@@ -724,6 +734,12 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   /// (`_mapFilter`). Starting Points (terminals/ports/waiting sheds) aren't a Go/Eat/Stay listing
   /// type, so they only show under "All" and are hidden when a specific Go/Eat/Stay filter is chosen.
   bool _poiPassesFilter(_PointOfInterest poi) {
+    // Commuters only see the terminals, sheds and ports in range of where they are (admin: map starting-point
+    // radius; the nearest one is always kept). No GPS yet, or Personal transport: no range applies here.
+    if (_isTerminalCategory(poi.category) && _mapMode == TransportMode.commute) {
+      final inRange = _stopsInRange;
+      if (inRange != null && !inRange.contains(poi.name.trim().toLowerCase())) return false;
+    }
     switch (poi.category) {
       case _SpotCategory.eat:
         return _mapFilter == _MapFilter.all || _mapFilter == _MapFilter.eat;
@@ -1897,6 +1913,28 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     }
   }
 
+  /// Recomputes which starting points are in range of the commuter's live position and redraws the pins when the
+  /// set changes. Quiet: it runs on every GPS tick but only redraws on a real change.
+  Future<void> _refreshStopRange() async {
+    final pos = _userPosition;
+    Set<String>? next;
+    if (pos != null) {
+      try {
+        final net = await OfflineNetwork.load();
+        next = {
+          for (final p in net.startingPointsNear(LatLng(pos.latitude, pos.longitude))) p.name.trim().toLowerCase(),
+        };
+      } catch (_) {
+        next = null;
+      }
+    }
+    if (!mounted) return;
+    final old = _stopsInRange;
+    final same = (old == null && next == null) || (old != null && next != null && old.length == next.length && old.containsAll(next));
+    _stopsInRange = next;
+    if (!same && !_routeFocus) await _redrawPoiMarkers();
+  }
+
   Future<void> _loadMapMode() async {
     if (widget.initialDestinationId != null) {
       _mapMode = TransportMode.personal; // came through "Personal transport"
@@ -1922,6 +1960,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     try {
       await (await SharedPreferences.getInstance()).setString(_mapModeKey, mode.name);
     } catch (_) {}
+    if (!_routeFocus) await _redrawPoiMarkers(); // the range only applies to commuters
     if (wasDrawn) {
       await _drawRouteForSelected(); // clears the old line
       if (mounted) await _drawRouteForSelected(); // draws it in the new mode
@@ -1947,6 +1986,20 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     if (!mounted) return null;
     final pts = real ?? [startPt, dest.position];
     return RoutePlan(pts, [RouteSegment(0, pts.length - 1, false, unverified: real == null)]);
+  }
+
+  void _announceWalk(String destinationName) {
+    final w = _walkingRoute;
+    if (!mounted || w == null) return;
+    String distance(double m) => m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
+    final note = w.approximate ? '\nNo connection to the walking router: this is a straight line, not the real path.' : '';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Walk ${distance(w.meters)} · ~${w.minutes} min straight to $destinationName (green line). '
+            'It is closer than the nearest terminal, ${w.nearestName} (${distance(w.nearestMeters)}), so no ride is needed.$note'),
+        duration: const Duration(seconds: 8),
+      ));
   }
 
   void _announcePersonal(String destinationName) {
@@ -1986,12 +2039,29 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     }
 
     if (_mapMode == TransportMode.personal) return _computePersonalRoute(dest, startPt);
+    _walkingRoute = null;
 
     // Destinations in the bundled road network: join Biliran's main road at the nearest spot and
     // follow it to the junction, then the spur — offline-safe and never a line across the land.
     // From far away (off the island) a dashed approach line leads to the nearest starting point.
     try {
-      final trips = (await OfflineNetwork.load()).tripsFromPosition(startPt, dest.name, toPosition: dest.position);
+      final network = await OfflineNetwork.load();
+      if (!mounted) return null;
+      // A destination within walking range that is closer than the nearest terminal or shed needs no transport:
+      // a green walking path along the pedestrian route (a highway or a one-way street included — people walk there).
+      final walk = network.walkInstead(startPt, dest.position);
+      if (walk != null) {
+        final route = await WalkingRoutePlanner(directions: _directionsService).plan(
+          start: startPt,
+          destination: dest.position,
+          nearestName: walk.nearest.name,
+          nearestMeters: walk.nearestM,
+        );
+        if (!mounted) return null;
+        _walkingRoute = route;
+        return route.plan;
+      }
+      final trips = network.tripsFromPosition(startPt, dest.name, toPosition: dest.position);
       if (!mounted) return null;
       final choice = _boardingChoice ?? trips.recommended;
       final path = choice == BoardingKind.roadside
@@ -2086,6 +2156,8 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     await _updateBoardingPin(plan.boarding == BoardingKind.roadside ? plan.boardingPoint : null);
     if (_mapMode == TransportMode.personal && _personalRoute != null) {
       _announcePersonal(dest.name);
+    } else if (_mapMode == TransportMode.commute && _walkingRoute != null) {
+      _announceWalk(dest.name);
     } else {
       _announceBoarding(plan, dest.name);
     }

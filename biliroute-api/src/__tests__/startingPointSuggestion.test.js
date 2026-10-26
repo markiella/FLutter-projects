@@ -321,6 +321,22 @@ describe('Algorithm parameters', () => {
     expect(bad.status).toBe(400);
   });
 
+  test('the Map starting-point radius defaults to 3 km, is editable by an admin, and is public (for the app)', async () => {
+    const admin = await createUser({ role: 'admin' });
+    expect((await request(app).get('/api/v1/recommendations/parameters')).body.data.mapStopRadiusM).toBe(3000);
+    const patch = await request(app)
+      .patch('/api/v1/admin/algorithm-parameters')
+      .set('Authorization', `Bearer ${tokenFor(admin)}`)
+      .send({ mapStopRadiusM: 1500 });
+    expect(patch.status).toBe(200);
+    expect((await request(app).get('/api/v1/recommendations/parameters')).body.data.mapStopRadiusM).toBe(1500);
+    const bad = await request(app)
+      .patch('/api/v1/admin/algorithm-parameters')
+      .set('Authorization', `Bearer ${tokenFor(admin)}`)
+      .send({ mapStopRadiusM: -5 });
+    expect(bad.status).toBe(400);
+  });
+
   test('rejects non-positive values and non-admins', async () => {
     const admin = await createUser({ role: 'admin' });
     const tourist = await createUser();

@@ -104,6 +104,7 @@ exports.getPublicParameters = async (req, res, next) => {
         roadsideDetourM: p.roadsideDetourM,
         maxRoadOffsetM: p.maxRoadOffsetM,
         outsideBiliranM: p.outsideBiliranM,
+        mapStopRadiusM: p.mapStopRadiusM,
         candidateCount: p.candidateCount,
         maxAccuracyM: p.maxAccuracyM,
         maxFixAgeSeconds: p.maxFixAgeSeconds,

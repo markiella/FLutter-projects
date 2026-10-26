@@ -289,6 +289,9 @@ class RouteApiService {
     OfflineNetwork.roadsideDetourMeters = positive('roadsideDetourM') ?? OfflineNetwork.roadsideDetourMeters;
     OfflineNetwork.maxRoadOffsetMeters = positive('maxRoadOffsetM') ?? OfflineNetwork.maxRoadOffsetMeters;
     OfflineNetwork.outsideBiliranMeters = positive('outsideBiliranM') ?? OfflineNetwork.outsideBiliranMeters;
+    OfflineNetwork.mapStopRadiusMeters = positive('mapStopRadiusM') ?? OfflineNetwork.mapStopRadiusMeters;
+    OfflineNetwork.walkingRangeMeters = positive('walkingRangeM') ?? OfflineNetwork.walkingRangeMeters;
+    OfflineNetwork.walkingKmh = ((parameters['speeds'] as Map?)?['walking'] as num?)?.toDouble() ?? OfflineNetwork.walkingKmh;
   }
 
   /// Keeps the phone's copy of the road network current: asks the server whether it has changed since the

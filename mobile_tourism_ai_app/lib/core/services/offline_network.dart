@@ -365,6 +365,48 @@ class OfflineNetwork {
   /// and is shown the "Getting to Biliran" guide (admin setting `outsideBiliranM`).
   static double outsideBiliranMeters = 15000;
 
+  /// Commute on the Map tab: only starting points within this distance (m) of the tourist are drawn (admin
+  /// setting `mapStopRadiusM`); the nearest one is always kept.
+  static double mapStopRadiusMeters = 3000;
+
+  /// W — the admin's walking range (m) and walking speed (km/h): a destination this near, and nearer than the
+  /// nearest starting point, is reached on foot.
+  static double walkingRangeMeters = 800;
+  static double walkingKmh = 4.8;
+
+  /// The starting points to draw for a commuter at [from]: those within [mapStopRadiusMeters], and always the
+  /// nearest one. With no known position every starting point is returned.
+  List<NetworkStartingPoint> startingPointsNear(LatLng? from) {
+    if (from == null) return startingPoints;
+    final sorted = [..._startingPoints]..sort((a, b) => _meters(a.position, from).compareTo(_meters(b.position, from)));
+    if (sorted.isEmpty) return const [];
+    return [
+      sorted.first,
+      for (final p in sorted.skip(1))
+        if (_meters(p.position, from) <= mapStopRadiusMeters) p,
+    ];
+  }
+
+  /// The commuter's walk rule: [to] is within the walking range AND closer than the nearest starting point, so no
+  /// terminal is needed — walk straight there. Null when it does not apply. Straight-line distances, like the
+  /// paper's "far" test; the drawn path follows the real walking route.
+  ({double destinationM, NetworkStartingPoint nearest, double nearestM})? walkInstead(LatLng from, LatLng to) {
+    if (_startingPoints.isEmpty) return null;
+    final destinationM = _meters(from, to);
+    if (destinationM > walkingRangeMeters) return null;
+    var nearest = _startingPoints.first;
+    var nearestM = _meters(nearest.position, from);
+    for (final p in _startingPoints.skip(1)) {
+      final d = _meters(p.position, from);
+      if (d < nearestM) {
+        nearest = p;
+        nearestM = d;
+      }
+    }
+    if (destinationM >= nearestM) return null;
+    return (destinationM: destinationM, nearest: nearest, nearestM: nearestM);
+  }
+
   /// True when [position] is not in Biliran (nor on Maripipi or Higatangan): no starting point or junction within
   /// [outsideBiliranMeters]. False when the network has no places loaded (never guessed).
   bool isOutsideBiliran(LatLng position) {
