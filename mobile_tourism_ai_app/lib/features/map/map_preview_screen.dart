@@ -1955,6 +1955,16 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     if (!same && !_routeFocus) await _redrawPoiMarkers();
   }
 
+  /// Top edge of the right-hand quick actions and the legend: just under the map's compass, at the upper right.
+  double get _controlsTop => MediaQuery.of(context).padding.top + 58.h;
+
+  /// The line kinds of the route on the map now (so the legend can mark them); empty when no route is drawn.
+  Set<RouteLineKind> _legendKinds() {
+    final plan = _activePlan;
+    if (plan == null || !_routeDrawnForSelection) return const {};
+    return {for (final g in plan.segs) g.kind};
+  }
+
   Future<void> _loadMapMode() async {
     if (widget.initialDestinationId != null) {
       _mapMode = TransportMode.personal; // came through "Personal transport"
@@ -2870,14 +2880,11 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
             child: _TopBar(canPop: canPop),
           ),
 
-          // ── 4. Outside Biliran: how to get here (hidden when inside, or when the position is unknown) ──
+          // ── 4. Legend of the line colours (top left, collapsible) ─────────────────────
           Positioned(
-            top: MediaQuery.of(context).padding.top + 64.h,
-            left: 14.w,
-            right: 76.w, // leaves the right-hand quick-action column free
-            child: GettingToBiliranBanner(
-              position: _userPosition == null ? null : LatLng(_userPosition!.latitude, _userPosition!.longitude),
-            ),
+            top: _controlsTop,
+            left: 12.w,
+            child: _RouteLegend(activeKinds: _legendKinds()),
           ),
 
           // ── 5. Sea wave shimmer overlay (top-right area = sea zone) ────────
@@ -2896,7 +2903,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           // ── 6. Floating quick-action buttons (right side) ──────────────────
           Positioned(
             right:  12.w,
-            top:    140.h,
+            top:    _controlsTop,
             child: _QuickActions(
               locateActive: _locateActive,
               routesActive: _routesActive,
@@ -2910,15 +2917,31 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
             ),
           ),
 
-          // ── 6a. How to begin the trip: wait by the road, or go to the starting point ──
-          if (_routeDrawnForSelection && (_activePlan?.canSwitchBoarding ?? false))
-            Positioned(left: 14.w, right: 14.w, bottom: 14.h, child: _boardingSwitch(_activePlan!)),
+          // ── 6a. Bottom centre: how to begin the trip (wait by the road / starting point), and — when the phone is
+          //        outside Biliran — how to get here. The banner takes no space when it does not apply.
+          Positioned(
+            left: 14.w,
+            right: 14.w,
+            bottom: widget.navClearance + 14.h,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_routeDrawnForSelection && (_activePlan?.canSwitchBoarding ?? false)) ...[
+                  _boardingSwitch(_activePlan!),
+                  SizedBox(height: 8.h),
+                ],
+                GettingToBiliranBanner(
+                  position: _userPosition == null ? null : LatLng(_userPosition!.latitude, _userPosition!.longitude),
+                ),
+              ],
+            ),
+          ),
 
           // ── 6b. F11 step 5 — download the drawn route as an image (Personal Transpo only) ──
           if (widget.initialDestinationId != null && _currentRoutePoints.length >= 2)
             Positioned(
               right: 12.w,
-              top:   140.h + 4 * 56.h, // stack below _QuickActions' 4 buttons
+              top:   _controlsTop + 5 * 56.h, // stack below _QuickActions' 5 buttons
               child: Material(
                 color: Colors.white,
                 shape: const CircleBorder(),
@@ -3010,6 +3033,114 @@ class _LoadingOverlay extends StatelessWidget {
 /// pill (static branding text, not derived from anything) and a perpetually-cycling "status chip"
 /// with its own spinner (simulated/fake activity, not tied to real loading state) — both removed
 /// as unnecessary chrome that read as the screen being stuck loading.
+/// Legend of the line colours the map draws, collapsed to a small chip. The kinds in the route on the map now are
+/// marked so the tourist can tell which colour is which at a glance.
+class _RouteLegend extends StatefulWidget {
+  const _RouteLegend({required this.activeKinds});
+  final Set<RouteLineKind> activeKinds;
+
+  @override
+  State<_RouteLegend> createState() => _RouteLegendState();
+}
+
+class _RouteLegendState extends State<_RouteLegend> {
+  bool _open = false;
+
+  static const _entries = <({RouteLineKind kind, Color color, bool dashed, String label})>[
+    (kind: RouteLineKind.road, color: Color(0xFF1E40AF), dashed: false, label: 'Road (bus, van, multicab, car)'),
+    (kind: RouteLineKind.walk, color: Color(0xFF16A34A), dashed: false, label: 'Walking'),
+    (kind: RouteLineKind.pakyaw, color: Color(0xFFEA580C), dashed: false, label: 'Tricycle / habal-habal (pakyaw)'),
+    (kind: RouteLineKind.sea, color: Color(0xFF06B6D4), dashed: true, label: 'Sea (boat)'),
+    (kind: RouteLineKind.approach, color: Color(0xFF64748B), dashed: true, label: 'Way to the starting point'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = widget.activeKinds;
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(14.r),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14.r),
+        onTap: () => setState(() => _open = !_open),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.format_list_bulleted_rounded, size: 16.sp, color: AppColors.primary),
+                  SizedBox(width: 6.w),
+                  Text('Legend', style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+                  SizedBox(width: 4.w),
+                  Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 16.sp, color: AppColors.textSecondary),
+                ],
+              ),
+              if (_open) ...[
+                SizedBox(height: 6.h),
+                for (final e in _entries)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 5.h),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 30.w,
+                          height: 6.h,
+                          child: CustomPaint(painter: _LegendLinePainter(color: e.color, dashed: e.dashed)),
+                        ),
+                        SizedBox(width: 8.w),
+                        Text(
+                          e.label,
+                          style: TextStyle(
+                            fontSize: 10.5.sp,
+                            fontWeight: shown.contains(e.kind) ? FontWeight.w800 : FontWeight.w500,
+                            color: shown.contains(e.kind) ? AppColors.textPrimary : AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendLinePainter extends CustomPainter {
+  const _LegendLinePainter({required this.color, required this.dashed});
+  final Color color;
+  final bool dashed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = size.height * 0.75
+      ..strokeCap = StrokeCap.round;
+    final y = size.height / 2;
+    if (!dashed) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+      return;
+    }
+    var x = 0.0;
+    while (x < size.width) {
+      canvas.drawLine(Offset(x, y), Offset((x + 5).clamp(0, size.width), y), paint);
+      x += 9;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LegendLinePainter old) => old.color != color || old.dashed != dashed;
+}
+
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.canPop});
   final bool canPop;
