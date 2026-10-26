@@ -23,6 +23,9 @@ function distanceText(meters) {
 
 const roundedMinutes = (seg) => Math.max(1, Math.round(seg.minutes));
 
+/** Set (as a hidden, never-serialised key) on composed routes while the Phase 4 switch is on. */
+const SEA_TRIPS_ON = Symbol('composeSeaTrips');
+
 /** Boat/ferry legs from the kit are "Pumpboat" or "Pumpboat (charter)": the two modes the app knows. */
 const seaMode = (seg) => (/charter/i.test(seg.mode) ? 'Boat Charter' : 'Boat');
 
@@ -229,6 +232,7 @@ async function composeRoutes({ origin, destination, travel, includeGeometry = fa
       tags: [],
       note: null,
     };
+    if (params.composeSeaTrips) route[SEA_TRIPS_ON] = true;
     if (includeGeometry) {
       route.geometry = path.segments.map((s) => ({ kind: s.kind, legIds: s.legIds, mode: s.mode, coordinates: s.points }));
     }
@@ -238,11 +242,13 @@ async function composeRoutes({ origin, destination, travel, includeGeometry = fa
 
 /**
  * True when composed routes should answer instead of the stored ones: they exist and need no boat, or they
- * exist and there is nothing stored to fall back on.
+ * exist and there is nothing stored to fall back on. With the Phase 4 switch on, boat trips are composed too,
+ * so any composed answer is used (stored routes remain the fallback when nothing can be composed).
  */
 function preferComposed(composed, storedCount) {
   if (composed.length === 0) return false;
   if (storedCount === 0) return true;
+  if (composed.every((r) => r[SEA_TRIPS_ON])) return true;
   return composed.every((r) => !r.hasSeaTravel);
 }
 

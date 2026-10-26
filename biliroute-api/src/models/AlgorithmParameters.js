@@ -46,6 +46,9 @@ const algorithmParametersSchema = new mongoose.Schema({
   maxRoadOffsetM: { ...positive, default: 1500 },
   // Farther than this (m) from every Biliran starting point or junction, the app shows the "Getting to Biliran" guide.
   outsideBiliranM: { ...positive, default: 15000 },
+  // Phase 4: compose boat trips from the network (port → sea leg → port → road) instead of using the stored
+  // sea routes. OFF until the admin has reviewed the comparison report; switching it off restores the old answers.
+  composeSeaTrips: { type: Boolean, default: false },
   // k — number of candidates refined with OSRM
   candidateCount: { type: Number, default: 5, min: 1, max: 25 },
   // A — maximum acceptable GPS accuracy (m)

@@ -68,7 +68,9 @@ class NetworkGraph {
     const legMeters = leg ? leg.distanceMeters : 0;
     const share = legMeters > 0 ? Math.min(1, meters / legMeters) : 1;
     const negotiable = Boolean(leg && leg.fare && leg.fare.negotiable);
-    const fare = negotiable || !leg ? 0 : (leg.fare.amount || 0) * share;
+    // A negotiable leg with a usual price (a boat that is "₱50, negotiable") keeps that price as the estimate;
+    // one with no price (pakyaw) counts as 0 and is shown as "fare varies".
+    const fare = !leg || leg.fare.amount == null ? 0 : leg.fare.amount * share;
     const minutes = leg ? middle(leg.travelTime) * share : (meters / 1000 / this.walkingKmh) * 60;
     const base = {
       kind,
@@ -403,6 +405,14 @@ function buildGraph({ legs, junctions, startingPoints, walkingKmh }) {
 
 let cache = { key: null, graph: null };
 
+/**
+ * The legs that count for the Phase 4 switch: with it OFF, parts tagged 'add' are left out (the network is exactly
+ * as before Phase 4); with it ON, parts tagged 'retire' are left out.
+ */
+function legsForSwitch(legs, composeSeaTrips) {
+  return legs.filter((l) => (composeSeaTrips ? l.phase4 !== 'retire' : l.phase4 !== 'add'));
+}
+
 /** The graph for the current network, rebuilt only when a part or a starting point has changed. */
 async function loadNetworkGraph() {
   const [version, startingPoints, params] = await Promise.all([
@@ -412,10 +422,11 @@ async function loadNetworkGraph() {
   ]);
   const walkingKmh = params.speeds.walking;
   const newest = startingPoints.reduce((max, p) => Math.max(max, new Date(p.updatedAt || 0).getTime()), 0);
-  const key = `${version}|${startingPoints.length}|${newest}|${walkingKmh}`;
+  const seaOn = Boolean(params.composeSeaTrips);
+  const key = `${version}|${startingPoints.length}|${newest}|${walkingKmh}|${seaOn}`;
   if (cache.key === key) return { graph: cache.graph, params };
   const [legs, junctions] = await Promise.all([NetworkLeg.find({ isActive: true }).lean(), NetworkJunction.find({ isActive: true }).lean()]);
-  const graph = buildGraph({ legs, junctions, startingPoints, walkingKmh });
+  const graph = buildGraph({ legs: legsForSwitch(legs, seaOn), junctions, startingPoints, walkingKmh });
   cache = { key, graph };
   return { graph, params };
 }
@@ -425,4 +436,4 @@ function resetGraphCache() {
   cache = { key: null, graph: null };
 }
 
-module.exports = { NetworkGraph, buildGraph, loadNetworkGraph, resetGraphCache, norm };
+module.exports = { NetworkGraph, buildGraph, loadNetworkGraph, resetGraphCache, norm, legsForSwitch };

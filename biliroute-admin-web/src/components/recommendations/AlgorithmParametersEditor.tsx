@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MapPin, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { algorithmParametersApi } from '../../api/algorithmParameters.api';
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import type { AlgorithmParameters, AlgorithmSpeeds } from '../../types';
 
 type NumKey =
@@ -53,6 +54,32 @@ export const AlgorithmParametersEditor: React.FC = () => {
   const [osrm, setOsrm] = useState({ walkingBaseUrl: '', drivingBaseUrl: '' });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const { confirm, dialog } = useConfirmDialog();
+
+  /** Phase 4 switch: saved on its own (with a confirmation), never as a side effect of "Save parameters". */
+  const toggleSeaTrips = async () => {
+    if (!data) return;
+    const on = !data.composeSeaTrips;
+    const ok = await confirm({
+      title: on ? 'Compose boat trips from the road network?' : 'Go back to the stored boat routes?',
+      message: on
+        ? 'Boat trips (Maripipi, Sambawan) will be built from the network parts like land trips. Stored boat routes stay as the fallback. Review backups/phase4-compare.html first. You can switch this off again at any time.'
+        : 'Boat trips will be answered by the stored sea routes again, exactly as before Phase 4.',
+      confirmLabel: on ? 'Switch on' : 'Switch off',
+      danger: on,
+    });
+    if (!ok) return;
+    setSwitching(true);
+    try {
+      await algorithmParametersApi.update({ composeSeaTrips: on });
+      await load();
+    } catch {
+      // the API client shows the error toast
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -124,6 +151,19 @@ export const AlgorithmParametersEditor: React.FC = () => {
             Thesis Algorithm 1 (Tables 4.6 and 4.7). Changing a value changes results without any code change.
           </p>
         </div>
+      </div>
+
+      {dialog}
+      <div style={{ border: '1px solid var(--card-border)', borderRadius: '10px', padding: '0.875rem 1rem', backgroundColor: data.composeSeaTrips ? 'var(--status-success-bg)' : 'var(--status-neutral-bg)' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 700, fontSize: '0.9rem', cursor: switching ? 'wait' : 'pointer' }}>
+          <input type="checkbox" checked={Boolean(data.composeSeaTrips)} disabled={switching} onChange={toggleSeaTrips} style={{ width: 18, height: 18 }} />
+          Compose boat trips from the road network (Phase 4)
+        </label>
+        <span style={hintStyle}>
+          {data.composeSeaTrips
+            ? 'ON: Maripipi and Sambawan trips are built from the network parts (traced Sea Lanes + roads); stored boat routes answer only where the network cannot reach. Switch off to return to the stored routes instantly.'
+            : 'OFF: boat trips use the stored sea routes (as before Phase 4). Review backups/phase4-compare.html before switching on.'}
+        </span>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>

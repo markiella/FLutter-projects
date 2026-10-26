@@ -57,6 +57,10 @@ const networkLegSchema = new mongoose.Schema({
   needsReview: { type: Boolean, default: false },
   bidirectional: { type: Boolean, default: true },
   isActive: { type: Boolean, default: true },
+  // Phase 4 (boat trips composed from parts): 'add' = a part that only counts while the admin switch
+  // `composeSeaTrips` is ON; 'retire' = a kit part it replaces, which only counts while the switch is OFF.
+  // With the switch off the network is exactly what it was before Phase 4.
+  phase4: { type: String, enum: ['add', 'retire', null], default: null },
 
   note: { type: String, default: '' },
   source: { type: String, default: '' },

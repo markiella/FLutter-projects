@@ -1,0 +1,1 @@
+[{"_id":{"$oid":"6ade2959b1de5b1b46caf529"},"key":"default","__v":{"$numberInt":"0"},"createdAt":{"$date":{"$numberLong":"1792944473891"}},"updatedAt":{"$date":{"$numberLong":"1792944473917"}},"version":{"$numberInt":"2"}}]

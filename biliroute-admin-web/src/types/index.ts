@@ -661,6 +661,8 @@ export interface AlgorithmParameters {
   roadsideDetourM: number;
   maxRoadOffsetM: number;
   outsideBiliranM: number;
+  /** Phase 4: compose boat trips from the network instead of the stored sea routes. */
+  composeSeaTrips: boolean;
   candidateCount: number;
   maxAccuracyM: number;
   maxFixAgeSeconds: number;

@@ -135,6 +135,9 @@ const routeSchema = new mongoose.Schema({
   activeAdvisoryIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Advisory' }],
 
   isActive: { type: Boolean, default: true },
+  // Set when a route was switched off because the network now composes the same trip (Phase 4); the
+  // retire script's --undo switches back on exactly the routes carrying this tag. Never deleted.
+  retiredBy: { type: String, default: null },
   isAvailable: { type: Boolean, default: true },
   availabilityNote: { type: String, default: null },
 

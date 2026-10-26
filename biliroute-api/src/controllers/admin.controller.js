@@ -268,6 +268,14 @@ exports.updateAlgorithmParameters = async (req, res, next) => {
         doc.speeds[f] = n;
       }
     }
+    let seaSwitchChanged = false;
+    if (body.composeSeaTrips !== undefined) {
+      if (typeof body.composeSeaTrips !== 'boolean') {
+        return res.status(400).json({ success: false, message: 'composeSeaTrips must be true or false' });
+      }
+      seaSwitchChanged = Boolean(doc.composeSeaTrips) !== body.composeSeaTrips;
+      doc.composeSeaTrips = body.composeSeaTrips;
+    }
     if (body.osrm) {
       for (const f of OSRM_FIELDS) {
         if (body.osrm[f] !== undefined) doc.osrm[f] = f === 'timeoutMs' ? Number(body.osrm[f]) : String(body.osrm[f]).trim();
@@ -275,6 +283,8 @@ exports.updateAlgorithmParameters = async (req, res, next) => {
     }
     doc.lastModifiedBy = req.userId;
     await doc.save();
+    // The network the app downloads depends on the switch: a new version makes phones fetch it again.
+    if (seaSwitchChanged) await require('../models/NetworkSettings').bump();
 
     await logAudit({
       actorId: req.userId,

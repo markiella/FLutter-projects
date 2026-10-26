@@ -3,6 +3,8 @@ const NetworkJunction = require('../models/NetworkJunction');
 const NetworkSettings = require('../models/NetworkSettings');
 const StartingPoint = require('../models/StartingPoint');
 const Destination = require('../models/Destination');
+const { getAlgorithmParameters } = require('./algorithmParameters.service');
+const { legsForSwitch } = require('./networkGraph.service');
 
 /**
  * The stored road network in the shape of the GeoJSON kit's `points.geojson` + `legs.geojson`, which is what
@@ -17,13 +19,16 @@ const legTime = (leg) => {
 };
 
 async function buildNetworkPayload() {
-  const [version, legs, junctions, startingPoints, destinations] = await Promise.all([
+  const [version, allLegs, junctions, startingPoints, destinations, params] = await Promise.all([
     NetworkSettings.current(),
     NetworkLeg.find({ isActive: true }).lean(),
     NetworkJunction.find({ isActive: true }).lean(),
     StartingPoint.find({ status: 'active', geoJson: { $ne: null } }).lean(),
     Destination.find({ publicationStatus: 'published' }).select('name category location geoJson').lean(),
+    getAlgorithmParameters(),
   ]);
+  // Same parts the server composes with (Phase 4 switch).
+  const legs = legsForSwitch(allLegs, Boolean(params.composeSeaTrips));
 
   const point = (properties, coordinates) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates } });
   const features = [
