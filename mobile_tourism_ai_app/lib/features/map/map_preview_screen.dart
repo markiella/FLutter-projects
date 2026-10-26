@@ -30,6 +30,8 @@ import '../../../core/services/location_service.dart';
 import '../../../core/services/offline_network.dart';
 import '../../../core/services/personal_route_planner.dart';
 import '../../../core/services/walking_route_planner.dart';
+import '../../../widgets/getting_to_biliran_banner.dart';
+import '../support/repositories/support_repository.dart';
 import '../../../core/transitions/transport_mode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../routes/services/offline_starting_point_suggester.dart';
@@ -412,6 +414,24 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   /// Commute, destination closer than the nearest terminal and within the walking range: the walk straight there
   /// (null when the transit chain is drawn instead).
   WalkingRoute? _walkingRoute;
+
+  /// Set while the tourist is outside Biliran: the starting point (Biliran side) the drawn trip begins at, after
+  /// they arrive. Null when the route starts at their own position.
+  String? _afterArrivalAt;
+
+  /// Where a journey into Biliran ends: the first published guide that names an arrival starting point (the
+  /// phone keeps a copy, so this works offline); the Bus/Van Terminal in Naval when none does.
+  Future<String> _gatewayArrival() async {
+    try {
+      final loaded = await SupportRepository().gateways();
+      for (final g in loaded.data) {
+        if (g.arrivalStartingPoint.trim().isNotEmpty) return g.arrivalStartingPoint.trim();
+      }
+    } catch (_) {
+      // no guide available: the default below
+    }
+    return 'Bus/Van Terminal';
+  }
 
   /// The starting-point pins in range of the commuter, for the Map's pin filter (null = show all).
   Set<String>? _stopsInRange;
@@ -1988,6 +2008,19 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     return RoutePlan(pts, [RouteSegment(0, pts.length - 1, false, unverified: real == null)]);
   }
 
+  void _announceAfterArrival(String destinationName) {
+    final at = _afterArrivalAt;
+    if (!mounted || at == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text("You're not in Biliran yet. The line to $destinationName starts at $at, where the trip into "
+            'Biliran ends. Open the guide to see how to get there.'),
+        duration: const Duration(seconds: 9),
+        action: SnackBarAction(label: 'How to get here', onPressed: () => context.push(AppRouter.gettingToBiliran)),
+      ));
+  }
+
   void _announceWalk(String destinationName) {
     final w = _walkingRoute;
     if (!mounted || w == null) return;
@@ -2047,6 +2080,18 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     try {
       final network = await OfflineNetwork.load();
       if (!mounted) return null;
+      _afterArrivalAt = null;
+      // Still outside Biliran (Leyte, Cebu, Manila…): no line across the sea to a terminal. The trip is drawn from
+      // where the journey into Biliran ends (the guide's arrival point), labelled as starting after they arrive.
+      if (network.isOutsideBiliran(startPt)) {
+        final arrival = await _gatewayArrival();
+        if (!mounted) return null;
+        final path = network.pathBetween(arrival, dest.name, toPosition: dest.position);
+        if (path != null) {
+          _afterArrivalAt = arrival;
+          return RoutePlan.fromNetwork(path);
+        }
+      }
       // A destination within walking range that is closer than the nearest terminal or shed needs no transport:
       // a green walking path along the pedestrian route (a highway or a one-way street included — people walk there).
       final walk = network.walkInstead(startPt, dest.position);
@@ -2156,6 +2201,8 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     await _updateBoardingPin(plan.boarding == BoardingKind.roadside ? plan.boardingPoint : null);
     if (_mapMode == TransportMode.personal && _personalRoute != null) {
       _announcePersonal(dest.name);
+    } else if (_mapMode == TransportMode.commute && _afterArrivalAt != null) {
+      _announceAfterArrival(dest.name);
     } else if (_mapMode == TransportMode.commute && _walkingRoute != null) {
       _announceWalk(dest.name);
     } else {
@@ -2179,11 +2226,12 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     });
 
     // Step 1 — cinematic zoom to the route midpoint
-    final bear = _bearing(startPt, dest.position);
+    final from = _afterArrivalAt != null ? routePoints.first : startPt;
+    final bear = _bearing(from, dest.position);
     await _flyTo(
       target: LatLng(
-        (startPt.latitude  + dest.position.latitude)  / 2,
-        (startPt.longitude + dest.position.longitude) / 2,
+        (from.latitude  + dest.position.latitude)  / 2,
+        (from.longitude + dest.position.longitude) / 2,
       ),
       zoom: 11.5,
       tilt: 45.0,
@@ -2820,6 +2868,16 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           Positioned(
             top: 0, left: 0, right: 0,
             child: _TopBar(canPop: canPop),
+          ),
+
+          // ── 4. Outside Biliran: how to get here (hidden when inside, or when the position is unknown) ──
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 64.h,
+            left: 14.w,
+            right: 76.w, // leaves the right-hand quick-action column free
+            child: GettingToBiliranBanner(
+              position: _userPosition == null ? null : LatLng(_userPosition!.latitude, _userPosition!.longitude),
+            ),
           ),
 
           // ── 5. Sea wave shimmer overlay (top-right area = sea zone) ────────

@@ -101,4 +101,17 @@ void main() {
       expect(route.meters, closeTo(200, 10));
     });
   });
+
+  group('outside Biliran: the trip starts where the journey into Biliran ends', () {
+    const tacloban = LatLng(11.2444, 125.0039);
+
+    test('Tacloban is outside; the default arrival point (Bus/Van Terminal) reaches the land destinations', () {
+      expect(net.isOutsideBiliran(tacloban), isTrue);
+      final path = net.pathBetween('Bus/Van Terminal', 'Agta Beach Resort', toPosition: const LatLng(11.63892, 124.36154));
+      expect(path, isNotNull);
+      // The line begins in Naval at the terminal, nowhere near Tacloban, and never crosses the sea.
+      expect(path!.segments.first.points.first.latitude, closeTo(11.5607, 0.001));
+      expect(path.distanceMeters, lessThan(30000));
+    });
+  });
 }
