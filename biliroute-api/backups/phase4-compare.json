@@ -1,16 +1,16 @@
 {
- "createdAt": "2026-10-26T15:36:09.090Z",
+ "createdAt": "2026-10-26T19:28:20.367Z",
  "travel": {
   "travelDate": "2026-11-02",
   "travelTime": "08:00"
  },
  "trips": 191,
  "counts": {
-  "composed faster/cheaper": 4,
-  "composed prices the land part (stored had ₱0)": 121,
-  "composed slower/dearer": 32,
+  "composed faster/cheaper": 3,
+  "composed prices the land part (stored had ₱0)": 77,
+  "composed slower/dearer": 80,
   "composer cannot reach (stored route keeps answering)": 9,
-  "same": 25
+  "same": 22
  },
  "rows": [
   {
@@ -36,7 +36,7 @@
    },
    "composed": {
     "fare": 135,
-    "minutes": 91,
+    "minutes": 100,
     "transfers": 4,
     "boats": [
      "Kawayan Port → Maripipi Port",
@@ -46,44 +46,7 @@
      "Almeria → Poblacion Junction 2 · Bus / Van / Multicab · ₱30 · 14 min",
      "Poblacion Junction 2 → Kawayan Port · Walk · ₱0 · 7 min",
      "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
-    ]
-   }
-  },
-  {
-   "origin": "Culaba",
-   "destination": "Sambawan Island",
-   "reason": null,
-   "verdict": "composed faster/cheaper",
-   "stored": {
-    "fare": 155,
-    "minutes": 120,
-    "transfers": 4,
-    "boats": [
-     "Kawayan Port → Maripipi Port",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island"
-    ],
-    "steps": [
-     "Culaba → Kawayan · Multicab · ₱0 · 30 min",
-     "Kawayan → Kawayan Port · Habal-habal · ₱0 · 5 min",
-     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱50 (neg.) · 20 min",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
-    ]
-   },
-   "composed": {
-    "fare": 145,
-    "minutes": 108,
-    "transfers": 3,
-    "boats": [
-     "Kawayan Port → Maripipi Port",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island"
-    ],
-    "steps": [
-     "Culaba → Kawayan Port · Bus / Van / Multicab · ₱40 · 38 min",
-     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    }
@@ -107,13 +70,13 @@
    },
    "composed": {
     "fare": 50,
-    "minutes": 25,
+    "minutes": 34,
     "transfers": 1,
     "boats": [
      "Maripipi Port 2 (Sambawan) → Sambawan Island"
     ],
     "steps": [
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    }
@@ -141,7 +104,7 @@
    },
    "composed": {
     "fare": 165,
-    "minutes": 104,
+    "minutes": 113,
     "transfers": 4,
     "boats": [
      "Kawayan Port → Maripipi Port",
@@ -151,45 +114,7 @@
      "Naval → Poblacion Junction 2 · Bus / Van / Multicab · ₱60 · 27 min",
      "Poblacion Junction 2 → Kawayan Port · Walk · ₱0 · 7 min",
      "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
-    ]
-   }
-  },
-  {
-   "origin": "Biliran",
-   "destination": "Sambawan Island",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 155,
-    "minutes": 120,
-    "transfers": 4,
-    "boats": [
-     "Kawayan Port → Maripipi Port",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island"
-    ],
-    "steps": [
-     "Biliran → Kawayan · Multicab · ₱0 · 30 min",
-     "Kawayan → Kawayan Port · Habal-habal · ₱0 · 5 min",
-     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱50 (neg.) · 20 min",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
-    ]
-   },
-   "composed": {
-    "fare": 212,
-    "minutes": 131,
-    "transfers": 4,
-    "boats": [
-     "Kawayan Port → Maripipi Port",
-     "Maripipi Port 2 (Sambawan) → Sambawan Island"
-    ],
-    "steps": [
-     "Biliran → Poblacion Junction 2 · Bus / Van / Multicab · ₱107 · 54 min",
-     "Poblacion Junction 2 → Kawayan Port · Walk · ₱0 · 7 min",
-     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    }
@@ -2064,72 +1989,6 @@
   },
   {
    "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "A.R Hotel",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → A.R Hotel · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 113,
-    "minutes": 54,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → A.R Hotel · Bus / Van / Multicab · ₱63 · 29 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Backyard Brews Cafe",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 46,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Backyard Brews Cafe · Habal-habal · ₱0 (neg.) · 4 min"
-    ]
-   },
-   "composed": {
-    "fare": 117,
-    "minutes": 56,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Backyard Brews Cafe · Bus / Van / Multicab · ₱67 · 31 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
    "destination": "Bagongbong Falls",
    "reason": null,
    "verdict": "composed prices the land part (stored had ₱0)",
@@ -2149,49 +2008,16 @@
    },
    "composed": {
     "fare": 78,
-    "minutes": 45,
+    "minutes": 54,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Lo-ok Junction · Bus / Van / Multicab · ₱28 · 13 min",
      "Lo-ok Junction → Bagongbong Falls · Habal-habal · ₱0 (neg.) · 7 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Besprens Foodhaus",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Besprens Foodhaus · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Besprens Foodhaus · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -2216,13 +2042,13 @@
    },
    "composed": {
     "fare": 78,
-    "minutes": 42,
+    "minutes": 51,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Lo-ok Junction · Bus / Van / Multicab · ₱28 · 13 min",
      "Lo-ok Junction → Bethany Hill · Habal-habal · ₱0 (neg.) · 4 min"
@@ -2231,134 +2057,33 @@
   },
   {
    "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Big Daddy's",
+   "destination": "CASA-ANA Beach Resort",
    "reason": null,
    "verdict": "composed prices the land part (stored had ₱0)",
    "stored": {
     "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Big Daddy's · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 112,
-    "minutes": 53,
+    "minutes": 32,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Big Daddy's · Bus / Van / Multicab · ₱62 · 28 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Cafe Lushan",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
      "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Cafe Lushan · Habal-habal · ₱0 (neg.) · 1 min"
+     "Kawayan Port → CASA-ANA Beach Resort · Habal-habal · ₱0 (neg.) · 8 min"
     ]
    },
    "composed": {
-    "fare": 110,
-    "minutes": 52,
+    "fare": 63,
+    "minutes": 46,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Cafe Lushan · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Chamorita Beach Resort",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 50,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Chamorita Beach Resort · Habal-habal · ₱0 (neg.) · 8 min"
-    ]
-   },
-   "composed": {
-    "fare": 130,
-    "minutes": 65,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Catmon Junction · Bus / Van / Multicab · ₱80 · 38 min",
-     "Catmon Junction → Chamorita Beach Resort · Walk · ₱0 · 2 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Chona's Lodging House",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Chona's Lodging House · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Chona's Lodging House · Bus / Van / Multicab · ₱61 · 28 min"
+     "Kawayan Port → CASA-ANA Beach Resort · Bus / Van / Multicab · ₱13 · 12 min"
     ]
    }
   },
@@ -2383,13 +2108,13 @@
    },
    "composed": {
     "fare": 81,
-    "minutes": 40,
+    "minutes": 49,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Crispy King · Bus / Van / Multicab · ₱31 · 15 min"
     ]
@@ -2397,298 +2122,65 @@
   },
   {
    "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Cup Stop",
+   "destination": "Estreller Sunset View Spring Resort",
    "reason": null,
    "verdict": "composed prices the land part (stored had ₱0)",
    "stored": {
     "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
+    "minutes": 27,
+    "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
      "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Cup Stop · Habal-habal · ₱0 (neg.) · 1 min"
+     "Kawayan Port → Estreller Sunset View Spring Resort · Habal-habal · ₱0 (neg.) · 3 min"
     ]
    },
    "composed": {
-    "fare": 111,
-    "minutes": 53,
+    "fare": 58,
+    "minutes": 38,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Cup Stop · Bus / Van / Multicab · ₱61 · 28 min"
+     "Kawayan Port → Estreller Sunset View Spring Resort · Bus / Van / Multicab · ₱8 · 4 min"
     ]
    }
   },
   {
    "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Cusina De Salas",
+   "destination": "Handurawan Resort",
    "reason": null,
    "verdict": "composed prices the land part (stored had ₱0)",
    "stored": {
     "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
+    "minutes": 28,
+    "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
      "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Cusina De Salas · Habal-habal · ₱0 (neg.) · 1 min"
+     "Kawayan Port → Handurawan Resort · Habal-habal · ₱0 (neg.) · 4 min"
     ]
    },
    "composed": {
-    "fare": 110,
-    "minutes": 52,
+    "fare": 60,
+    "minutes": 39,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Cusina De Salas · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "D'Mei Residence Inn",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → D'Mei Residence Inn · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → D'Mei Residence Inn · Bus / Van / Multicab · ₱61 · 28 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Diovanni's Pizza",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 46,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Diovanni's Pizza · Habal-habal · ₱0 (neg.) · 4 min"
-    ]
-   },
-   "composed": {
-    "fare": 117,
-    "minutes": 56,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Diovanni's Pizza · Bus / Van / Multicab · ₱67 · 31 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Enjest Kitchen and Restaurant",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Enjest Kitchen and Restaurant · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Enjest Kitchen and Restaurant · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Forever Cafe And Lounge",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Forever Cafe And Lounge · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Forever Cafe And Lounge · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Fragoch Tourist Inn",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Fragoch Tourist Inn · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 112,
-    "minutes": 54,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Fragoch Tourist Inn · Bus / Van / Multicab · ₱62 · 29 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Golden Sun Restaurant",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 45,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Golden Sun Restaurant · Habal-habal · ₱0 (neg.) · 3 min"
-    ]
-   },
-   "composed": {
-    "fare": 114,
-    "minutes": 54,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Golden Sun Restaurant · Bus / Van / Multicab · ₱64 · 29 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "GV Hotel",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → GV Hotel · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → GV Hotel · Bus / Van / Multicab · ₱61 · 27 min"
+     "Kawayan Port → Handurawan Resort · Bus / Van / Multicab · ₱10 · 5 min"
     ]
    }
   },
@@ -2713,13 +2205,13 @@
    },
    "composed": {
     "fare": 82,
-    "minutes": 40,
+    "minutes": 49,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Hawiyah Pizza · Bus / Van / Multicab · ₱32 · 15 min"
     ]
@@ -2746,478 +2238,15 @@
    },
    "composed": {
     "fare": 113,
-    "minutes": 77,
+    "minutes": 86,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Hillside Flavors · Bus / Van / Multicab · ₱63 · 52 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Hotel Benjamin",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Hotel Benjamin · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Hotel Benjamin · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Isabelle Island Resort",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 64,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Biliran · Multicab · ₱0 (neg.) · 34 min",
-     "Biliran → Isabelle Island Resort · Habal-habal · ₱0 (neg.) · 6 min"
-    ]
-   },
-   "composed": {
-    "fare": 147,
-    "minutes": 78,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Busali Junction · Bus / Van / Multicab · ₱97 · 48 min",
-     "Busali Junction → Isabelle Island Resort · Walk · ₱0 · 5 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Isabelle Island Resort (Stay)",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 64,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Biliran · Multicab · ₱0 (neg.) · 34 min",
-     "Biliran → Isabelle Island Resort (Stay) · Habal-habal · ₱0 (neg.) · 6 min"
-    ]
-   },
-   "composed": {
-    "fare": 147,
-    "minutes": 73,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Isabelle Island Resort (Stay) · Bus / Van / Multicab · ₱97 · 48 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Jolibee (Naval eatery)",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Jolibee (Naval eatery) · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Jolibee (Naval eatery) · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Jusa's Tropical Smoothie",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Jusa's Tropical Smoothie · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Jusa's Tropical Smoothie · Bus / Van / Multicab · ₱61 · 28 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Kainan sa Kamalig",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 39,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Kainan sa Kamalig · Habal-habal · ₱0 (neg.) · 15 min"
-    ]
-   },
-   "composed": {
-    "fare": 74,
-    "minutes": 47,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Kainan sa Kamalig · Bus / Van / Multicab · ₱24 · 22 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Kasabangan Falls",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 83,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Cabucgayan · Multicab · ₱0 (neg.) · 48 min",
-     "Cabucgayan → Kasabangan Falls · Habal-habal · ₱0 (neg.) · 11 min"
-    ]
-   },
-   "composed": {
-    "fare": 189,
-    "minutes": 97,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Balaquid Junction · Bus / Van / Multicab · ₱139 · 68 min",
-     "Balaquid Junction → Kasabangan Falls · Habal-habal · ₱0 (neg.) · 4 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Khloe Cafeteria + Cafe",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Khloe Cafeteria + Cafe · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Khloe Cafeteria + Cafe · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Lake Side Bistro",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Lake Side Bistro · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Lake Side Bistro · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Lita's Inn",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Lita's Inn · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Lita's Inn · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Lub Dub Cafe",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 46,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Lub Dub Cafe · Habal-habal · ₱0 (neg.) · 4 min"
-    ]
-   },
-   "composed": {
-    "fare": 117,
-    "minutes": 56,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Lub Dub Cafe · Bus / Van / Multicab · ₱67 · 31 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Luxey Chick N Wing'Z",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Luxey Chick N Wing'Z · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 112,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Luxey Chick N Wing'Z · Bus / Van / Multicab · ₱62 · 28 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Mang Inasal",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Mang Inasal · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Mang Inasal · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "MaPa's Cusina",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 36,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Almeria · Multicab · ₱0 (neg.) · 10 min",
-     "Almeria → MaPa's Cusina · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 88,
-    "minutes": 43,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → MaPa's Cusina · Bus / Van / Multicab · ₱38 · 18 min"
     ]
    }
   },
@@ -3242,114 +2271,15 @@
    },
    "composed": {
     "fare": 106,
-    "minutes": 50,
+    "minutes": 59,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Marvin Seaside Inn · Bus / Van / Multicab · ₱56 · 25 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "McDonald's",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → McDonald's · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → McDonald's · Bus / Van / Multicab · ₱61 · 28 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Midpoint Suites",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Midpoint Suites · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Midpoint Suites · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Migo's Sutukil Ihaw-Ihaw House",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Migo's Sutukil Ihaw-Ihaw House · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Migo's Sutukil Ihaw-Ihaw House · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -3374,147 +2304,15 @@
    },
    "composed": {
     "fare": 99,
-    "minutes": 47,
+    "minutes": 56,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Migo's Sutukil Ihaw-Ihaw House (Agpangi Branch) · Bus / Van / Multicab · ₱49 · 22 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Naval Kan-anan Plaza",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Naval Kan-anan Plaza · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval Kan-anan Plaza · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Naval Spring Resort",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 49,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Naval Spring Resort · Habal-habal · ₱0 (neg.) · 7 min"
-    ]
-   },
-   "composed": {
-    "fare": 130,
-    "minutes": 63,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval Spring Resort · Bus / Van / Multicab · ₱80 · 38 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Orly's",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Orly's · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Orly's · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Parekoy RoadSide Bar",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 51,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Parekoy RoadSide Bar · Habal-habal · ₱0 (neg.) · 9 min"
-    ]
-   },
-   "composed": {
-    "fare": 136,
-    "minutes": 66,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Parekoy RoadSide Bar · Bus / Van / Multicab · ₱86 · 41 min"
     ]
    }
   },
@@ -3539,181 +2337,16 @@
    },
    "composed": {
     "fare": 88,
-    "minutes": 51,
+    "minutes": 60,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Jamorawon Junction 2 · Bus / Van / Multicab · ₱38 · 17 min",
      "Jamorawon Junction 2 → Pondol Falls · Habal-habal · ₱0 (neg.) · 9 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "RoadSide (Culaba)",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 51,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Culaba · Multicab · ₱0 (neg.) · 24 min",
-     "Culaba → RoadSide (Culaba) · Habal-habal · ₱0 (neg.) · 3 min"
-    ]
-   },
-   "composed": {
-    "fare": 85,
-    "minutes": 58,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → RoadSide (Culaba) · Bus / Van / Multicab · ₱35 · 33 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Rosie Marie Apartelle",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Rosie Marie Apartelle · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Rosie Marie Apartelle · Bus / Van / Multicab · ₱61 · 28 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Sandra's Travellers Inn",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Sandra's Travellers Inn · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 109,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Sandra's Travellers Inn · Bus / Van / Multicab · ₱59 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Selah",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Selah · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 114,
-    "minutes": 54,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Selah · Bus / Van / Multicab · ₱64 · 29 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Streetbites Snack Bar",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 44,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Streetbites Snack Bar · Habal-habal · ₱0 (neg.) · 2 min"
-    ]
-   },
-   "composed": {
-    "fare": 111,
-    "minutes": 53,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Streetbites Snack Bar · Bus / Van / Multicab · ₱61 · 28 min"
     ]
    }
   },
@@ -3738,13 +2371,13 @@
    },
    "composed": {
     "fare": 105,
-    "minutes": 50,
+    "minutes": 59,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Tagpuan Natin sa Atipolo · Bus / Van / Multicab · ₱55 · 25 min"
     ]
@@ -3771,48 +2404,15 @@
    },
    "composed": {
     "fare": 81,
-    "minutes": 39,
+    "minutes": 48,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Tambayan Old House sa Eskina Dos · Bus / Van / Multicab · ₱31 · 14 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Thani's Garden Cafe",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 72,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Caibiran · Multicab · ₱0 (neg.) · 40 min",
-     "Caibiran → Thani's Garden Cafe · Habal-habal · ₱0 (neg.) · 8 min"
-    ]
-   },
-   "composed": {
-    "fare": 117,
-    "minutes": 80,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Thani's Garden Cafe · Bus / Van / Multicab · ₱67 · 55 min"
     ]
    }
   },
@@ -3837,13 +2437,13 @@
    },
    "composed": {
     "fare": 81,
-    "minutes": 39,
+    "minutes": 48,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → The Ice Cold Cup · Bus / Van / Multicab · ₱31 · 14 min"
     ]
@@ -3870,49 +2470,16 @@
    },
    "composed": {
     "fare": 160,
-    "minutes": 80,
+    "minutes": 89,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Cabibihan Junction · Bus / Van / Multicab · ₱110 · 54 min",
      "Cabibihan Junction → Tinago Falls · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "TJ Pensione",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → TJ Pensione · Habal-habal · ₱0 (neg.) · 1 min"
-    ]
-   },
-   "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → TJ Pensione · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -3937,13 +2504,13 @@
    },
    "composed": {
     "fare": 90,
-    "minutes": 56,
+    "minutes": 65,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Jamorawon Junction 1 · Bus / Van / Multicab · ₱40 · 18 min",
      "Jamorawon Junction 1 → Ulan-ulan Falls · Habal-habal · ₱0 (neg.) · 13 min"
@@ -3971,82 +2538,53 @@
    },
    "composed": {
     "fare": 99,
-    "minutes": 47,
+    "minutes": 56,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Villa Celestino Bistro Breeze · Bus / Van / Multicab · ₱49 · 22 min"
     ]
    }
   },
   {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Weluisa Food Court",
+   "origin": "Biliran",
+   "destination": "Sambawan Island",
    "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
+   "verdict": "composed slower/dearer",
    "stored": {
-    "fare": 50,
-    "minutes": 43,
-    "transfers": 3,
+    "fare": 155,
+    "minutes": 120,
+    "transfers": 4,
     "boats": [
-     "Maripipi Port → Kawayan Port"
+     "Kawayan Port → Maripipi Port",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Weluisa Food Court · Habal-habal · ₱0 (neg.) · 1 min"
+     "Biliran → Kawayan · Multicab · ₱0 · 30 min",
+     "Kawayan → Kawayan Port · Habal-habal · ₱0 · 5 min",
+     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
+     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱50 (neg.) · 20 min",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    },
    "composed": {
-    "fare": 110,
-    "minutes": 52,
-    "transfers": 2,
+    "fare": 212,
+    "minutes": 140,
+    "transfers": 4,
     "boats": [
-     "Maripipi Port → Kawayan Port"
+     "Kawayan Port → Maripipi Port",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Weluisa Food Court · Bus / Van / Multicab · ₱60 · 27 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Zac Hot Spring Resort",
-   "reason": null,
-   "verdict": "composed prices the land part (stored had ₱0)",
-   "stored": {
-    "fare": 50,
-    "minutes": 53,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
-     "Naval → Zac Hot Spring Resort · Habal-habal · ₱0 (neg.) · 11 min"
-    ]
-   },
-   "composed": {
-    "fare": 125,
-    "minutes": 67,
-    "transfers": 3,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Borac Junction · Bus / Van / Multicab · ₱75 · 36 min",
-     "Borac Junction → Zac Hot Spring Resort · Habal-habal · ₱0 (neg.) · 6 min"
+     "Biliran → Poblacion Junction 2 · Bus / Van / Multicab · ₱107 · 54 min",
+     "Poblacion Junction 2 → Kawayan Port · Walk · ₱0 · 7 min",
+     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    }
   },
@@ -4073,7 +2611,7 @@
    },
    "composed": {
     "fare": 207,
-    "minutes": 160,
+    "minutes": 169,
     "transfers": 3,
     "boats": [
      "Kawayan Port → Maripipi Port",
@@ -4082,7 +2620,7 @@
     "steps": [
      "Cabucgayan → Kawayan Port · Bus / Van / Multicab · ₱102 · 90 min",
      "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    }
@@ -4110,7 +2648,7 @@
    },
    "composed": {
     "fare": 189,
-    "minutes": 136,
+    "minutes": 145,
     "transfers": 3,
     "boats": [
      "Kawayan Port → Maripipi Port",
@@ -4119,7 +2657,7 @@
     "steps": [
      "Caibiran → Kawayan Port · Bus / Van / Multicab · ₱84 · 66 min",
      "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
-     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
     ]
    }
@@ -4597,6 +3135,138 @@
   },
   {
    "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "A.R Hotel",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → A.R Hotel · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 113,
+    "minutes": 63,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → A.R Hotel · Bus / Van / Multicab · ₱63 · 29 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Backyard Brews Cafe",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 46,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Backyard Brews Cafe · Habal-habal · ₱0 (neg.) · 4 min"
+    ]
+   },
+   "composed": {
+    "fare": 117,
+    "minutes": 65,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Backyard Brews Cafe · Bus / Van / Multicab · ₱67 · 31 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Besprens Foodhaus",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Besprens Foodhaus · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Besprens Foodhaus · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Big Daddy's",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Big Daddy's · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 112,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Big Daddy's · Bus / Van / Multicab · ₱62 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
    "destination": "Boracay Cafe",
    "reason": null,
    "verdict": "composed slower/dearer",
@@ -4616,13 +3286,13 @@
    },
    "composed": {
     "fare": 159,
-    "minutes": 79,
+    "minutes": 88,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Boracay Cafe · Bus / Van / Multicab · ₱109 · 54 min"
     ]
@@ -4649,15 +3319,48 @@
    },
    "composed": {
     "fare": 211,
-    "minutes": 105,
+    "minutes": 114,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Bunga Prime Resort · Bus / Van / Multicab · ₱161 · 80 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Cafe Lushan",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Cafe Lushan · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Cafe Lushan · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -4682,13 +3385,13 @@
    },
    "composed": {
     "fare": 139,
-    "minutes": 97,
+    "minutes": 106,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Canaan Hills and Honey Garden · Bus / Van / Multicab · ₱89 · 72 min"
     ]
@@ -4715,13 +3418,13 @@
    },
    "composed": {
     "fare": 209,
-    "minutes": 102,
+    "minutes": 111,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → CapTen · Bus / Van / Multicab · ₱159 · 77 min"
     ]
@@ -4748,15 +3451,214 @@
    },
    "composed": {
     "fare": 160,
-    "minutes": 80,
+    "minutes": 89,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → CausewayLicious · Bus / Van / Multicab · ₱110 · 55 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Chamorita Beach Resort",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 50,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Chamorita Beach Resort · Habal-habal · ₱0 (neg.) · 8 min"
+    ]
+   },
+   "composed": {
+    "fare": 130,
+    "minutes": 74,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Catmon Junction · Bus / Van / Multicab · ₱80 · 38 min",
+     "Catmon Junction → Chamorita Beach Resort · Walk · ₱0 · 2 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Chona's Lodging House",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Chona's Lodging House · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Chona's Lodging House · Bus / Van / Multicab · ₱61 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Cup Stop",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Cup Stop · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Cup Stop · Bus / Van / Multicab · ₱61 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Cusina De Salas",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Cusina De Salas · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Cusina De Salas · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "D'Mei Residence Inn",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → D'Mei Residence Inn · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → D'Mei Residence Inn · Bus / Van / Multicab · ₱61 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Diovanni's Pizza",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 46,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Diovanni's Pizza · Habal-habal · ₱0 (neg.) · 4 min"
+    ]
+   },
+   "composed": {
+    "fare": 117,
+    "minutes": 65,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Diovanni's Pizza · Bus / Van / Multicab · ₱67 · 31 min"
     ]
    }
   },
@@ -4781,15 +3683,213 @@
    },
    "composed": {
     "fare": 159,
-    "minutes": 80,
+    "minutes": 89,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Elle's Cafe · Bus / Van / Multicab · ₱109 · 55 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Enjest Kitchen and Restaurant",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Enjest Kitchen and Restaurant · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Enjest Kitchen and Restaurant · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Forever Cafe And Lounge",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Forever Cafe And Lounge · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Forever Cafe And Lounge · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Fragoch Tourist Inn",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Fragoch Tourist Inn · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 112,
+    "minutes": 63,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Fragoch Tourist Inn · Bus / Van / Multicab · ₱62 · 29 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Golden Sun Restaurant",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 45,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Golden Sun Restaurant · Habal-habal · ₱0 (neg.) · 3 min"
+    ]
+   },
+   "composed": {
+    "fare": 114,
+    "minutes": 63,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Golden Sun Restaurant · Bus / Van / Multicab · ₱64 · 29 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "GV Hotel",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → GV Hotel · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → GV Hotel · Bus / Van / Multicab · ₱61 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Hotel Benjamin",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Hotel Benjamin · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Hotel Benjamin · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -4814,15 +3914,82 @@
    },
    "composed": {
     "fare": 138,
-    "minutes": 96,
+    "minutes": 105,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Hungry Wok · Bus / Van / Multicab · ₱88 · 71 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Isabelle Island Resort",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 64,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Biliran · Multicab · ₱0 (neg.) · 34 min",
+     "Biliran → Isabelle Island Resort · Habal-habal · ₱0 (neg.) · 6 min"
+    ]
+   },
+   "composed": {
+    "fare": 147,
+    "minutes": 87,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Busali Junction · Bus / Van / Multicab · ₱97 · 48 min",
+     "Busali Junction → Isabelle Island Resort · Walk · ₱0 · 5 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Isabelle Island Resort (Stay)",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 64,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Biliran · Multicab · ₱0 (neg.) · 34 min",
+     "Biliran → Isabelle Island Resort (Stay) · Habal-habal · ₱0 (neg.) · 6 min"
+    ]
+   },
+   "composed": {
+    "fare": 147,
+    "minutes": 82,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Isabelle Island Resort (Stay) · Bus / Van / Multicab · ₱97 · 48 min"
     ]
    }
   },
@@ -4847,15 +4014,180 @@
    },
    "composed": {
     "fare": 170,
-    "minutes": 84,
+    "minutes": 93,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Isla · Bus / Van / Multicab · ₱120 · 59 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Jolibee (Naval eatery)",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Jolibee (Naval eatery) · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Jolibee (Naval eatery) · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Jusa's Tropical Smoothie",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Jusa's Tropical Smoothie · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Jusa's Tropical Smoothie · Bus / Van / Multicab · ₱61 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Kainan sa Kamalig",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 39,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Kainan sa Kamalig · Habal-habal · ₱0 (neg.) · 15 min"
+    ]
+   },
+   "composed": {
+    "fare": 74,
+    "minutes": 56,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Kainan sa Kamalig · Bus / Van / Multicab · ₱24 · 22 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Kasabangan Falls",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 83,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Cabucgayan · Multicab · ₱0 (neg.) · 48 min",
+     "Cabucgayan → Kasabangan Falls · Habal-habal · ₱0 (neg.) · 11 min"
+    ]
+   },
+   "composed": {
+    "fare": 189,
+    "minutes": 106,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Balaquid Junction · Bus / Van / Multicab · ₱139 · 68 min",
+     "Balaquid Junction → Kasabangan Falls · Habal-habal · ₱0 (neg.) · 4 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Khloe Cafeteria + Cafe",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Khloe Cafeteria + Cafe · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Khloe Cafeteria + Cafe · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -4880,16 +4212,148 @@
    },
    "composed": {
     "fare": 155,
-    "minutes": 85,
+    "minutes": 94,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → San Isidro Junction · Bus / Van / Multicab · ₱105 · 52 min",
      "San Isidro Junction → Kumpay Hills · Habal-habal · ₱0 (neg.) · 8 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Lake Side Bistro",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Lake Side Bistro · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Lake Side Bistro · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Lita's Inn",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Lita's Inn · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Lita's Inn · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Lub Dub Cafe",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 46,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Lub Dub Cafe · Habal-habal · ₱0 (neg.) · 4 min"
+    ]
+   },
+   "composed": {
+    "fare": 117,
+    "minutes": 65,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Lub Dub Cafe · Bus / Van / Multicab · ₱67 · 31 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Luxey Chick N Wing'Z",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Luxey Chick N Wing'Z · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 112,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Luxey Chick N Wing'Z · Bus / Van / Multicab · ₱62 · 28 min"
     ]
    }
   },
@@ -4914,16 +4378,181 @@
    },
    "composed": {
     "fare": 122,
-    "minutes": 89,
+    "minutes": 98,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Villa Vicenta Junction · Bus / Van / Multicab · ₱72 · 57 min",
      "Villa Vicenta Junction → Mainit Hot Spring · Walk · ₱0 · 7 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Mang Inasal",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Mang Inasal · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Mang Inasal · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "MaPa's Cusina",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 36,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Almeria · Multicab · ₱0 (neg.) · 10 min",
+     "Almeria → MaPa's Cusina · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 88,
+    "minutes": 52,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → MaPa's Cusina · Bus / Van / Multicab · ₱38 · 18 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "McDonald's",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → McDonald's · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → McDonald's · Bus / Van / Multicab · ₱61 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Midpoint Suites",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Midpoint Suites · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Midpoint Suites · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Migo's Sutukil Ihaw-Ihaw House",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Migo's Sutukil Ihaw-Ihaw House · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Migo's Sutukil Ihaw-Ihaw House · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -4947,17 +4576,247 @@
    },
    "composed": {
     "fare": 51,
-    "minutes": 54,
+    "minutes": 63,
     "transfers": 4,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Poblacion Junction 1 · Bus / Van / Multicab · ₱1 · 1 min",
      "Poblacion Junction 1 → Mt. Camp Beben trailhead (end of road) · Habal-habal · ₱0 (neg.) · 7 min",
      "Mt. Camp Beben trailhead (end of road) → Mt. Camp Beben · Walk · ₱0 · 21 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Naval Kan-anan Plaza",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Naval Kan-anan Plaza · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval Kan-anan Plaza · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Naval Spring Resort",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 49,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Naval Spring Resort · Habal-habal · ₱0 (neg.) · 7 min"
+    ]
+   },
+   "composed": {
+    "fare": 130,
+    "minutes": 72,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval Spring Resort · Bus / Van / Multicab · ₱80 · 38 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Orly's",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Orly's · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Orly's · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Parekoy RoadSide Bar",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 51,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Parekoy RoadSide Bar · Habal-habal · ₱0 (neg.) · 9 min"
+    ]
+   },
+   "composed": {
+    "fare": 136,
+    "minutes": 75,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Parekoy RoadSide Bar · Bus / Van / Multicab · ₱86 · 41 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "RMM Realty Airbnb",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 36,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → RMM Realty Airbnb · Habal-habal · ₱0 (neg.) · 12 min"
+    ]
+   },
+   "composed": {
+    "fare": 70,
+    "minutes": 53,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → RMM Realty Airbnb · Bus / Van / Multicab · ₱20 · 19 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "RoadSide (Culaba)",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 51,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Culaba · Multicab · ₱0 (neg.) · 24 min",
+     "Culaba → RoadSide (Culaba) · Habal-habal · ₱0 (neg.) · 3 min"
+    ]
+   },
+   "composed": {
+    "fare": 85,
+    "minutes": 67,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → RoadSide (Culaba) · Bus / Van / Multicab · ₱35 · 33 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Rosie Marie Apartelle",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Rosie Marie Apartelle · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Rosie Marie Apartelle · Bus / Van / Multicab · ₱61 · 28 min"
     ]
    }
   },
@@ -4982,15 +4841,48 @@
    },
    "composed": {
     "fare": 101,
-    "minutes": 70,
+    "minutes": 79,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → RPB III GameFarm · Bus / Van / Multicab · ₱51 · 45 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Sandra's Travellers Inn",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Sandra's Travellers Inn · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 109,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Sandra's Travellers Inn · Bus / Van / Multicab · ₱59 · 27 min"
     ]
    }
   },
@@ -5015,17 +4907,149 @@
    },
    "composed": {
     "fare": 189,
-    "minutes": 114,
+    "minutes": 123,
     "transfers": 4,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Balaquid Junction · Bus / Van / Multicab · ₱139 · 68 min",
      "Balaquid Junction → Kasabangan Falls · Habal-habal · ₱0 (neg.) · 4 min",
      "Kasabangan Falls → Saob Falls · Walk · ₱0 · 17 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Selah",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Selah · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 114,
+    "minutes": 63,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Selah · Bus / Van / Multicab · ₱64 · 29 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Streetbites Snack Bar",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 44,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Streetbites Snack Bar · Habal-habal · ₱0 (neg.) · 2 min"
+    ]
+   },
+   "composed": {
+    "fare": 111,
+    "minutes": 62,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Streetbites Snack Bar · Bus / Van / Multicab · ₱61 · 28 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Thani's Garden Cafe",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 72,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Caibiran · Multicab · ₱0 (neg.) · 40 min",
+     "Caibiran → Thani's Garden Cafe · Habal-habal · ₱0 (neg.) · 8 min"
+    ]
+   },
+   "composed": {
+    "fare": 117,
+    "minutes": 89,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Thani's Garden Cafe · Bus / Van / Multicab · ₱67 · 55 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "TJ Pensione",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → TJ Pensione · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → TJ Pensione · Bus / Van / Multicab · ₱60 · 27 min"
     ]
    }
   },
@@ -5050,13 +5074,13 @@
    },
    "composed": {
     "fare": 143,
-    "minutes": 105,
+    "minutes": 114,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Salawad Junction · Bus / Van / Multicab · ₱93 · 77 min",
      "Salawad Junction → Tomalistis Falls · Habal-habal · ₱0 (neg.) · 3 min"
@@ -5084,15 +5108,82 @@
    },
    "composed": {
     "fare": 208,
-    "minutes": 101,
+    "minutes": 110,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Trivanaz Pension House · Bus / Van / Multicab · ₱158 · 76 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Weluisa Food Court",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 43,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Weluisa Food Court · Habal-habal · ₱0 (neg.) · 1 min"
+    ]
+   },
+   "composed": {
+    "fare": 110,
+    "minutes": 61,
+    "transfers": 2,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Weluisa Food Court · Bus / Van / Multicab · ₱60 · 27 min"
+    ]
+   }
+  },
+  {
+   "origin": "Maripipi Port 2 (Sambawan)",
+   "destination": "Zac Hot Spring Resort",
+   "reason": null,
+   "verdict": "composed slower/dearer",
+   "stored": {
+    "fare": 50,
+    "minutes": 53,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Naval · Multicab · ₱0 (neg.) · 18 min",
+     "Naval → Zac Hot Spring Resort · Habal-habal · ₱0 (neg.) · 11 min"
+    ]
+   },
+   "composed": {
+    "fare": 125,
+    "minutes": 76,
+    "transfers": 3,
+    "boats": [
+     "Maripipi Port → Kawayan Port"
+    ],
+    "steps": [
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
+     "Kawayan Port → Borac Junction · Bus / Van / Multicab · ₱75 · 36 min",
+     "Borac Junction → Zac Hot Spring Resort · Habal-habal · ₱0 (neg.) · 6 min"
     ]
    }
   },
@@ -5273,6 +5364,43 @@
     ]
    },
    "composed": null
+  },
+  {
+   "origin": "Culaba",
+   "destination": "Sambawan Island",
+   "reason": null,
+   "verdict": "same",
+   "stored": {
+    "fare": 155,
+    "minutes": 120,
+    "transfers": 4,
+    "boats": [
+     "Kawayan Port → Maripipi Port",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island"
+    ],
+    "steps": [
+     "Culaba → Kawayan · Multicab · ₱0 · 30 min",
+     "Kawayan → Kawayan Port · Habal-habal · ₱0 · 5 min",
+     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
+     "Maripipi Port → Maripipi Port 2 (Sambawan) · Habal-habal · ₱50 (neg.) · 20 min",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
+    ]
+   },
+   "composed": {
+    "fare": 145,
+    "minutes": 117,
+    "transfers": 3,
+    "boats": [
+     "Kawayan Port → Maripipi Port",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island"
+    ],
+    "steps": [
+     "Culaba → Kawayan Port · Bus / Van / Multicab · ₱40 · 38 min",
+     "Kawayan Port → Maripipi Port · Boat · ₱55 (neg.) · 45 min",
+     "Maripipi Port → Ol-og (Maripipi) · Habal-habal · ₱0 (neg.) · 14 min",
+     "Maripipi Port 2 (Sambawan) → Sambawan Island · Boat · ₱50 (neg.) · 20 min"
+    ]
+   }
   },
   {
    "origin": "Kawayan",
@@ -5694,13 +5822,13 @@
    },
    "composed": {
     "fare": 69,
-    "minutes": 35,
+    "minutes": 44,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Talahid Junction 1 · Bus / Van / Multicab · ₱19 · 9 min",
      "Talahid Junction 1 → Agta Beach Resort · Walk · ₱0 · 1 min"
@@ -5728,47 +5856,15 @@
    },
    "composed": {
     "fare": 69,
-    "minutes": 34,
+    "minutes": 43,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Agta Beach Resort (Stay) · Bus / Van / Multicab · ₱19 · 9 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "CASA-ANA Beach Resort",
-   "reason": null,
-   "verdict": "same",
-   "stored": {
-    "fare": 50,
-    "minutes": 32,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → CASA-ANA Beach Resort · Habal-habal · ₱0 (neg.) · 8 min"
-    ]
-   },
-   "composed": {
-    "fare": 63,
-    "minutes": 37,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → CASA-ANA Beach Resort · Bus / Van / Multicab · ₱13 · 12 min"
     ]
    }
   },
@@ -5793,13 +5889,13 @@
    },
    "composed": {
     "fare": 69,
-    "minutes": 36,
+    "minutes": 45,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Talahid Junction 2 · Bus / Van / Multicab · ₱19 · 9 min",
      "Talahid Junction 2 → Coco Grove Beach Resort · Walk · ₱0 · 2 min"
@@ -5827,79 +5923,15 @@
    },
    "composed": {
     "fare": 69,
-    "minutes": 34,
+    "minutes": 43,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Coco Grove Beach Resort (Stay) · Bus / Van / Multicab · ₱19 · 9 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Estreller Sunset View Spring Resort",
-   "reason": null,
-   "verdict": "same",
-   "stored": {
-    "fare": 50,
-    "minutes": 27,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Estreller Sunset View Spring Resort · Habal-habal · ₱0 (neg.) · 3 min"
-    ]
-   },
-   "composed": {
-    "fare": 58,
-    "minutes": 29,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Estreller Sunset View Spring Resort · Bus / Van / Multicab · ₱8 · 4 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "Handurawan Resort",
-   "reason": null,
-   "verdict": "same",
-   "stored": {
-    "fare": 50,
-    "minutes": 28,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Handurawan Resort · Habal-habal · ₱0 (neg.) · 4 min"
-    ]
-   },
-   "composed": {
-    "fare": 60,
-    "minutes": 30,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → Handurawan Resort · Bus / Van / Multicab · ₱10 · 5 min"
     ]
    }
   },
@@ -5923,13 +5955,13 @@
    },
    "composed": {
     "fare": 53,
-    "minutes": 35,
+    "minutes": 44,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Buyo Junction · Bus / Van / Multicab · ₱3 · 2 min",
      "Buyo Junction → Luzaias Cogon Beach Resort · Habal-habal · ₱0 (neg.) · 8 min"
@@ -5956,13 +5988,13 @@
    },
    "composed": {
     "fare": 53,
-    "minutes": 33,
+    "minutes": 42,
     "transfers": 3,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Buyo Junction · Bus / Van / Multicab · ₱3 · 2 min",
      "Buyo Junction → Mondelo's Nature Park · Habal-habal · ₱0 (neg.) · 6 min"
@@ -5990,47 +6022,15 @@
    },
    "composed": {
     "fare": 70,
-    "minutes": 34,
+    "minutes": 43,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → Paradiso · Bus / Van / Multicab · ₱20 · 9 min"
-    ]
-   }
-  },
-  {
-   "origin": "Maripipi Port 2 (Sambawan)",
-   "destination": "RMM Realty Airbnb",
-   "reason": null,
-   "verdict": "same",
-   "stored": {
-    "fare": 50,
-    "minutes": 36,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 4 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → RMM Realty Airbnb · Habal-habal · ₱0 (neg.) · 12 min"
-    ]
-   },
-   "composed": {
-    "fare": 70,
-    "minutes": 44,
-    "transfers": 2,
-    "boats": [
-     "Maripipi Port → Kawayan Port"
-    ],
-    "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
-     "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
-     "Kawayan Port → RMM Realty Airbnb · Bus / Van / Multicab · ₱20 · 19 min"
     ]
    }
   },
@@ -6055,13 +6055,13 @@
    },
    "composed": {
     "fare": 68,
-    "minutes": 34,
+    "minutes": 43,
     "transfers": 2,
     "boats": [
      "Maripipi Port → Kawayan Port"
     ],
     "steps": [
-     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 5 min",
+     "Maripipi Port 2 (Sambawan) → Maripipi Port · Habal-habal · ₱0 (neg.) · 14 min",
      "Maripipi Port → Kawayan Port · Boat · ₱50 (neg.) · 20 min",
      "Kawayan Port → VRC Resort · Bus / Van / Multicab · ₱18 · 9 min"
     ]

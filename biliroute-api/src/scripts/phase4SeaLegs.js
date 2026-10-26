@@ -77,6 +77,8 @@ async function port2Spur() {
   const d = (a, b) => Math.hypot((a[0] - b[0]) * 109000, (a[1] - b[1]) * 110600);
   let best = 0;
   line.forEach((q, i) => { if (d(q, p) < d(line[best], p)) best = i; });
+  const along = (end) => line.slice(1, end + 1).reduce((sum, q, i) => sum + d(line[i], q), 0);
+  const share = Math.min(1, along(best) / Math.max(1, along(line.length - 1))); // the part of S19 this link covers
   return {
     legId: 'S23',
     kind: 'spur',
@@ -86,13 +88,13 @@ async function port2Spur() {
     modes: s19.modes,
     geometry: { type: 'LineString', coordinates: [...line.slice(0, best + 1), p] },
     fare: { amount: null, negotiable: true, note: 'negotiable (pakyaw), like the current routes' },
-    travelTime: { minMin: 4, maxMin: 6 },
+    travelTime: { minMin: Math.max(1, Math.round(s19.travelTime.minMin * share)), maxMin: Math.max(1, Math.round(s19.travelTime.maxMin * share)) },
     constraint: null,
     bidirectional: true,
     isActive: true,
     phase4: 'add',
     source: 'phase4: start of S19 + Maripipi Port 2 pin',
-    note: 'The current routes ride habal-habal between Maripipi Port and Maripipi Port 2 (~4 min).',
+    note: 'Follows S19 from Maripipi Port to the Port 2 pin (now at Ol-og); time scaled from S19.',
   };
 }
 
