@@ -14,8 +14,25 @@ exports.listReviewsForDestination = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'destinationId is required' });
     }
     const reviews = await Review.find({ destinationId, status: 'visible' })
-      .populate('userId', 'fullName')
+      .populate('userId', 'fullName avatarUrl')
       .sort({ createdAt: -1 });
+    res.status(200).json({ success: true, count: reviews.length, data: reviews });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** GET /reviews/recent?limit= — most recent visible reviews across every destination, for the
+ * tourist app's Home-screen "Recent Reviews" feed. Newest first, capped at [limit] (default 10,
+ * max 30 to keep the Home screen light). */
+exports.listRecentReviews = async (req, res, next) => {
+  try {
+    const limit = Math.min(parseInt(req.query.limit, 10) || 10, 30);
+    const reviews = await Review.find({ status: 'visible' })
+      .populate('userId', 'fullName avatarUrl')
+      .populate('destinationId', 'name slug')
+      .sort({ createdAt: -1 })
+      .limit(limit);
     res.status(200).json({ success: true, count: reviews.length, data: reviews });
   } catch (error) {
     next(error);
@@ -96,6 +113,19 @@ exports.getMyReview = async (req, res, next) => {
     }
     const review = await Review.findOne({ destinationId, userId: req.userId });
     res.status(200).json({ success: true, data: review });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** GET /reviews/mine/all — every review the logged-in tourist has written (any status), newest
+ * first, with just enough of each destination to show a title and link back to it. */
+exports.listMyReviews = async (req, res, next) => {
+  try {
+    const reviews = await Review.find({ userId: req.userId })
+      .populate('destinationId', 'name slug category gallery')
+      .sort({ createdAt: -1 });
+    res.status(200).json({ success: true, count: reviews.length, data: reviews });
   } catch (error) {
     next(error);
   }

@@ -1,5 +1,25 @@
 const mongoose = require('mongoose');
 
+// A hand-traced real path for a step — for roads/trails Mapbox's own driving-directions engine
+// doesn't route well (informal roads, hiking access, habal-habal-only tracks not well-covered in
+// OpenStreetMap data for this area). Optional: when absent, the client falls back to a live
+// Mapbox Directions call for that leg, same as before this field existed.
+// CRITICAL: GeoJSON coordinate order is [longitude, latitude] — same convention as every other
+// geoJson field in this project (see geoJsonPointSchema below).
+const geoJsonLineStringSchema = new mongoose.Schema({
+  type: { type: String, enum: ['LineString'], required: true, default: 'LineString' },
+  coordinates: {
+    type: [[Number]],
+    required: true,
+    validate: {
+      validator: (v) => v.length >= 2 && v.every((pt) =>
+        Array.isArray(pt) && pt.length === 2 &&
+        pt[0] >= -180 && pt[0] <= 180 && pt[1] >= -90 && pt[1] <= 90),
+      message: 'coordinates must be an array of at least 2 [longitude, latitude] pairs',
+    },
+  },
+}, { _id: false });
+
 // ─── Embedded RouteStep schema ────────────────────────────────────────────────
 // Steps are ALWAYS embedded inside Route — never in a separate collection.
 // They are always fetched alongside their parent Route document.
@@ -25,9 +45,10 @@ const routeStepSchema = new mongoose.Schema({
   },
   // True for negotiated fares (e.g. habal-habal pakyaw) — `farePHP` still holds a typical/reference
   // amount (the schema has no nullable-fare path yet), but the tourist-facing display shows
-  // "Fare varies" instead of the number whenever this is set. Defaults false so no existing route
-  // changes behavior until an admin explicitly marks a step negotiable.
-  fareIsNegotiable: { type: Boolean, default: false },
+  // "Fare varies" instead of the number whenever this is set. Defaults true: fuel prices move
+  // often enough that a printed fixed fare goes stale fast — admins opt a step OUT of "negotiable"
+  // only when a fare is genuinely fixed (e.g. a government-regulated boat fare).
+  fareIsNegotiable: { type: Boolean, default: true },
   durationMinutes: { type: Number, required: true, min: 1 },
   fareSource: { type: String, default: 'Biliran Tourism Office' },
 
@@ -37,6 +58,13 @@ const routeStepSchema = new mongoose.Schema({
 
   // Reference to transport_schedules — nullable
   scheduleId: { type: mongoose.Schema.Types.ObjectId, ref: 'TransportSchedule', default: null },
+
+  // Optional hand-traced real path for this leg — see geoJsonLineStringSchema's doc comment.
+  // Null means "no override" — the client computes a live Mapbox Directions route as usual.
+  customPolyline: { type: geoJsonLineStringSchema, default: null },
+
+  // Drafted path not yet confirmed on the ground — the app shows "Path not yet verified" on the leg.
+  needsReview: { type: Boolean, default: false },
 }, { _id: false });
 
 // ─── Accessibility sub-schema ─────────────────────────────────────────────────

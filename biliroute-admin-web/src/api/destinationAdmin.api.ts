@@ -4,6 +4,7 @@ import type { ApiResponse, Destination } from '../types';
 export interface DestinationFilterParams {
   status?: string;
   verification?: string;
+  listingType?: string;
 }
 
 export const destinationAdminApi = {

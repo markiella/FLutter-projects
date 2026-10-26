@@ -1,4 +1,5 @@
 const { body } = require('express-validator');
+const { ALL_CATEGORIES } = require('../constants/destinationCategories');
 
 // Fields a stakeholder may propose. Deliberately excludes verificationStatus,
 // publicationStatus, verification, isFieldVerified, rating and slug — those
@@ -12,7 +13,7 @@ exports.submitDestinationSubmissionValidation = [
   body('proposedData').isObject().withMessage('proposedData is required'),
   body('proposedData.category')
     .optional()
-    .isIn(['Island', 'Beach', 'Falls', 'Forest', 'Historical', 'Others']).withMessage('Invalid category'),
+    .isIn(ALL_CATEGORIES).withMessage('Invalid category'),
   body('proposedData.geoJson.coordinates')
     .optional()
     .isArray({ min: 2, max: 2 }).withMessage('geoJson.coordinates must be [longitude, latitude]')

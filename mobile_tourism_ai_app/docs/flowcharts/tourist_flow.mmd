@@ -1,0 +1,49 @@
+flowchart TD
+    A[Open app] --> B[Home screen: fetch published destinations]
+    B --> B1{Listing type}
+    B1 -->|Go, default| B2[Go categories: Beach, Falls, Islands, Hiking, etc.]
+    B1 -->|Eat| B3[Eat listings]
+    B1 -->|Stay| B4[Stay listings]
+    B2 --> C[Tourist browses / searches / filters]
+    B3 --> C
+    B4 --> C
+
+    C --> D[Tourist selects a destination]
+    D --> E[Destination detail screen]
+    E --> F[Tourist opens Map Preview]
+
+    F --> G[Map loads: GPS location + destination pin + all Points of Interest]
+    G --> H{Tourist action}
+
+    H -->|Locate| H1[Center camera on live GPS position]
+    H -->|Explore| H2[Show nearby Go/Eat/Stay pins + Starting Points]
+    H -->|Routes| I[Resolve a route to the destination]
+
+    H1 --> H
+    H2 --> H
+
+    I --> I1[GET reachable Starting Points - nearest first, GPS-based]
+    I1 --> I2[GET Route doc for resolved origin + destinationId]
+    I2 --> J[Walk each Route step in order]
+
+    J --> K{Step has customPolyline?}
+    K -->|Yes| K1[Use hand-traced GeoJSON path - skip live routing]
+    K -->|No| K2{Transport mode}
+    K2 -->|Land mode| K3[Live Mapbox Directions for this leg]
+    K2 -->|Sea mode: boat, ferry, boatCharter| K4[Resolve real Port for municipality - insert land leg to Port if needed]
+    K4 --> K5[Draw sea leg as dash-dot nautical line - OpenSeaMap chart overlay]
+
+    K1 --> L[Append leg to full route path]
+    K3 --> L
+    K5 --> L
+
+    L --> M{More steps remaining?}
+    M -->|Yes| J
+    M -->|No| N[Animate full route reveal - fly-to camera fit]
+
+    N --> O[Tourist views step-by-step info: fare, duration, provider, travel tips]
+    O --> P{GPS position changes?}
+    P -->|Yes, past distance/time threshold| Q[Re-anchor land leg quietly - recompute and redraw, no camera move]
+    Q --> P
+    P -->|No| R[Tourist travels the route]
+    R --> S[Arrival at destination]

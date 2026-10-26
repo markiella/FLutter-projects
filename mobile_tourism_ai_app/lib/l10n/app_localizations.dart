@@ -142,6 +142,12 @@ abstract class AppLocalizations {
   /// **'Fare'**
   String get navFare;
 
+  /// Bottom navigation: Saved (favorites) tab
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get navSaved;
+
   /// Bottom navigation: Profile tab
   ///
   /// In en, this message translates to:
@@ -267,6 +273,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tourist Moments'**
   String get sectionTouristMoments;
+
+  /// No description provided for @sectionRecentReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Reviews'**
+  String get sectionRecentReviews;
 
   /// Home: Continue Exploring section title
   ///
@@ -987,6 +999,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No tourist moments have been shared yet.'**
   String get momentsEmpty;
+
+  /// servicesEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No local services have been listed yet.'**
+  String get servicesEmpty;
+
+  /// providersEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No verified providers are available yet.'**
+  String get providersEmpty;
+
+  /// recentReviewsEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews have been posted yet. Be the first to share your experience.'**
+  String get recentReviewsEmpty;
 
   /// routeSuggestionsError
   ///

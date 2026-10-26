@@ -9,11 +9,14 @@ class DestinationApiService {
   DestinationApiService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
 
   /// GET /api/v1/destinations
-  /// Returns all published destinations from MongoDB.
-  Future<List<DestinationItem>> getPublishedDestinations({String? category, String? search}) async {
+  /// Returns all published destinations from MongoDB. `listingType` defaults to 'Go' on the
+  /// backend when omitted (protects the Home screen's existing Go-only feed) — pass it
+  /// explicitly ('Eat'/'Stay') for callers that need the other listing types, e.g. the map.
+  Future<List<DestinationItem>> getPublishedDestinations({String? category, String? search, String? listingType}) async {
     final Map<String, dynamic> queryParams = {};
     if (category != null && category.isNotEmpty) queryParams['category'] = category;
     if (search != null && search.isNotEmpty) queryParams['search'] = search;
+    if (listingType != null && listingType.isNotEmpty) queryParams['listingType'] = listingType;
 
     final response = await _apiClient.get(
       '/destinations',

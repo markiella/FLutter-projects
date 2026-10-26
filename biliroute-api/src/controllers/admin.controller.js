@@ -1,11 +1,14 @@
 const AuditLog = require('../models/AuditLog');
 const RecommendationSettings = require('../models/RecommendationSettings');
+const { getAlgorithmParameters } = require('../services/algorithmParameters.service');
 const Destination = require('../models/Destination');
 const Route = require('../models/Route');
 const TransportProvider = require('../models/TransportProvider');
 const FieldSurvey = require('../models/FieldSurvey');
 const Advisory = require('../models/Advisory');
 const User = require('../models/User');
+const Review = require('../models/Review');
+const RouteQuery = require('../models/RouteQuery');
 const { logAudit } = require('../services/audit.service');
 
 exports.getAuditLogs = async (req, res, next) => {
@@ -138,6 +141,154 @@ exports.getAdminStats = async (req, res, next) => {
         users: { tourists: touristsCount },
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Real aggregates only — every number below is computed straight off the live collections at
+// request time, nothing precomputed/cached/estimated. Printable report for the Dashboard's
+// "Full Analytics" section (F-dashboard addendum).
+exports.getAdminAnalytics = async (req, res, next) => {
+  try {
+    const [
+      destinationsByMunicipality,
+      destinationsByCategory,
+      routesByType,
+      transportModeUsage,
+      advisoriesBySeverity,
+      usersByRole,
+      providersByVerification,
+      reviewSummary,
+      queriesByTransportType,
+      queriesLast7Days,
+    ] = await Promise.all([
+      Destination.aggregate([
+        { $group: { _id: '$location.municipality', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Destination.aggregate([
+        { $group: { _id: '$category', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Route.aggregate([
+        { $group: { _id: '$routeType', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Route.aggregate([
+        { $unwind: '$transportModes' },
+        { $group: { _id: '$transportModes', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Advisory.aggregate([
+        { $group: { _id: '$severity', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      User.aggregate([
+        { $group: { _id: '$role', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      TransportProvider.aggregate([
+        { $group: { _id: '$verificationStatus', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Review.aggregate([
+        { $match: { status: 'visible' } },
+        { $group: { _id: null, totalReviews: { $sum: 1 }, averageRating: { $avg: '$rating' } } },
+      ]),
+      RouteQuery.aggregate([
+        { $group: { _id: '$transportType', count: { $sum: 1 } } },
+      ]),
+      RouteQuery.aggregate([
+        { $match: { createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } },
+        { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+    ]);
+
+    const toCounts = (rows) => rows.map((r) => ({ label: r._id || 'Unspecified', count: r.count }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        generatedAt: new Date().toISOString(),
+        destinationsByMunicipality: toCounts(destinationsByMunicipality),
+        destinationsByCategory: toCounts(destinationsByCategory),
+        routesByType: toCounts(routesByType),
+        transportModeUsage: toCounts(transportModeUsage),
+        advisoriesBySeverity: toCounts(advisoriesBySeverity),
+        usersByRole: toCounts(usersByRole),
+        providersByVerification: toCounts(providersByVerification),
+        reviews: {
+          totalReviews: reviewSummary[0]?.totalReviews || 0,
+          averageRating: reviewSummary[0]?.averageRating ? Math.round(reviewSummary[0].averageRating * 10) / 10 : 0,
+        },
+        queriesByTransportType: toCounts(queriesByTransportType),
+        queriesLast7Days: queriesLast7Days.map((r) => ({ date: r._id, count: r.count })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getAlgorithmParameters = async (req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await getAlgorithmParameters() });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const PARAM_FIELDS = ['farThresholdM', 'walkingRangeM', 'candidateCount', 'maxAccuracyM', 'maxFixAgeSeconds', 'maxRoadConnectorM', 'roadsidePlaceM', 'roadsideDetourM', 'maxRoadOffsetM', 'outsideBiliranM'];
+const SPEED_FIELDS = ['bus', 'van', 'multicab', 'tricycle', 'habalHabal', 'walking', 'sikadSikad', 'motorcycle'];
+const OSRM_FIELDS = ['walkingBaseUrl', 'walkingProfile', 'drivingBaseUrl', 'drivingProfile', 'timeoutMs'];
+
+exports.updateAlgorithmParameters = async (req, res, next) => {
+  try {
+    const doc = await getAlgorithmParameters();
+    const body = req.body || {};
+    const before = doc.toObject();
+
+    for (const f of PARAM_FIELDS) {
+      if (body[f] === undefined) continue;
+      const n = Number(body[f]);
+      if (!Number.isFinite(n) || n <= 0) {
+        return res.status(400).json({ success: false, message: `${f} must be a positive number` });
+      }
+      doc[f] = n;
+    }
+    if (body.speeds) {
+      for (const f of SPEED_FIELDS) {
+        if (body.speeds[f] === undefined) continue;
+        const n = Number(body.speeds[f]);
+        if (!Number.isFinite(n) || n <= 0) {
+          return res.status(400).json({ success: false, message: `speeds.${f} must be a positive number` });
+        }
+        doc.speeds[f] = n;
+      }
+    }
+    if (body.osrm) {
+      for (const f of OSRM_FIELDS) {
+        if (body.osrm[f] !== undefined) doc.osrm[f] = f === 'timeoutMs' ? Number(body.osrm[f]) : String(body.osrm[f]).trim();
+      }
+    }
+    doc.lastModifiedBy = req.userId;
+    await doc.save();
+
+    await logAudit({
+      actorId: req.userId,
+      actorName: req.user.fullName,
+      action: 'modified_algorithm_parameters',
+      entityType: 'settings',
+      entityId: doc._id,
+      entityLabel: 'Starting-point algorithm parameters',
+      previousValue: before,
+      newValue: doc.toObject(),
+      ipAddress: req.ip,
+    });
+
+    res.status(200).json({ success: true, data: doc });
   } catch (error) {
     next(error);
   }

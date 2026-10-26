@@ -104,7 +104,7 @@ code { background: var(--status-neutral-bg); padding: .1rem .35rem; border-radiu
 .kv dd { margin: 0; word-break: break-word; font-size: .92rem; }
 @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: .1rem; } .kv dd { margin-bottom: .6rem; } }
 
-.hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; background: linear-gradient(135deg, var(--navy-blue), var(--royal-blue)); color: #fff; border-radius: 12px; padding: 1.5rem; box-shadow: var(--card-shadow); }
+.hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; background: var(--navy-blue); color: #fff; border-radius: 12px; padding: 1.5rem; }
 .hero h1, .hero h2 { color: #fff; margin: 0; }
 .hero .muted { color: rgba(255, 255, 255, .78); }
 .hero .btn.secondary { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .12); color: #fff; }
@@ -176,12 +176,12 @@ tbody tr:hover { background: #f1f5f9; }
 .empty h3 { color: var(--text-primary); }
 
 /* ── Sign-in / password screens (Admin login look) ─────────────────────────── */
-.auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background-color: var(--navy-blue); background-image: radial-gradient(circle at top right, var(--royal-blue) 0%, var(--navy-blue) 60%); }
-.auth-card { width: 100%; max-width: 440px; background: #fff; border-radius: 16px; box-shadow: 0 20px 40px -10px rgba(0, 0, 0, .35); padding: 2.5rem; border: 1px solid rgba(255, 255, 255, .1); animation: fadeIn .25s ease-out; }
-.auth-head { text-align: center; margin-bottom: 1.75rem; }
-.auth-head h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+.auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background-color: var(--navy-blue); }
+.auth-card { width: 100%; max-width: 420px; background: #fff; border-radius: 12px; padding: 2.25rem; border: 1px solid var(--card-border); animation: fadeIn .25s ease-out; }
+.auth-head { margin-bottom: 1.75rem; }
+.auth-head h1 { font-size: 1.375rem; font-weight: 700; margin: 0 0 .25rem; }
 .auth-head p { color: var(--text-secondary); font-size: .875rem; margin: 0; }
-.brand-mark { width: 56px; height: 56px; border-radius: 14px; background: var(--navy-blue); display: flex; align-items: center; justify-content: center; color: var(--teal); margin: 0 auto 1rem; box-shadow: 0 4px 14px rgba(21, 198, 217, .3); }
+.brand-mark { width: 44px; height: 44px; border-radius: 10px; background: var(--navy-blue); display: flex; align-items: center; justify-content: center; color: var(--teal); margin-bottom: 1.25rem; }
 @media (max-width: 480px) { .auth-card { padding: 1.75rem 1.25rem; } }
 
 /* ── App shell: sidebar + header (Admin layout) ────────────────────────────── */
@@ -191,7 +191,7 @@ tbody tr:hover { background: #f1f5f9; }
 .side-brand { height: var(--header-height); display: flex; align-items: center; justify-content: space-between; padding: 0 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, .1); gap: .5rem; }
 .side.collapsed .side-brand { justify-content: center; padding: 0; }
 .side-logo { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-.logo-tile { width: 34px; height: 34px; border-radius: 8px; background: var(--royal-blue); display: flex; align-items: center; justify-content: center; color: var(--teal); box-shadow: 0 0 12px rgba(21, 198, 217, .3); flex-shrink: 0; }
+.logo-tile { width: 34px; height: 34px; border-radius: 8px; background: var(--royal-blue); display: flex; align-items: center; justify-content: center; color: var(--teal); flex-shrink: 0; }
 .side-logo strong { display: block; font-size: 1rem; line-height: 1.1; color: #fff; }
 .side-logo span.sub { font-size: .675rem; color: var(--teal); letter-spacing: .05em; text-transform: uppercase; font-weight: 600; }
 .icon-btn { background: transparent; border: none; color: var(--text-sidebar); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: .375rem; border-radius: 6px; }
@@ -273,3 +273,7 @@ pre.json { background: #f6f8fb; padding: .6rem; border-radius: 8px; overflow: au
 
 /* Submission cards */
 .sub-card.highlight { border-color: var(--royal-blue); box-shadow: 0 0 0 3px rgba(20, 88, 212, .15); }
+
+@media (max-width: 980px) {
+  .auth-marketing-panel { display: none; }
+}

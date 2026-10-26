@@ -78,4 +78,25 @@ class RecentSearchesStore extends ChangeNotifier {
       jsonEncode(_searches.map((s) => s.toJson()).toList()),
     );
   }
+
+  Future<void> _persist() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _kRecentSearchesKey,
+      jsonEncode(_searches.map((s) => s.toJson()).toList()),
+    );
+  }
+
+  Future<void> remove(RecentSearch search) async {
+    _searches.removeWhere((s) => s.sameSearchAs(search));
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> clear() async {
+    _searches = [];
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kRecentSearchesKey);
+  }
 }

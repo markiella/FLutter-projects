@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, MapPinned, AlertCircle } from 'lucide-react';
-import type { StartingPoint } from '../../types';
+import type { StartingPoint, StartingPointType } from '../../types';
+import { BILIRAN_MUNICIPALITIES } from '../../constants/municipalities';
+
+const TYPES: StartingPointType[] = ['Main Terminal', 'Sub Terminal', 'Waiting Shed', 'Port'];
 
 interface StartingPointFormModalProps {
   point?: StartingPoint | null;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: { name: string; municipality: string; description: string; geoJson: { type: 'Point'; coordinates: [number, number] } | null }) => Promise<void>;
+  onSubmit: (data: { name: string; municipality: string; type: StartingPointType | null; description: string; geoJson: { type: 'Point'; coordinates: [number, number] } | null }) => Promise<void>;
 }
 
 export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
@@ -20,6 +23,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
 
   const [name, setName] = useState<string>('');
   const [municipality, setMunicipality] = useState<string>('');
+  const [type, setType] = useState<StartingPointType | ''>('');
   const [description, setDescription] = useState<string>('');
   const [latitude, setLatitude] = useState<string>('');
   const [longitude, setLongitude] = useState<string>('');
@@ -31,6 +35,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
     if (point) {
       setName(point.name || '');
       setMunicipality(point.municipality || '');
+      setType(point.type || '');
       setDescription(point.description || '');
       if (point.geoJson?.coordinates) {
         setLongitude(point.geoJson.coordinates[0].toString());
@@ -42,6 +47,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
     } else {
       setName('');
       setMunicipality('');
+      setType('');
       setDescription('');
       setLatitude('');
       setLongitude('');
@@ -71,7 +77,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
 
     try {
       setSubmitting(true);
-      await onSubmit({ name: name.trim(), municipality: municipality.trim(), description: description.trim(), geoJson });
+      await onSubmit({ name: name.trim(), municipality: municipality.trim(), type: type || null, description: description.trim(), geoJson });
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save starting point.');
@@ -128,13 +134,31 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
             />
           </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Municipality *</label>
-            <input
-              type="text" value={municipality} onChange={(e) => setMunicipality(e.target.value)}
-              placeholder="e.g. Naval" required
-              style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
-            />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Municipality *</label>
+              <select
+                value={municipality} onChange={(e) => setMunicipality(e.target.value)} required
+                style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
+              >
+                <option value="">Select municipality...</option>
+                {BILIRAN_MUNICIPALITIES.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Type</label>
+              <select
+                value={type} onChange={(e) => setType(e.target.value as StartingPointType | '')}
+                style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
+              >
+                <option value="">— not set —</option>
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -164,9 +188,13 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
             <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Description</label>
             <textarea
               value={description} onChange={(e) => setDescription(e.target.value)} rows={2}
-              placeholder="Optional notes (e.g. which terminal/port this is)"
+              placeholder="e.g. Along Biliran Circumferential Rd, near Brgy. Talahid"
               style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
             />
+            <p style={{ margin: '0.35rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              For a Waiting Shed not tied to one exact point (e.g. along the Circumferential Road),
+              pick the nearest municipality above and describe the exact spot here.
+            </p>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid #E2E8F0', paddingTop: '1rem', marginTop: '0.5rem' }}>

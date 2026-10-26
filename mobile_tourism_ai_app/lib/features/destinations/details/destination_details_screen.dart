@@ -8,8 +8,10 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
+import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 
+import '../../../core/network/map_camera_utils.dart';
+import '../../../core/network/map_style.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -1158,21 +1160,20 @@ class _MiniMapSection extends StatefulWidget {
 }
 
 class _MiniMapSectionState extends State<_MiniMapSection> {
-  final Completer<mb.MapboxMap> _mapCompleter = Completer();
+  final Completer<maplibre.MapLibreMapController> _mapCompleter = Completer();
   final LocationService _locationService = LocationService();
   Position? _userPosition;
   StreamSubscription<Position>? _positionStreamSub;
-  mb.PointAnnotationManager?   _pointManager;
-  mb.PolylineAnnotationManager? _polylineManager;
-  mb.CircleAnnotationManager?  _circleManager;
 
   DestinationItem get item => widget.item;
 
-  mb.Point get _destLoc => mb.Point(coordinates: mb.Position(item.lng, item.lat));
+  static String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
-  mb.Point get _originLoc => _userPosition != null
-      ? mb.Point(coordinates: mb.Position(_userPosition!.longitude, _userPosition!.latitude))
-      : mb.Point(coordinates: mb.Position(_kNavalTerminal.longitude, _kNavalTerminal.latitude));
+  maplibre.LatLng get _destLoc => maplibre.LatLng(item.lat, item.lng);
+
+  maplibre.LatLng get _originLoc => _userPosition != null
+      ? maplibre.LatLng(_userPosition!.latitude, _userPosition!.longitude)
+      : maplibre.LatLng(_kNavalTerminal.latitude, _kNavalTerminal.longitude);
 
   String get _originName => _userPosition != null ? 'Your Location' : _kNavalTerminalName;
 
@@ -1219,73 +1220,62 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
   /// annotation API is imperative (unlike Google Maps' declarative `markers:`/`polylines:` widget
   /// props), so this has to be called explicitly whenever the origin moves (GPS first-fix, the
   /// position stream, or the manual "locate me" tap) instead of happening automatically on rebuild.
-  Future<void> _renderAnnotations(mb.MapboxMap map) async {
-    final points    = _pointManager    ??= await map.annotations.createPointAnnotationManager();
-    final polylines = _polylineManager ??= await map.annotations.createPolylineAnnotationManager();
-    final circles   = _circleManager   ??= await map.annotations.createCircleAnnotationManager();
+  Future<void> _renderAnnotations(maplibre.MapLibreMapController map) async {
     if (!mounted) return;
 
-    await points.deleteAll();
-    await polylines.deleteAll();
-    await circles.deleteAll();
+    await map.clearSymbols();
+    await map.clearLines();
+    await map.clearCircles();
 
-    await points.create(mb.PointAnnotationOptions(
-      geometry:  _originLoc,
-      iconImage: 'marker-15',
-      iconColor: const Color(0xFF3B82F6).toARGB32(),
-      iconSize:  1.6,
-      textField: _userPosition != null ? 'Your Location' : 'Naval Terminal',
-      textOffset: const [0, -2],
-      textColor: Colors.white.toARGB32(),
-      textHaloColor: Colors.black.toARGB32(),
-      textHaloWidth: 1.2,
-    ));
-    await points.create(mb.PointAnnotationOptions(
-      geometry:  _destLoc,
-      iconImage: 'marker-15',
-      iconColor: (item.isFieldVerified ? const Color(0xFF10B981) : const Color(0xFFEF4444)).toARGB32(),
-      iconSize:  1.6,
-      textField: item.title,
-      textOffset: const [0, -2],
-      textColor: Colors.white.toARGB32(),
-      textHaloColor: Colors.black.toARGB32(),
-      textHaloWidth: 1.2,
-    ));
+    final destColor = item.isFieldVerified ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
-    await polylines.create(mb.PolylineAnnotationOptions(
-      geometry:  mb.LineString(coordinates: [_originLoc.coordinates, _destLoc.coordinates]),
-      lineColor: const Color(0xFF60A5FA).toARGB32(),
+    await map.addLine(maplibre.LineOptions(
+      geometry:  [_originLoc, _destLoc],
+      lineColor: _hex(const Color(0xFF60A5FA)),
       lineWidth: 3,
     ));
 
-    await circles.create(mb.CircleAnnotationOptions(
+    await map.addCircle(maplibre.CircleOptions(
       geometry:          _originLoc,
       circleRadius:      26,
-      circleColor:       const Color(0x223B82F6).toARGB32(),
-      circleStrokeColor: const Color(0xFF3B82F6).toARGB32(),
+      circleColor:       _hex(const Color(0xFF3B82F6)),
+      circleOpacity:     0.13,
+      circleStrokeColor: _hex(const Color(0xFF3B82F6)),
       circleStrokeWidth: 2,
     ));
-    await circles.create(mb.CircleAnnotationOptions(
+    await map.addCircle(maplibre.CircleOptions(
       geometry:          _destLoc,
       circleRadius:      20,
-      circleColor:       (item.isFieldVerified ? const Color(0x2210B981) : const Color(0x22EF4444)).toARGB32(),
-      circleStrokeColor: (item.isFieldVerified ? const Color(0xFF10B981) : const Color(0xFFEF4444)).toARGB32(),
+      circleColor:       _hex(destColor),
+      circleOpacity:     0.13,
+      circleStrokeColor: _hex(destColor),
       circleStrokeWidth: 2,
+    ));
+
+    await map.addSymbol(maplibre.SymbolOptions(
+      geometry:  _originLoc,
+      textField: _userPosition != null ? 'Your Location' : 'Naval Terminal',
+      textOffset: const Offset(0, -2),
+      textColor: '#FFFFFF',
+      textHaloColor: '#000000',
+      textHaloWidth: 1.2,
+    ));
+    await map.addSymbol(maplibre.SymbolOptions(
+      geometry:  _destLoc,
+      textField: item.title,
+      textOffset: const Offset(0, -2),
+      textColor: '#FFFFFF',
+      textHaloColor: '#000000',
+      textHaloWidth: 1.2,
     ));
 
     await _fitBounds(map);
   }
 
-  Future<void> _fitBounds(mb.MapboxMap map) async {
+  Future<void> _fitBounds(maplibre.MapLibreMapController map) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
-    final camera = await map.cameraForCoordinates(
-      [_originLoc, _destLoc],
-      mb.MbxEdgeInsets(top: 52, left: 52, bottom: 52, right: 52),
-      null,
-      null,
-    );
-    await map.flyTo(camera, mb.MapAnimationOptions(duration: 600));
+    await flyToBounds(map, [_originLoc, _destLoc], padding: 52, duration: const Duration(milliseconds: 600));
   }
 
   Future<void> _onLocateMe() async {
@@ -1338,13 +1328,17 @@ class _MiniMapSectionState extends State<_MiniMapSection> {
             ),
             child: Stack(
               children: [
-                mb.MapWidget(
-                  styleUri: mb.MapboxStyles.SATELLITE_STREETS, // closest Mapbox equivalent to MapType.hybrid
-                  onMapCreated: (map) async {
+                maplibre.MapLibreMap(
+                  styleString: MapStyle.satelliteOnly, // closest tokenless equivalent to MapType.hybrid
+                  initialCameraPosition: maplibre.CameraPosition(target: _destLoc, zoom: 14),
+                  compassEnabled: false,
+                  rotateGesturesEnabled: false,
+                  onMapCreated: (map) {
                     if (!_mapCompleter.isCompleted) _mapCompleter.complete(map);
-                    await map.compass.updateSettings(mb.CompassSettings(enabled: false));
-                    await map.gestures.updateSettings(mb.GesturesSettings(rotateEnabled: false));
-                    await _renderAnnotations(map);
+                  },
+                  onStyleLoadedCallback: () async {
+                    final map = _mapCompleter.isCompleted ? await _mapCompleter.future : null;
+                    if (map != null) await _renderAnnotations(map);
                   },
                 ),
 

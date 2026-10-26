@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../core/router/app_router.dart';
 import '../core/saved/saved_destinations_notifier.dart';
-import '../features/auth/repositories/auth_repository.dart';
+import 'login_required.dart';
+import 'package:mobile_tourism_ai_app/core/widgets/app_toast.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HeartButton — animated save/unsave toggle for destination cards
@@ -54,33 +53,20 @@ class _HeartButtonState extends State<HeartButton>
   /// than silently saving to local device storage (which would be lost on reinstall and never
   /// show up in the account-backed Favourites list other devices could see).
   Future<void> _onTap() async {
-    if (!AuthRepository.instance.isLoggedIn) {
-      _promptLogin();
-      return;
-    }
+    if (!await requireLogin(context, action: 'save destinations to your favourites')) return;
+    if (!mounted) return;
     HapticFeedback.lightImpact();
-    await context.read<SavedDestinationsNotifier>().toggle(widget.destinationId);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final nowSaved = await context.read<SavedDestinationsNotifier>().toggle(widget.destinationId);
+      if (messenger != null) {
+        AppToast.successOn(messenger, nowSaved ? 'Saved to your favourites.' : 'Removed from your favourites.');
+      }
+    } catch (_) {
+      if (messenger != null) AppToast.errorOn(messenger, 'Could not update your favourites. Check your connection and try again.');
+    }
+    if (!mounted) return;
     _scaleCtrl.forward(from: 0);
-  }
-
-  void _promptLogin() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Log in to save destinations'),
-        content: const Text('Favourites are saved to your account so you can find them again later.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Not now')),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              context.push(AppRouter.login);
-            },
-            child: const Text('Log in'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override

@@ -18,7 +18,7 @@ const stakeholder = async (dest = null, overrides = {}) => {
 };
 const listFor = (userId, extra = {}) => Notification.find({ recipientId: userId, ...extra }).lean();
 
-const createProposal = { name: 'Notif Falls', category: 'Falls', location: { municipality: 'Naval' }, geoJson: { type: 'Point', coordinates: [124.4, 11.6] } };
+const createProposal = { name: 'Notif Falls', category: 'Waterfalls', location: { municipality: 'Naval' }, geoJson: { type: 'Point', coordinates: [124.4, 11.6] } };
 
 describe('Notifications', () => {
   beforeAll(async () => { await db.startStandalone(); await Notification.init(); });

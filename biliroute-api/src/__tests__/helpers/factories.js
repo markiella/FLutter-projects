@@ -24,7 +24,7 @@ async function createDestination(overrides = {}) {
   return Destination.create({
     slug: `test-destination-${n}`,
     name: `Test Destination ${n}`,
-    category: 'Island',
+    category: 'Islands',
     location: { municipality: 'Naval' },
     geoJson: { type: 'Point', coordinates: [124.4, 11.6] },
     publicationStatus: 'published',

@@ -1,17 +1,32 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Plus, RefreshCw, Edit2, Power, AlertCircle, MapPinned, MapPinOff } from 'lucide-react';
 import { startingPointAdminApi } from '../api/startingPointAdmin.api';
 import { StartingPointFormModal } from '../components/startingPoints/StartingPointFormModal';
-import type { StartingPoint } from '../types';
+import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
+import type { StartingPoint, StartingPointType } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
+
+const TYPES: StartingPointType[] = ['Main Terminal', 'Sub Terminal', 'Waiting Shed', 'Port'];
+
+const TYPE_BADGE_CLASS: Record<StartingPointType, string> = {
+  'Main Terminal': 'badge-info',
+  'Sub Terminal': 'badge-success',
+  'Waiting Shed': 'badge-warning',
+  Port: 'badge-neutral',
+};
 
 export const StartingPointsPage: React.FC = () => {
   const [points, setPoints] = useState<StartingPoint[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string>('all');
+  const [page, setPage] = useState(1);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingPoint, setEditingPoint] = useState<StartingPoint | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const { confirm, alert: alertDialog, dialog } = useConfirmDialog();
 
   const fetchPoints = useCallback(async () => {
     try {
@@ -40,7 +55,19 @@ export const StartingPointsPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleFormSubmit = async (data: { name: string; municipality: string; description: string; geoJson: { type: 'Point'; coordinates: [number, number] } | null }) => {
+  const filteredPoints = useMemo(
+    () => (selectedType === 'all' ? points : points.filter((p) => p.type === selectedType)),
+    [points, selectedType],
+  );
+
+  useEffect(() => setPage(1), [selectedType]);
+
+  const pageItems = useMemo(
+    () => filteredPoints.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
+    [filteredPoints, page],
+  );
+
+  const handleFormSubmit = async (data: { name: string; municipality: string; type: StartingPointType | null; description: string; geoJson: { type: 'Point'; coordinates: [number, number] } | null }) => {
     if (editingPoint) {
       await startingPointAdminApi.updateStartingPoint(editingPoint._id, data);
     } else {
@@ -51,13 +78,18 @@ export const StartingPointsPage: React.FC = () => {
 
   const handleToggle = async (p: StartingPoint) => {
     const action = p.status === 'active' ? 'deactivate' : 'reactivate';
-    if (!window.confirm(`${action === 'deactivate' ? 'Deactivate' : 'Reactivate'} the "${p.municipality}" starting point? ${action === 'deactivate' ? 'Tourists will no longer be GPS-matched to it.' : ''}`)) return;
+    const ok = await confirm({
+      title: action === 'deactivate' ? 'Deactivate Starting Point' : 'Reactivate Starting Point',
+      message: `${action === 'deactivate' ? 'Deactivate' : 'Reactivate'} the "${p.municipality}" starting point? ${action === 'deactivate' ? 'Tourists will no longer be GPS-matched to it.' : ''}`,
+      danger: action === 'deactivate',
+    });
+    if (!ok) return;
     try {
       setActionLoadingId(p._id);
       await startingPointAdminApi.toggleStartingPoint(p._id);
       await fetchPoints();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to update starting point.');
+      await alertDialog({ title: 'Update Failed', message: err instanceof Error ? err.message : 'Failed to update starting point.' });
     } finally {
       setActionLoadingId(null);
     }
@@ -67,14 +99,15 @@ export const StartingPointsPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
             Starting Points
           </h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0' }}>
-            One GPS-snap target per municipality. The tourist app resolves a live location to the nearest
-            active point here before showing Commute route options.
+            Terminals, ports, and waiting sheds tourists GPS-snap to. A municipality can have several
+            (e.g. a Main Terminal and a Port both in Naval).
           </p>
         </div>
 
@@ -110,29 +143,57 @@ export const StartingPointsPage: React.FC = () => {
         </div>
       )}
 
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '0.25rem' }}>Type:</span>
+        {[{ key: 'all', label: `All (${points.length})` }, ...TYPES.map((t) => ({ key: t, label: `${t} (${points.filter((p) => p.type === t).length})` }))].map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={() => setSelectedType(chip.key)}
+            style={{
+              padding: '0.35rem 0.75rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 600,
+              border: selectedType === chip.key ? '1px solid var(--royal-blue)' : '1px solid var(--card-border)',
+              backgroundColor: selectedType === chip.key ? 'var(--navy-blue)' : '#FFFFFF',
+              color: selectedType === chip.key ? '#FFFFFF' : 'var(--text-primary)',
+              cursor: 'pointer', transition: 'all 0.15s ease',
+            }}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
       <div className="table-container">
         <table className="admin-table">
           <thead>
             <tr>
               <th>Municipality</th>
               <th>Name (Route origin match)</th>
+              <th>Type</th>
               <th>Coordinates</th>
               <th>Status</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {loading && points.length === 0 ? (
-              <tr><td colSpan={5} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>Loading starting points...</td></tr>
-            ) : points.length === 0 ? (
-              <tr><td colSpan={5} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>No starting points yet. Add one per municipality.</td></tr>
+            {loading && pageItems.length === 0 ? (
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>Loading starting points...</td></tr>
+            ) : pageItems.length === 0 ? (
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>No starting points match this filter.</td></tr>
             ) : (
-              points.map((p) => {
+              pageItems.map((p) => {
                 const isActionLoading = actionLoadingId === p._id;
                 return (
                   <tr key={p._id}>
                     <td><strong style={{ color: 'var(--text-primary)' }}>{p.municipality}</strong></td>
                     <td><code style={{ fontSize: '0.82rem' }}>{p.name}</code></td>
+                    <td>
+                      {p.type ? (
+                        <span className={`badge ${TYPE_BADGE_CLASS[p.type]}`}>{p.type}</span>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>— not set —</span>
+                      )}
+                    </td>
                     <td>
                       {p.geoJson ? (
                         <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
@@ -174,6 +235,13 @@ export const StartingPointsPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        currentPage={page}
+        totalItems={filteredPoints.length}
+        pageSize={DEFAULT_PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
       <StartingPointFormModal
         isOpen={isModalOpen}

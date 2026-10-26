@@ -27,6 +27,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navFare => 'Fahrpreise';
 
   @override
+  String get navSaved => 'Gespeichert';
+
+  @override
   String get navProfile => 'Profil';
 
   @override
@@ -89,6 +92,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sectionTouristMoments => 'Touristen-Momente';
+
+  @override
+  String get sectionRecentReviews => 'Neueste Bewertungen';
 
   @override
   String get sectionContinueExploring => 'Weiter Erkunden';
@@ -458,6 +464,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get momentsEmpty => 'Es wurden noch keine Touristenmomente geteilt.';
+
+  @override
+  String get servicesEmpty =>
+      'Es sind noch keine lokalen Dienstleistungen aufgeführt.';
+
+  @override
+  String get providersEmpty =>
+      'Es sind noch keine verifizierten Anbieter verfügbar.';
+
+  @override
+  String get recentReviewsEmpty =>
+      'Es wurden noch keine Bewertungen veröffentlicht. Teilen Sie als Erste(r) Ihre Erfahrung.';
 
   @override
   String get routeSuggestionsError =>

@@ -63,6 +63,7 @@ app.get('/api/v1/health', (req, res) => {
 app.use('/api/v1/auth', require('./src/routes/auth.routes'));
 app.use('/api/v1/destinations', require('./src/routes/destination.routes'));
 app.use('/api/v1/routes', require('./src/routes/route.routes'));
+app.use('/api/v1/network', require('./src/routes/network.routes'));
 app.use('/api/v1/recommendations', require('./src/routes/recommendation.routes'));
 app.use('/api/v1/providers', require('./src/routes/provider.routes'));
 app.use('/api/v1/starting-points', require('./src/routes/startingPoint.routes'));
@@ -74,6 +75,9 @@ app.use('/api/v1/stakeholder', require('./src/routes/stakeholder.routes'));
 app.use('/api/v1/admin/destination-submissions', require('./src/routes/destinationSubmission.routes'));
 app.use('/api/v1/notifications', require('./src/routes/notification.routes'));
 app.use('/api/v1/reviews', require('./src/routes/review.routes'));
+app.use('/api/v1/events', require('./src/routes/event.routes'));
+app.use('/api/v1/support', require('./src/routes/support.routes'));
+app.use('/api/v1/uploads', require('./src/routes/upload.routes'));
 
 // 404 Handler for undefined routes
 app.use('*', (req, res) => {

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Mobile Tourism Ai App</string>
+	<string>BiliRoute</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -41,6 +41,21 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>BiliRoute uses your location to find the nearest starting point and draw your route to a destination.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>BiliRoute uses the microphone for voice search.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>BiliRoute turns your voice into search text.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>BiliRoute lets you choose a profile photo from your library.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>BiliRoute lets you take a profile photo.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

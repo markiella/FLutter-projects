@@ -24,6 +24,9 @@ const advisorySchema = new mongoose.Schema({
 
   affectedDestinationIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Destination' }],
   affectedRouteIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Route' }],
+  // Legs of the road network (NetworkLeg.legId, e.g. "B02") the advisory affects. A leg is shared by every
+  // route that uses it, so one advisory here reaches all of them; affectedRouteIds is for stored routes.
+  affectedLegIds: [{ type: String, trim: true }],
   affectedAreas: { type: [String], default: [] },
 
   effectiveFrom: { type: Date, required: true, default: Date.now },

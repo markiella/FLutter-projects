@@ -4,6 +4,8 @@ const authController = require('../controllers/auth.controller');
 const { protect } = require('../middleware/auth');
 const { loginLimiter, passwordResetLimiter } = require('../middleware/rateLimit');
 const validate = require('../middleware/validate');
+const { restrictTo } = require('../middleware/role');
+const { changePasswordValidation, deleteAccountValidation } = require('../validators/support.validator');
 const {
   registerValidation,
   loginValidation,
@@ -20,5 +22,7 @@ router.post('/reset-password', passwordResetLimiter, resetPasswordValidation, va
 
 router.get('/me', protect, authController.getMe);
 router.patch('/me', protect, authController.updateMe);
+router.patch('/change-password', protect, changePasswordValidation, validate, authController.changePassword);
+router.delete('/me', protect, restrictTo('tourist'), deleteAccountValidation, validate, authController.deleteAccount);
 
 module.exports = router;

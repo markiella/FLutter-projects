@@ -191,3 +191,31 @@ html, body, #root {
 .admin-table tbody tr:hover {
   background-color: #f1f5f9;
 }
+
+/* Printable analytics report: hide the app shell, let the report content flow as a plain page */
+@media (max-width: 980px) {
+  .auth-marketing-panel {
+    display: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  html, body, #root {
+    height: auto;
+    background-color: #ffffff;
+  }
+
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .admin-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

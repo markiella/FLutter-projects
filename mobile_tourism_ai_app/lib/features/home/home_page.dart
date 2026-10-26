@@ -11,6 +11,7 @@ import '../../data/models/destination_model.dart';
 import '../../l10n/app_localizations.dart';
 import '../destinations/repositories/destination_repository.dart';
 import '../../widgets/fade_slide.dart';
+import '../../widgets/getting_to_biliran_banner.dart';
 import 'widgets/ai_recommendations_section.dart';
 import 'widgets/category_chip.dart';
 import 'widgets/category_style.dart';
@@ -22,8 +23,9 @@ import 'widgets/section_state_card.dart';
 import 'widgets/nearby_providers_section.dart';
 import 'widgets/section_header.dart';
 import 'widgets/service_card.dart';
-import 'widgets/tourist_moments_feed.dart';
+import 'widgets/recent_reviews_feed.dart';
 import 'widgets/travel_advisory_section.dart';
+import 'widgets/weather_widget.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.onSwitchTab, this.navClearance = 0});
@@ -38,30 +40,42 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   /// Selected backend category value (lower-cased); null = no category filter.
   String? _selectedCategory;
-  String  _searchQuery = '';
+  String _searchQuery = '';
+
+  /// Bumped by pull-to-refresh. Passed as a Key to every section that fetches its own data
+  /// (reviews, events, providers, advisories, weather, AI suggestions) — changing a widget's Key
+  /// forces Flutter to tear down and recreate its State, re-running initState's fetch. Needed
+  /// because MainNavigation keeps this whole screen alive in an IndexedStack across tab
+  /// switches, so none of these sections would otherwise ever refetch after their first load.
+  int _refreshToken = 0;
+
+  Future<void> _onRefresh() async {
+    setState(() => _refreshToken++);
+    await context.read<TouristDestinationRepository>().fetchDestinations();
+  }
 
   bool get _isFiltering => _searchQuery.isNotEmpty || _selectedCategory != null;
 
   Widget _destinationCard(DestinationItem d, int i, AppLocalizations l10n) =>
       DestinationCard(
-        title:         d.localizedTitle(l10n.localeName),
-        location:      d.municipality,
-        rating:        d.rating,
-        imageAsset:    d.imageAsset,
-        index:         i,
+        title: d.localizedTitle(l10n.localeName),
+        location: d.municipality,
+        rating: d.rating,
+        imageAsset: d.imageAsset,
+        index: i,
         destinationId: d.id,
-        heroTag:       d.heroTag,
-        onTap:         () => context.push(AppRouter.destinationDetails, extra: d),
+        heroTag: d.heroTag,
+        onTap: () => context.push(AppRouter.destinationDetails, extra: d),
       );
 
   void _clearFilters() => setState(() {
-        _searchQuery      = '';
-        _selectedCategory = null;
-      });
+    _searchQuery = '';
+    _selectedCategory = null;
+  });
 
   @override
   Widget build(BuildContext context) {
-    final l10n            = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context)!;
     final destinationRepo = context.watch<TouristDestinationRepository>();
     final allDestinations = destinationRepo.destinations;
 
@@ -75,21 +89,22 @@ class _HomePageState extends State<HomePage> {
     final categories = categoryValues.entries.toList();
 
     // Popular = highest rated first (matches the backend's default ordering).
-    final popular = ([...allDestinations]..sort((a, b) => b.rating.compareTo(a.rating)))
-        .take(10)
-        .toList();
+    final popular = ([
+      ...allDestinations,
+    ]..sort((a, b) => b.rating.compareTo(a.rating))).take(10).toList();
 
     // Search + category filter. Voice text arrives via the same onQueryChanged.
     final q = _searchQuery.toLowerCase();
     final results = allDestinations.where((d) {
-      if (_selectedCategory != null && d.category.toLowerCase() != _selectedCategory) {
+      if (_selectedCategory != null &&
+          d.category.toLowerCase() != _selectedCategory) {
         return false;
       }
       if (q.isEmpty) return true;
       return d.title.toLowerCase().contains(q) ||
-             d.municipality.toLowerCase().contains(q) ||
-             d.category.toLowerCase().contains(q) ||
-             d.description.toLowerCase().contains(q);
+          d.municipality.toLowerCase().contains(q) ||
+          d.category.toLowerCase().contains(q) ||
+          d.description.toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
@@ -97,420 +112,363 @@ class _HomePageState extends State<HomePage> {
       body: MediaQuery.removePadding(
         removeTop: true,
         context: context,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-
-            // ── 1. Cinematic Hero Header ──────────────────────────────────────
-            SliverToBoxAdapter(
-              child: CinematicHeader(
-                onQueryChanged: (q) => setState(() => _searchQuery = q),
-              ),
+        child: RefreshIndicator(
+          onRefresh: _onRefresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
             ),
-
-            // ── Offline-data notice (backend unreachable → sample destinations) ─
-            if (destinationRepo.isUsingFallback)
-              SliverToBoxAdapter(
-                child: SectionStateCard(
-                  isError: true,
-                  message: l10n.offlineDataNotice,
-                  onRetry: destinationRepo.fetchDestinations,
+            slivers: [
+              // ── 1. Cinematic Hero Header ──────────────────────────────────────
+              // Pinned: shrinks to a compact bar (title, bell, search) while scrolling, never leaves.
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: CinematicHeaderDelegate(
+                  statusBarH: MediaQueryData.fromView(View.of(context)).padding.top,
+                  onQueryChanged: (q) => setState(() => _searchQuery = q),
                 ),
               ),
 
-            // ── 3. Categories Horizontal Bar ─────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 150.ms,
-                  child: SectionHeader(
-                    title: l10n.sectionCategories,
-                    onSeeAll: () => context.push(AppRouter.categories),
+              // ── Offline-data notice (backend unreachable → sample destinations) ─
+              if (destinationRepo.isUsingFallback)
+                SliverToBoxAdapter(
+                  child: SectionStateCard(
+                    isError: true,
+                    message: l10n.offlineDataNotice,
+                    onRetry: destinationRepo.fetchDestinations,
                   ),
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 92.h * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
-                child: categories.isEmpty
-                    ? const SizedBox.shrink()
-                    : ListView.separated(
-                        padding:         EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
-                        scrollDirection: Axis.horizontal,
-                        itemCount:       categories.length,
-                        separatorBuilder: (_, _) => SizedBox(width: 10.w),
-                        itemBuilder: (context, i) {
-                          final key   = categories[i].key;
-                          final style = categoryStyle(categories[i].value, l10n);
-                          final on    = _selectedCategory == key;
-                          return CategoryChip(
-                            label:      style.$1,
-                            icon:       style.$2,
-                            iconColor:  style.$3,
-                            isSelected: on,
-                            // Tap again to clear the selection.
-                            onTap: () => setState(() => _selectedCategory = on ? null : key),
-                          );
-                        },
-                      ),
-              ),
-            ),
 
-            // ── 4a. Continue Exploring — saved destinations ────────────────────
-            _ContinueExploringSection(
-              destinations: allDestinations,
-              onTap: (d) => context.push(AppRouter.destinationDetails, extra: d),
-            ),
-
-            // ── 4b. Popular Destinations / filtered results ───────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 22.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 260.ms,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _isFiltering
-                                  ? '${l10n.allDestinations} (${results.length})'
-                                  : l10n.sectionPopularDestinations,
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize:   17.sp,
-                                  ),
-                            ),
-                          ),
-                          if (_isFiltering)
-                            TextButton(
-                              onPressed: _clearFilters,
-                              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                              child: Text(l10n.clearFilter),
-                            )
-                          else
-                            TextButton(
-                              onPressed: () => context.push(AppRouter.destinations),
-                              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                              child: Text(l10n.seeAll),
-                            ),
-                        ],
-                      ),
-                      if (!_isFiltering)
-                        Text(
-                          l10n.popularDestinationsSubtitle,
-                          style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (destinationRepo.isLoading && allDestinations.isEmpty)
-              SliverToBoxAdapter(
-                child: SectionStateCard(message: l10n.loading, isLoading: true),
-              )
-            else if (results.isEmpty)
-              SliverToBoxAdapter(
-                child: SectionStateCard(
-                  icon:    Icons.search_off_rounded,
-                  message: _isFiltering ? l10n.noResultsFound : l10n.noDestinationsAvailable,
-                  onRetry: _isFiltering ? null : destinationRepo.fetchDestinations,
-                ),
-              )
-            else if (_isFiltering)
+              // ── 3. Categories Horizontal Bar ─────────────────────────────────
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
-                  child: Wrap(
-                    spacing: 12.w, runSpacing: 12.h,
-                    children: [
-                      for (var i = 0; i < results.length; i++)
-                        SizedBox(
-                          height: 210.h * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
-                          child: _destinationCard(results[i], i, l10n),
-                        ),
-                    ],
+                  padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 150.ms,
+                    child: SectionHeader(
+                      title: l10n.sectionCategories,
+                      onSeeAll: () => context.push(AppRouter.categories),
+                    ),
                   ),
                 ),
-              )
-            else
+              ),
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height: 210.h * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
-                  child: ListView.separated(
-                    padding:         EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
-                    scrollDirection: Axis.horizontal,
-                    itemCount:       popular.length,
-                    separatorBuilder: (_, _) => SizedBox(width: 12.w),
-                    itemBuilder: (context, i) => _destinationCard(popular[i], i, l10n),
-                  ),
+                  height:
+                      92.h *
+                      MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5),
+                  child: categories.isEmpty
+                      ? const SizedBox.shrink()
+                      : ListView.separated(
+                          padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+                          scrollDirection: Axis.horizontal,
+                          itemCount: categories.length + 1,
+                          separatorBuilder: (_, _) => SizedBox(width: 10.w),
+                          itemBuilder: (context, i) {
+                            if (i == 0) {
+                              return CategoryChip(
+                                label: 'All',
+                                icon: Icons.apps_rounded,
+                                iconColor: AppColors.royalBlue,
+                                isSelected: _selectedCategory == null,
+                                onTap: () =>
+                                    setState(() => _selectedCategory = null),
+                              );
+                            }
+                            final key = categories[i - 1].key;
+                            final style = categoryStyle(
+                              categories[i - 1].value,
+                              l10n,
+                            );
+                            final on = _selectedCategory == key;
+                            return CategoryChip(
+                              label: style.$1,
+                              icon: style.$2,
+                              iconColor: style.$3,
+                              isSelected: on,
+                              onTap: () =>
+                                  setState(() => _selectedCategory = key),
+                            );
+                          },
+                        ),
                 ),
               ),
 
-            // ── 5. Local Services ────────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 22.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 340.ms,
-                  child: SectionHeader(
-                    title: l10n.sectionLocalServices,
-                  ),
+              // ── Not in Biliran yet: how to get here ─────────────────────────────
+              SliverToBoxAdapter(
+                child: GettingToBiliranBanner(
+                  key: ValueKey('getting_here_$_refreshToken'),
+                  padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 0),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: 10.h),
-                child: FadeSlide(
-                  delay: 370.ms,
-                  child: const ServicesSection(),
-                ),
-              ),
-            ),
 
-            // ── 6. Explore Map ───────────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 22.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 420.ms,
-                  child: SectionHeader(title: l10n.sectionExploreMap),
-                ),
+              // ── 4a. Continue Exploring — saved destinations ────────────────────
+              _ContinueExploringSection(
+                destinations: allDestinations,
+                onTap: (d) =>
+                    context.push(AppRouter.destinationDetails, extra: d),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 450.ms,
-                  child: _ExploreMapCard(
-                    onOpen: () => widget.onSwitchTab?.call(2),
-                  ),
-                ),
-              ),
-            ),
 
-            // ── 7. Live Travel Conditions (official advisories) ───────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 500.ms,
-                  child: SectionHeader(title: l10n.sectionLiveTravelConditions),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: 10.h),
-                child: const TravelAdvisorySection(),
-              ),
-            ),
-
-            // ── 8. Nearby Verified Providers ──────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 560.ms,
-                  child: SectionHeader(
-                    title: l10n.sectionNearbyProviders,
-                  ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: FadeSlide(
-                delay: 580.ms,
-                child: const NearbyProvidersSection(),
-              ),
-            ),
-
-            // ── 9. AI Recommendations ─────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 600.ms,
-                  child: SectionHeader(title: l10n.sectionSmartRouteSuggestions),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: FadeSlide(
-                delay: 620.ms,
-                child: const AiRecommendationsSection(),
-              ),
-            ),
-
-            // ── 10. Upcoming Events & Festivals ───────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 650.ms,
-                  child: SectionHeader(
-                    title: l10n.sectionUpcomingEvents,
-                  ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: FadeSlide(
-                delay: 670.ms,
-                child: const EventsSection(),
-              ),
-            ),
-
-            // ── 11. Tourist Moments Feed ──────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
-                child: FadeSlide(
-                  delay: 700.ms,
-                  child: SectionHeader(
-                    title: l10n.sectionTouristMoments,
-                  ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: FadeSlide(
-                delay: 720.ms,
-                child: const TouristMomentsFeed(),
-              ),
-            ),
-
-            // ── 12. Cinematic Footer ─────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: 28.h),
-                child: CinematicFooter(
-                  onExploreMap: () => widget.onSwitchTab?.call(2),
-                  onPlanTrip:   () => widget.onSwitchTab?.call(1),
-                ),
-              ),
-            ),
-
-            // ── Bottom clearance ───────────────────────────────────────
-            SliverToBoxAdapter(
-              child: SizedBox(height: widget.navClearance),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Explore Map card ──────────────────────────────────────────────────────────
-
-class _ExploreMapCard extends StatelessWidget {
-  const _ExploreMapCard({required this.onOpen});
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Container(
-      height:     150.h,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20.r),
-        boxShadow: [
-          BoxShadow(
-            color:      Colors.black.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset:     const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20.r),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Map-style gradient background
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin:  Alignment.topLeft,
-                  end:    Alignment.bottomRight,
-                  colors: [Color(0xFFD1FAE5), Color(0xFFBFDBFE)],
-                ),
-              ),
-            ),
-
-            // Decorative map pin icon (right side)
-            Positioned(
-              right: -10.w,
-              top:   -10.h,
-              child: Icon(Icons.map_rounded,
-                  size: 120.sp,
-                  color: Colors.white.withValues(alpha: 0.35)),
-            ),
-
-            // Content
-            Padding(
-              padding: EdgeInsets.all(20.r),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment:  MainAxisAlignment.center,
-                children: [
-                  Text(
-                    l10n.exploreBiliranIsland,
-                    style: TextStyle(
-                      fontSize:   17.sp,
-                      fontWeight: FontWeight.w800,
-                      color:      AppColors.textPrimary,
-                    ),
-                  ),
-                  SizedBox(height: 5.h),
-                  Text(
-                    l10n.exploreBiliranDesc,
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color:    AppColors.textSecondary,
-                      height:   1.45,
-                    ),
-                  ),
-                  SizedBox(height: 14.h),
-                  GestureDetector(
-                    onTap: onOpen,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 18.w, vertical: 9.h),
-                      decoration: BoxDecoration(
-                        color:        AppColors.primary,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.map_outlined,
-                              color: Colors.white, size: 15.sp),
-                          SizedBox(width: 7.w),
+              // ── 4b. Popular Destinations / filtered results ───────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 22.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 260.ms,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _isFiltering
+                                    ? '${l10n.allDestinations} (${results.length})'
+                                    : l10n.sectionPopularDestinations,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 17.sp,
+                                    ),
+                              ),
+                            ),
+                            if (_isFiltering)
+                              TextButton(
+                                onPressed: _clearFilters,
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
+                                child: Text(l10n.clearFilter),
+                              )
+                            else
+                              TextButton(
+                                onPressed: () =>
+                                    context.push(AppRouter.destinations),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
+                                child: Text(l10n.seeAll),
+                              ),
+                          ],
+                        ),
+                        if (!_isFiltering)
                           Text(
-                            l10n.openMap,
+                            l10n.popularDestinationsSubtitle,
                             style: TextStyle(
-                              color:      Colors.white,
-                              fontSize:   12.sp,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 12.sp,
+                              color: AppColors.textSecondary,
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+              if (destinationRepo.isLoading && allDestinations.isEmpty)
+                SliverToBoxAdapter(
+                  child: SectionStateCard(
+                    message: l10n.loading,
+                    isLoading: true,
+                  ),
+                )
+              else if (results.isEmpty)
+                SliverToBoxAdapter(
+                  child: SectionStateCard(
+                    icon: Icons.search_off_rounded,
+                    message: _isFiltering
+                        ? l10n.noResultsFound
+                        : l10n.noDestinationsAvailable,
+                    onRetry: _isFiltering
+                        ? null
+                        : destinationRepo.fetchDestinations,
+                  ),
+                )
+              else if (_isFiltering)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+                    child: Wrap(
+                      spacing: 12.w,
+                      runSpacing: 12.h,
+                      children: [
+                        for (var i = 0; i < results.length; i++)
+                          SizedBox(
+                            height:
+                                210.h *
+                                MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(1).clamp(1.0, 1.4),
+                            child: _destinationCard(results[i], i, l10n),
+                          ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height:
+                        210.h *
+                        MediaQuery.textScalerOf(
+                          context,
+                        ).scale(1).clamp(1.0, 1.4),
+                    child: ListView.separated(
+                      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: popular.length,
+                      separatorBuilder: (_, _) => SizedBox(width: 12.w),
+                      itemBuilder: (context, i) =>
+                          _destinationCard(popular[i], i, l10n),
+                    ),
+                  ),
+                ),
+
+              // ── 5. Local Services ────────────────────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 22.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 340.ms,
+                    child: SectionHeader(title: l10n.sectionLocalServices),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 10.h),
+                  child: FadeSlide(
+                    delay: 370.ms,
+                    child: const ServicesSection(),
+                  ),
+                ),
+              ),
+
+
+              // ── 7. Live Travel Conditions (official advisories) ───────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 500.ms,
+                    child: SectionHeader(
+                      title: l10n.sectionLiveTravelConditions,
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: FadeSlide(
+                  delay: 520.ms,
+                  child: WeatherWidget(key: ValueKey('weather_$_refreshToken')),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 10.h),
+                  child: TravelAdvisorySection(
+                    key: ValueKey('advisory_$_refreshToken'),
+                  ),
+                ),
+              ),
+
+              // ── 8. Nearby Verified Providers ──────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 560.ms,
+                    child: SectionHeader(title: l10n.sectionNearbyProviders),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: FadeSlide(
+                  delay: 580.ms,
+                  child: NearbyProvidersSection(
+                    key: ValueKey('providers_$_refreshToken'),
+                  ),
+                ),
+              ),
+
+              // ── 9. AI Recommendations ─────────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 600.ms,
+                    child: SectionHeader(
+                      title: l10n.sectionSmartRouteSuggestions,
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: FadeSlide(
+                  delay: 620.ms,
+                  child: AiRecommendationsSection(
+                    key: ValueKey('ai_$_refreshToken'),
+                  ),
+                ),
+              ),
+
+              // ── 10. Upcoming Events & Festivals ───────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 650.ms,
+                    child: SectionHeader(
+                      title: l10n.sectionUpcomingEvents,
+                      onSeeAll: () => context.push(AppRouter.allEvents),
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: FadeSlide(
+                  delay: 670.ms,
+                  child: EventsSection(key: ValueKey('events_$_refreshToken')),
+                ),
+              ),
+
+              // ── 11. Recent Reviews Feed ────────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 26.h, 16.w, 0),
+                  child: FadeSlide(
+                    delay: 700.ms,
+                    child: SectionHeader(
+                      title: l10n.sectionRecentReviews,
+                      onSeeAll: () => context.push(AppRouter.allReviews),
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: FadeSlide(
+                  delay: 720.ms,
+                  child: RecentReviewsFeed(
+                    key: ValueKey('reviews_$_refreshToken'),
+                  ),
+                ),
+              ),
+
+              // ── 12. Cinematic Footer ─────────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 28.h),
+                  child: CinematicFooter(
+                    onExploreMap: () => widget.onSwitchTab?.call(2),
+                    onPlanTrip: () => widget.onSwitchTab?.call(1),
+                    destinationCount: allDestinations.length,
+                  ),
+                ),
+              ),
+
+              // ── Bottom clearance ───────────────────────────────────────
+              SliverToBoxAdapter(child: SizedBox(height: widget.navClearance)),
+            ],
+          ),
         ),
       ),
     );
@@ -528,17 +486,16 @@ class _ContinueExploringSection extends StatelessWidget {
     required this.onTap,
   });
 
-  final List<DestinationItem>             destinations;
-  final void Function(DestinationItem d)  onTap;
+  final List<DestinationItem> destinations;
+  final void Function(DestinationItem d) onTap;
 
   @override
   Widget build(BuildContext context) {
     final saved = context.watch<SavedDestinationsNotifier>();
-    if (saved.savedIds.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    if (saved.savedIds.isEmpty)
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
 
-    final savedDests = destinations
-        .where((d) => saved.isSaved(d.id))
-        .toList();
+    final savedDests = destinations.where((d) => saved.isSaved(d.id)).toList();
 
     return SliverToBoxAdapter(
       child: Column(
@@ -560,16 +517,16 @@ class _ContinueExploringSection extends StatelessWidget {
                             Text(
                               l10n.sectionContinueExploring,
                               style: TextStyle(
-                                fontSize:   17.sp,
+                                fontSize: 17.sp,
                                 fontWeight: FontWeight.w800,
-                                color:      Theme.of(context).colorScheme.onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             Text(
                               l10n.yourSavedDestinations,
                               style: TextStyle(
                                 fontSize: 12.sp,
-                                color:    AppColors.textSecondary,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
@@ -580,9 +537,9 @@ class _ContinueExploringSection extends StatelessWidget {
                         child: Text(
                           l10n.seeAll,
                           style: TextStyle(
-                            fontSize:   13.sp,
+                            fontSize: 13.sp,
                             fontWeight: FontWeight.w600,
-                            color:      AppColors.royalBlue,
+                            color: AppColors.royalBlue,
                           ),
                         ),
                       ),
@@ -595,22 +552,22 @@ class _ContinueExploringSection extends StatelessWidget {
           SizedBox(
             height: 210.h,
             child: ListView.separated(
-              padding:          EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
-              scrollDirection:  Axis.horizontal,
-              itemCount:        savedDests.length,
+              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+              scrollDirection: Axis.horizontal,
+              itemCount: savedDests.length,
               separatorBuilder: (_, _) => SizedBox(width: 12.w),
               itemBuilder: (context, i) {
-                final d    = savedDests[i];
+                final d = savedDests[i];
                 final l10n = AppLocalizations.of(context)!;
                 return DestinationCard(
-                  title:         d.localizedTitle(l10n.localeName),
-                  location:      d.municipality,
-                  rating:        d.rating,
-                  imageAsset:    d.imageAsset,
-                  index:         i,
+                  title: d.localizedTitle(l10n.localeName),
+                  location: d.municipality,
+                  rating: d.rating,
+                  imageAsset: d.imageAsset,
+                  index: i,
                   destinationId: d.id,
-                  heroTag:       '${d.heroTag}_saved',
-                  onTap:         () => onTap(d),
+                  heroTag: '${d.heroTag}_saved',
+                  onTap: () => onTap(d),
                 );
               },
             ),

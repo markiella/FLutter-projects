@@ -214,7 +214,7 @@ describe('Destination submission — full lifecycle', () => {
       submittedBy: stakeholder._id,
       proposedData: {
         name: 'Orphan Spot',
-        category: 'Falls',
+        category: 'Waterfalls',
         location: { municipality: 'Naval' },
         geoJson: { type: 'Point', coordinates: [124.4, 11.6] },
       },

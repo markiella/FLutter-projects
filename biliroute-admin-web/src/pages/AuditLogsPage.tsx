@@ -25,6 +25,7 @@ const AUDIT_ACTIONS = [
   'rejected_field_survey',
   'submitted_field_survey',
   'modified_recommendation_weights',
+  'modified_algorithm_parameters',
   // Stakeholder workflow
   'created_stakeholder',
   'assigned_destination',

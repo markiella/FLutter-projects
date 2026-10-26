@@ -27,6 +27,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navFare => '運賃';
 
   @override
+  String get navSaved => '保存済み';
+
+  @override
   String get navProfile => 'マイページ';
 
   @override
@@ -88,6 +91,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sectionTouristMoments => '旅行者のモーメント';
+
+  @override
+  String get sectionRecentReviews => '最近のレビュー';
 
   @override
   String get sectionContinueExploring => '探索を続ける';
@@ -450,6 +456,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get momentsEmpty => '観光客の投稿はまだありません。';
+
+  @override
+  String get servicesEmpty => '地元のサービスはまだ登録されていません。';
+
+  @override
+  String get providersEmpty => '認証済みの事業者はまだありません。';
+
+  @override
+  String get recentReviewsEmpty => 'まだレビューが投稿されていません。最初の投稿者になりましょう。';
 
   @override
   String get routeSuggestionsError => 'ルート提案を読み込めませんでした。もう一度お試しください。';

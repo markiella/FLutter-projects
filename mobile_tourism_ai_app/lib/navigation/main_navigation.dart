@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../core/theme/app_colors.dart';
-import '../features/fare/fare_guide_screen.dart';
 import '../features/home/home_page.dart';
 import '../features/itinerary/input/plan_trip_screen.dart';
 import '../features/map/map_preview_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/profile/saved_destinations_screen.dart';
 import '../l10n/app_localizations.dart';
 
 /// Root navigation shell for BiliRoute using standard Material 3 NavigationBar.
@@ -16,8 +16,12 @@ import '../l10n/app_localizations.dart';
 ///   0 = Home
 ///   1 = Routes (Plan Trip)
 ///   2 = Map
-///   3 = Fare Guide
+///   3 = Saved (favorites)
 ///   4 = Profile
+///
+/// Fares are shown as negotiable throughout the app (fuel prices move too often for a fixed
+/// printed number to stay honest) — there is no dedicated Fare Guide tab; fares surface per route
+/// step instead, same place a tourist is actually choosing a step.
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
 
@@ -52,8 +56,12 @@ class _MainNavigationState extends State<MainNavigation> {
           PlanTripScreen(navClearance: navClearance),
           // 2: Map
           MapPreviewScreen(navClearance: navClearance),
-          // 3: Fare Guide
-          FareGuideScreen(navClearance: navClearance),
+          // 3: Saved (favorites)
+          SavedDestinationsScreen(
+            isTab: true,
+            onSwitchTab: _switchTab,
+            navClearance: navClearance,
+          ),
           // 4: Profile
           ProfileScreen(navClearance: navClearance),
         ],
@@ -122,9 +130,9 @@ class _MainNavigationState extends State<MainNavigation> {
                 label: l10n.navMap,
               ),
               NavigationDestination(
-                icon: const Icon(Icons.payments_outlined),
-                selectedIcon: const Icon(Icons.payments_rounded),
-                label: l10n.navFare,
+                icon: const Icon(Icons.favorite_outline_rounded),
+                selectedIcon: const Icon(Icons.favorite_rounded),
+                label: l10n.navSaved,
               ),
               NavigationDestination(
                 icon: const Icon(Icons.person_outline_rounded),

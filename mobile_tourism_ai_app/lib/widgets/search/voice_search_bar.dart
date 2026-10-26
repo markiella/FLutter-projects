@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -140,14 +142,28 @@ class _VoiceSearchBarState extends State<VoiceSearchBar>
 
     final isListening = voiceService.isListening;
 
-    return Container(
+    // Glassmorphism: frosted blur of whatever is behind (the hero photo), a translucent white
+    // fill with a light top-left→bottom-right sheen, and a thin bright border.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18.r),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
       padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 11.h),
       decoration: BoxDecoration(
-        color:        Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(16.r),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end:   Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.32),
+            Colors.white.withValues(alpha: 0.14),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18.r),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color:      Colors.black.withValues(alpha: 0.14),
+            color:      Colors.black.withValues(alpha: 0.10),
             blurRadius: 16,
             offset:     const Offset(0, 4),
           ),
@@ -158,7 +174,7 @@ class _VoiceSearchBarState extends State<VoiceSearchBar>
           // ── Search icon ────────────────────────────────────────────────────
           Icon(
             Icons.search_rounded,
-            color: AppColors.textSecondary,
+            color: Colors.white,
             size:  22.sp,
           ),
           SizedBox(width: 10.w),
@@ -168,16 +184,17 @@ class _VoiceSearchBarState extends State<VoiceSearchBar>
             child: TextField(
               controller:  _ctrl,
               autofocus:   widget.autofocus,
+              cursorColor: Colors.white,
               style: TextStyle(
                 fontSize:   13.sp,
-                color:      AppColors.textPrimary,
+                color:      Colors.white,
                 fontWeight: FontWeight.w500,
               ),
               decoration: InputDecoration(
                 hintText:        widget.hintText,
                 hintStyle: TextStyle(
                   fontSize: 13.sp,
-                  color:    AppColors.textSecondary,
+                  color:    Colors.white.withValues(alpha: 0.78),
                 ),
                 border:          InputBorder.none,
                 isDense:         true,
@@ -202,7 +219,7 @@ class _VoiceSearchBarState extends State<VoiceSearchBar>
               child: Icon(
                 Icons.close_rounded,
                 size:  17.sp,
-                color: AppColors.textSecondary,
+                color: Colors.white,
               ),
             ),
 
@@ -260,6 +277,8 @@ class _VoiceSearchBarState extends State<VoiceSearchBar>
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

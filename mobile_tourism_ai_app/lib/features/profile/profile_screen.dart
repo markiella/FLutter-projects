@@ -4,11 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/network/api_exception.dart';
 import '../../core/preferences/app_font_size.dart';
 import '../../core/preferences/user_preferences_notifier.dart';
+import '../../core/recent_searches/recent_search_store.dart';
 import '../../core/router/app_router.dart';
 import '../../core/saved/saved_destinations_notifier.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,7 +20,12 @@ import '../../core/theme/theme_notifier.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/repositories/auth_repository.dart';
 import '../auth/widgets/account_verification_status.dart';
-import '../destinations/repositories/destination_repository.dart';
+import '../support/repositories/support_repository.dart';
+import '../support/services/support_api_service.dart';
+import '../support/widgets/support_widgets.dart';
+import '../../widgets/app_logo_loop.dart';
+import '../../widgets/login_required.dart';
+import 'package:mobile_tourism_ai_app/core/widgets/app_toast.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Profile Screen — BiliRoute Tourist Application
@@ -29,206 +38,637 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final loggedIn = context.select<AuthRepository, bool>((a) => a.isLoggedIn);
+    final l10n = AppLocalizations.of(context);
+
+    Widget label(String text) => Padding(
+          padding: EdgeInsets.fromLTRB(20.w, 22.h, 20.w, 10.h),
+          child: _SectionLabel(label: text),
+        );
+    Widget padded(Widget child, {double top = 0}) =>
+        Padding(padding: EdgeInsets.fromLTRB(20.w, top, 20.w, 0), child: child);
+
+    final emergencyCard = _SettingsCard(
+      items: [
+        _SettingsItem(
+          icon: Icons.emergency_rounded,
+          label: 'Emergency numbers',
+          value: 'Hotlines, Coast Guard, hospitals — tap to call',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.emergency),
+        ),
+      ],
+    );
+
+    final children = <Widget>[
+      if (loggedIn) ...[
+        // ── Hero header with avatar & edit profile button ──────────────────
+        _ProfileHeroHeader(),
+        padded(const _StatsRow(), top: 20.h),
+        padded(const AccountVerificationStatus(), top: 16.h),
+        padded(const _CompleteProfileNudge(), top: 16.h),
+        padded(const _ContactDetailsCard(), top: 16.h),
+
+        label('My Activity'),
+        padded(const _ActivityCard()),
+
+        label('Travel Preferences'),
+        padded(const _TravelPreferencesCard()),
+      ] else ...[
+        const _GuestHeader(),
+      ],
+
+      label('Emergency & Safety'),
+      padded(emergencyCard),
+
+      label(l10n?.appearance ?? 'Appearance'),
+      padded(const _AppearanceCard()),
+
+      label(l10n?.accessibilityAndLanguage ?? 'Accessibility & Language'),
+      padded(const _AccessibilityCard()),
+
+      label('Device & Data'),
+      padded(const _DeviceDataCard()),
+
+      if (loggedIn) ...[
+        label('Account & Security'),
+        padded(
+          _SettingsCard(
+            items: [
+              _SettingsItem(
+                icon: Icons.lock_reset_rounded,
+                label: 'Change password',
+                trailing: _SettingsTrailing.arrow,
+                onTap: () => context.push(AppRouter.changePassword),
+              ),
+              _SettingsItem(
+                icon: Icons.delete_forever_outlined,
+                label: 'Delete my account',
+                value: 'Permanently removes your account and reviews',
+                trailing: _SettingsTrailing.arrow,
+                danger: true,
+                onTap: () => _confirmDeleteAccount(context),
+              ),
+            ],
+          ),
+        ),
+      ],
+
+      label('Help & About'),
+      padded(const _HelpAboutCard()),
+
+      if (loggedIn) ...[
+        padded(
+          _SettingsCard(
+            items: [
+              _SettingsItem(
+                icon: Icons.logout_rounded,
+                label: 'Log Out',
+                trailing: _SettingsTrailing.arrow,
+                onTap: () async {
+                  await context.read<AuthRepository>().logout();
+                  if (context.mounted) context.go(AppRouter.login);
+                },
+              ),
+            ],
+          ),
+          top: 22.h,
+        ),
+      ],
+
+      padded(const _AppFooterBranding(), top: 24.h),
+      SizedBox(height: navClearance + 24.h),
+    ];
 
     return Scaffold(
       backgroundColor: cs.surface,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          // ── Hero header with avatar & edit profile button ────────────────
-          SliverToBoxAdapter(child: _ProfileHeroHeader()),
+      body: _PinnedProfileScroll(children: children),
+    );
+  }
+}
 
-          // ── Real Statistics row ──────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: const _StatsRow(),
-            ),
-          ),
+/// The Profile list plus a slim header bar that stays pinned at the top once the large cover
+/// header has scrolled away — same behaviour as Home's pinned header, so the title is always
+/// visible. The bar uses the same cover gradient (swap it together with the cover image later).
+class _PinnedProfileScroll extends StatefulWidget {
+  const _PinnedProfileScroll({required this.children});
+  final List<Widget> children;
 
-          // ── Account Verification Status ──────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
-              child: const AccountVerificationStatus(),
-            ),
-          ),
+  @override
+  State<_PinnedProfileScroll> createState() => _PinnedProfileScrollState();
+}
 
-          // ── Contact & Emergency Details ──────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 0),
-              child: const _ContactDetailsCard(),
-            ),
-          ),
+class _PinnedProfileScrollState extends State<_PinnedProfileScroll> {
+  final _controller = ScrollController();
+  bool _showBar = false;
 
-          // ── Travel Preferences ───────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: _SectionLabel(label: 'Travel Preferences'),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
-              child: const _TravelPreferencesCard(),
-            ),
-          ),
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() {
+      final show = _controller.offset > 120.h;
+      if (show != _showBar) setState(() => _showBar = show);
+    });
+  }
 
-          // ── Saved Destinations Section ───────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _SectionLabel(label: 'Saved Destinations'),
-                  TextButton(
-                    onPressed: () => context.push(AppRouter.savedDestinations),
-                    child: Text(
-                      'See All',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.royalBlue,
-                      ),
-                    ),
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final statusBarH = MediaQueryData.fromView(View.of(context)).padding.top;
+    final session = context.watch<AuthRepository>().currentSession;
+    final name = (session.fullName?.isNotEmpty ?? false) ? session.fullName! : 'Profile';
+    return Stack(
+      children: [
+        ListView(
+          controller: _controller,
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.zero,
+          children: widget.children,
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            ignoring: !_showBar,
+            child: AnimatedOpacity(
+              opacity: _showBar ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Container(
+                height: statusBarH + 52.h,
+                padding: EdgeInsets.fromLTRB(20.w, statusBarH, 20.w, 0),
+                alignment: Alignment.centerLeft,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF0A2E73), Color(0xFF1458D4), Color(0xFF15C6D9)],
                   ),
-                ],
+                ),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 17.sp, fontWeight: FontWeight.w800, color: Colors.white),
+                ),
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 6.h, 20.w, 0),
-              child: const _SavedDestinationsProfileSection(),
-            ),
-          ),
+        ),
+      ],
+    );
+  }
+}
 
-          // ── Appearance (Theme Selector) ──────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: _SectionLabel(
-                  label: AppLocalizations.of(context)?.appearance ?? 'Appearance'),
-            ),
-          ),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: _AppearanceCard(),
-            ),
-          ),
+/// Asks for the password, then permanently deletes the account (store policy requires an in-app
+/// way to do this). On success the session is cleared and the user lands on the login screen.
+Future<void> _confirmDeleteAccount(BuildContext context) async {
+  final password = await showDialog<String>(
+    context: context,
+    builder: (ctx) => const _DeleteAccountDialog(),
+  );
+  if (password == null || !context.mounted) return;
 
-          // ── Accessibility & Language ──────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: _SectionLabel(
-                  label: AppLocalizations.of(context)?.accessibilityAndLanguage ??
-                         'Accessibility & Language'),
-            ),
-          ),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: _AccessibilityCard(),
-            ),
-          ),
+  final messenger = ScaffoldMessenger.of(context);
+  final auth = context.read<AuthRepository>();
+  final router = GoRouter.of(context);
+  try {
+    await SupportApiService().deleteAccount(password: password);
+    await auth.logout();
+    router.go(AppRouter.login);
+    AppToast.successOn(messenger, 'Your account has been deleted.');
+  } catch (e) {
+    AppToast.errorOn(messenger, e is ApiException ? e.message : 'Could not delete your account. Please try again.');
+  }
+}
 
-          // ── My Places ─────────────────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: _SectionLabel(label: 'My Places'),
-            ),
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _ctrl = TextEditingController();
+  bool _show = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Delete your account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'This permanently deletes your account, your reviews and your notifications. '
+            'This cannot be undone.',
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
-              child: _SettingsCard(
-                items: [
-                  _SettingsItem(
-                    icon: Icons.bookmark_border_rounded,
-                    label: 'Manage Saved Destinations',
-                    trailing: _SettingsTrailing.arrow,
-                    onTap: () => context.push(AppRouter.savedDestinations),
-                  ),
-                ],
+          const SizedBox(height: 14),
+          TextField(
+            controller: _ctrl,
+            obscureText: !_show,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Enter your password to confirm',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                onPressed: () => setState(() => _show = !_show),
               ),
             ),
           ),
-
-          // ── About BiliRoute ───────────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: _SectionLabel(label: 'About BiliRoute'),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
-              child: _SettingsCard(
-                items: const [
-                  _SettingsItem(
-                    icon: Icons.info_outline_rounded,
-                    label: 'App Version',
-                    value: '1.0.0 (Production Release)',
-                    trailing: _SettingsTrailing.none,
-                  ),
-                  _SettingsItem(
-                    icon: Icons.location_city_outlined,
-                    label: 'Tourism Data',
-                    value: 'Biliran Tourism Office',
-                    trailing: _SettingsTrailing.none,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── Account Session ───────────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-              child: _SectionLabel(label: 'Account Session'),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 0),
-              child: _SettingsCard(
-                items: [
-                  _SettingsItem(
-                    icon: Icons.logout_rounded,
-                    label: 'Log Out',
-                    trailing: _SettingsTrailing.arrow,
-                    onTap: () async {
-                      await context.read<AuthRepository>().logout();
-                      if (context.mounted) {
-                        context.go(AppRouter.login);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── App Footer Branding ──────────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 0),
-              child: const _AppFooterBranding(),
-            ),
-          ),
-
-          // ── Bottom clearance ─────────────────────────────────────────────
-          SliverToBoxAdapter(child: SizedBox(height: navClearance + 24.h)),
         ],
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: _ctrl.text.isEmpty ? null : () => Navigator.pop(context, _ctrl.text),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          child: const Text('Delete account'),
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Guest header — shown instead of a profile when browsing without an account
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _GuestHeader extends StatelessWidget {
+  const _GuestHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(24.w, MediaQuery.paddingOf(context).top + 32.h, 24.w, 28.h),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0A2E73), Color(0xFF1458D4), Color(0xFF15C6D9)],
+          stops: [0.0, 0.55, 1.0],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 56.r,
+            height: 56.r,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+            child: Icon(Icons.person_outline_rounded, color: Colors.white, size: 30.sp),
+          ),
+          SizedBox(height: 16.h),
+          Text('You\'re browsing as a guest',
+              style: TextStyle(color: Colors.white, fontSize: 21.sp, fontWeight: FontWeight.w800)),
+          SizedBox(height: 6.h),
+          Text(
+            'Log in to save favourite places, write reviews, report wrong information and keep your preferences.',
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 12.5.sp, height: 1.5),
+          ),
+          SizedBox(height: 20.h),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => context.push(AppRouter.login),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF0A2E73),
+                    padding: EdgeInsets.symmetric(vertical: 13.h),
+                  ),
+                  child: const Text('Log in', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => context.push(AppRouter.register),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white70),
+                    padding: EdgeInsets.symmetric(vertical: 13.h),
+                  ),
+                  child: const Text('Create account', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// "Complete your profile" nudge — only while phone / emergency contact are missing
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _CompleteProfileNudge extends StatelessWidget {
+  const _CompleteProfileNudge();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AuthRepository>().currentSession;
+    final missing = <String>[
+      if (s.phoneNumber?.trim().isNotEmpty != true) 'phone number',
+      if (s.emergencyContact?.trim().isNotEmpty != true) 'emergency contact',
+    ];
+    if (missing.isEmpty) return const SizedBox.shrink();
+
+    return Material(
+      color: AppColors.warning.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(18.r),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18.r),
+        onTap: () => context.push(AppRouter.editProfile),
+        child: Padding(
+          padding: EdgeInsets.all(14.r),
+          child: Row(
+            children: [
+              Icon(Icons.assignment_ind_outlined, color: AppColors.warning, size: 24.sp),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Complete your profile',
+                        style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 2.h),
+                    Text('Add your ${missing.join(' and ')} so help can reach you when travelling.',
+                        style: TextStyle(fontSize: 11.5.sp, color: AppColors.textSecondary, height: 1.4)),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward_ios_rounded, size: 14.sp, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// My Activity — saved places, reviews, recent searches, notifications (real counts)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ActivityCard extends StatefulWidget {
+  const _ActivityCard();
+
+  @override
+  State<_ActivityCard> createState() => _ActivityCardState();
+}
+
+class _ActivityCardState extends State<_ActivityCard> {
+  int? _reviewCount;
+
+  @override
+  void initState() {
+    super.initState();
+    SupportApiService().getMyReviews().then((r) {
+      if (mounted) setState(() => _reviewCount = r.length);
+    }).catchError((_) {
+      // Count is a nicety — the row still works without it.
+    });
+  }
+
+  String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = context.watch<SavedDestinationsNotifier>().savedIds.length;
+    final searches = context.watch<RecentSearchesStore>().searches.length;
+    return _SettingsCard(
+      items: [
+        _SettingsItem(
+          icon: Icons.bookmark_border_rounded,
+          label: 'Saved places',
+          value: _plural(saved, 'place', 'places'),
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.savedDestinations),
+        ),
+        _SettingsItem(
+          icon: Icons.rate_review_outlined,
+          label: 'My reviews',
+          value: _reviewCount == null ? null : _plural(_reviewCount!, 'review', 'reviews'),
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.myReviews),
+        ),
+        _SettingsItem(
+          icon: Icons.history_rounded,
+          label: 'Recent searches',
+          value: _plural(searches, 'search', 'searches'),
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.recentSearches),
+        ),
+        _SettingsItem(
+          icon: Icons.notifications_outlined,
+          label: 'Notifications',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.notifications),
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Device & Data — location permission status + offline data
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DeviceDataCard extends StatefulWidget {
+  const _DeviceDataCard();
+
+  @override
+  State<_DeviceDataCard> createState() => _DeviceDataCardState();
+}
+
+class _DeviceDataCardState extends State<_DeviceDataCard> with WidgetsBindingObserver {
+  LocationPermission? _permission;
+  bool _serviceOn = true;
+  int _savedCopies = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The user may flip the permission in system settings and come back — re-check on resume.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      final on = await Geolocator.isLocationServiceEnabled();
+      final copies = await SupportRepository.cachedCount();
+      if (!mounted) return;
+      setState(() { _permission = p; _serviceOn = on; _savedCopies = copies; });
+    } catch (_) {
+      // Unsupported platform (e.g. web) — leave the row in its neutral state.
+    }
+  }
+
+  String get _locationStatus {
+    if (_permission == null) return 'Checking…';
+    if (_permission == LocationPermission.deniedForever) return 'Blocked — tap to open settings';
+    if (_permission == LocationPermission.denied) return 'Not allowed — tap to allow';
+    if (!_serviceOn) return 'Allowed, but GPS is turned off — tap to turn on';
+    return 'Allowed';
+  }
+
+  Future<void> _onLocationTap() async {
+    if (_permission == LocationPermission.deniedForever) {
+      await Geolocator.openAppSettings();
+    } else if (_permission == LocationPermission.denied) {
+      await Geolocator.requestPermission();
+    } else if (!_serviceOn) {
+      await Geolocator.openLocationSettings();
+    } else {
+      await Geolocator.openAppSettings();
+    }
+    await _refresh();
+  }
+
+  Future<void> _clearSavedData() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear saved data?'),
+        content: const Text(
+          'Removes the offline copies of emergency numbers, help articles and pages from this device. '
+          'They download again next time you are online. Your account, favourites and reviews are not affected.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Clear')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await SupportRepository.clearCache();
+    await _refresh();
+    if (mounted) {
+      AppToast.success(context, 'Saved data cleared.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      items: [
+        _SettingsItem(
+          icon: Icons.my_location_rounded,
+          label: 'Location access',
+          value: _locationStatus,
+          trailing: _SettingsTrailing.arrow,
+          onTap: _onLocationTap,
+        ),
+        _SettingsItem(
+          icon: Icons.cloud_download_outlined,
+          label: 'Offline data',
+          value: _savedCopies == 0
+              ? 'Nothing saved yet — emergency numbers and help save automatically once opened'
+              : '$_savedCopies saved ${_savedCopies == 1 ? 'item' : 'items'} — tap to clear',
+          trailing: _savedCopies == 0 ? _SettingsTrailing.none : _SettingsTrailing.arrow,
+          onTap: _savedCopies == 0 ? null : _clearSavedData,
+        ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Help & About — everything here opens admin-managed content
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _HelpAboutCard extends StatefulWidget {
+  const _HelpAboutCard();
+
+  @override
+  State<_HelpAboutCard> createState() => _HelpAboutCardState();
+}
+
+class _HelpAboutCardState extends State<_HelpAboutCard> {
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _version = '${info.version} (${info.buildNumber})');
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      items: [
+        _SettingsItem(
+          icon: Icons.help_outline_rounded,
+          label: 'Help & FAQ',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.faq),
+        ),
+        _SettingsItem(
+          icon: Icons.support_agent_rounded,
+          label: 'Contact the Tourism Office',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push('${AppRouter.contentPage}/contact'),
+        ),
+        _SettingsItem(
+          icon: Icons.flag_outlined,
+          label: 'Report a problem',
+          value: 'Wrong or outdated information',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => openReportProblem(context),
+        ),
+        _SettingsItem(
+          icon: Icons.privacy_tip_outlined,
+          label: 'Privacy Policy',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push('${AppRouter.contentPage}/privacy'),
+        ),
+        _SettingsItem(
+          icon: Icons.description_outlined,
+          label: 'Terms of Service',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push('${AppRouter.contentPage}/terms'),
+        ),
+        _SettingsItem(
+          icon: Icons.info_outline_rounded,
+          label: 'About BiliRoute',
+          value: _version == null ? null : 'Version $_version',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.about),
+        ),
+      ],
     );
   }
 }
@@ -252,8 +692,8 @@ class _ProfileHeroHeader extends StatelessWidget {
     final session = context.watch<AuthRepository>().currentSession;
     final displayName = session.fullName?.isNotEmpty == true
         ? session.fullName!
-        : 'Tourist Explorer';
-    final emailText = session.email?.isNotEmpty == true ? session.email! : 'explorer@biliroute.ph';
+        : 'Tourist';
+    final emailText = session.email ?? '';
 
     final coverPic = session.coverPic;
     final profilePic = session.profilePic;
@@ -409,7 +849,10 @@ class _ProfileHeroHeader extends StatelessWidget {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => context.push(AppRouter.editProfile),
+                          onTap: () async {
+                            if (!await requireLogin(context, action: 'edit your profile')) return;
+                            if (context.mounted) context.push(AppRouter.editProfile);
+                          },
                           child: Container(
                             padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 7.h),
                             decoration: BoxDecoration(
@@ -711,32 +1154,30 @@ class _DetailRow extends StatelessWidget {
 // Real Stats row (Saved count, Travel preference, Verification)
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _StatsRow extends StatelessWidget {
+class _StatsRow extends StatefulWidget {
   const _StatsRow();
 
   @override
+  State<_StatsRow> createState() => _StatsRowState();
+}
+
+class _StatsRowState extends State<_StatsRow> {
+  int? _reviewCount;
+
+  @override
+  void initState() {
+    super.initState();
+    SupportApiService().getMyReviews().then((r) {
+      if (mounted) setState(() => _reviewCount = r.length);
+    }).catchError((_) {
+      // Shows "–" instead — never a made-up number.
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final session = context.watch<AuthRepository>().currentSession;
     final savedCount = context.watch<SavedDestinationsNotifier>().savedIds.length;
-
-    String prefLabel;
-    switch (session.preferenceProfile) {
-      case 'budget':
-        prefLabel = 'Budget';
-        break;
-      case 'fastest':
-        prefLabel = 'Fastest';
-        break;
-      case 'fewer_transfers':
-        prefLabel = 'Direct';
-        break;
-      case 'recommended':
-      default:
-        prefLabel = 'Balanced';
-        break;
-    }
-
-    final verificationLabel = session.isEmailVerified ? 'Verified' : 'Pending';
+    final searchCount = context.watch<RecentSearchesStore>().searches.length;
 
     return Container(
       padding: EdgeInsets.symmetric(vertical: 16.h),
@@ -753,11 +1194,11 @@ class _StatsRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _StatItem(value: '$savedCount', label: 'Saved Places', icon: Icons.bookmark_rounded),
+          _StatItem(value: '$savedCount', label: 'Saved', icon: Icons.bookmark_rounded),
           _Divider(),
-          _StatItem(value: prefLabel, label: 'Preference', icon: Icons.tune_rounded),
+          _StatItem(value: _reviewCount?.toString() ?? '–', label: 'Reviews', icon: Icons.rate_review_rounded),
           _Divider(),
-          _StatItem(value: verificationLabel, label: 'Account', icon: Icons.verified_user_rounded),
+          _StatItem(value: '$searchCount', label: 'Recent trips', icon: Icons.route_rounded),
         ],
       ),
     )
@@ -928,159 +1369,6 @@ class _TravelPreferencesCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Real Saved Destinations Profile Section
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SavedDestinationsProfileSection extends StatelessWidget {
-  const _SavedDestinationsProfileSection();
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final savedNotifier = context.watch<SavedDestinationsNotifier>();
-    final repo = context.watch<TouristDestinationRepository>();
-    final allDests = repo.destinations;
-
-    final savedDests = allDests.where((d) => savedNotifier.isSaved(d.id)).toList();
-
-    if (savedDests.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(20.r),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: Column(
-          children: [
-            Icon(Icons.bookmark_outline_rounded, color: AppColors.textSecondary, size: 32.sp),
-            SizedBox(height: 8.h),
-            Text(
-              'No saved destinations yet',
-              style: TextStyle(
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                color: cs.onSurface,
-              ),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              'Explore Biliran destinations and tap the bookmark icon to save places.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11.sp,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: savedDests.take(3).map((dest) {
-        return Padding(
-          padding: EdgeInsets.only(bottom: 10.h),
-          child: GestureDetector(
-            onTap: () => context.push(
-              AppRouter.destinationDetails,
-              extra: dest,
-            ),
-            child: Container(
-              padding: EdgeInsets.all(12.r),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(16.r),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12.r),
-                    child: dest.imageAsset.startsWith('http')
-                        ? Image.network(
-                            dest.imageAsset,
-                            width: 50.r,
-                            height: 50.r,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, err, stack) => Container(
-                              width: 50.r, height: 50.r,
-                              color: AppColors.royalBlue.withValues(alpha: 0.1),
-                              child: Icon(Icons.place_rounded, color: AppColors.royalBlue, size: 24.sp),
-                            ),
-                          )
-                        : Image.asset(
-                            dest.imageAsset,
-                            width: 50.r,
-                            height: 50.r,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, err, stack) => Container(
-                              width: 50.r, height: 50.r,
-                              color: AppColors.royalBlue.withValues(alpha: 0.1),
-                              child: Icon(Icons.place_rounded, color: AppColors.royalBlue, size: 24.sp),
-                            ),
-                          ),
-                  ),
-                  SizedBox(width: 12.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          dest.title,
-                          style: TextStyle(
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                        SizedBox(height: 3.h),
-                        Text(
-                          dest.municipality,
-                          style: TextStyle(
-                            fontSize: 11.sp,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.bookmark_remove_rounded, color: const Color(0xFFEF4444), size: 20.sp),
-                    tooltip: 'Unsave',
-                    onPressed: () async {
-                      try {
-                        await savedNotifier.toggle(dest.id);
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(e.toString()),
-                              backgroundColor: const Color(0xFFEF4444),
-                            ),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Reusable settings card
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1093,12 +1381,14 @@ class _SettingsItem {
     this.value,
     required this.trailing,
     this.onTap,
+    this.danger = false,
   });
   final IconData icon;
   final String label;
   final String? value;
   final _SettingsTrailing trailing;
   final VoidCallback? onTap;
+  final bool danger;
 }
 
 class _SettingsCard extends StatelessWidget {
@@ -1160,10 +1450,10 @@ class _SettingsTile extends StatelessWidget {
               width: 36.r,
               height: 36.r,
               decoration: BoxDecoration(
-                color: AppColors.royalBlue.withValues(alpha: 0.08),
+                color: (item.danger ? AppColors.danger : AppColors.royalBlue).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10.r),
               ),
-              child: Icon(item.icon, color: AppColors.royalBlue, size: 17.sp),
+              child: Icon(item.icon, color: item.danger ? AppColors.danger : AppColors.royalBlue, size: 17.sp),
             ),
             SizedBox(width: 14.w),
             Expanded(
@@ -1175,7 +1465,7 @@ class _SettingsTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.sp,
                       fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
+                      color: item.danger ? AppColors.danger : cs.onSurface,
                     ),
                   ),
                   if (item.value != null) ...[
@@ -1238,15 +1528,11 @@ class _AppFooterBranding extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 22.r, height: 22.r,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1458D4), Color(0xFF15C6D9)],
-                  ),
-                  borderRadius: BorderRadius.circular(6.r),
-                ),
-                child: Icon(Icons.route_rounded, color: Colors.white, size: 12.sp),
+              AppLogoLoop(
+                size: 22.r,
+                shape: BoxShape.rectangle,
+                borderRadius: BorderRadius.circular(6.r),
+                fallbackIconColor: AppColors.primary,
               ),
               SizedBox(width: 7.w),
               Text(

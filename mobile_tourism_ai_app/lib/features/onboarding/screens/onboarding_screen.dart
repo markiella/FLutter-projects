@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
 
 import '../../../core/constants/app_assets.dart';
+import '../../../core/onboarding/first_run_gate.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../widgets/ambient/ambient_particles.dart';
@@ -104,8 +105,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         curve:    Curves.easeOutCubic,
       );
     } else {
-      context.go(AppRouter.login);
+      _finish();
     }
+  }
+
+  void _finish() {
+    FirstRunGate.markSeen();
+    context.go(AppRouter.login);
   }
 
   @override
@@ -146,7 +152,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               isLast:      _currentPage == _pages.length - 1,
               accent:      _pages[_currentPage].accentColor,
               onNext:      _next,
-              onSkip:      () => context.go(AppRouter.login),
+              onSkip:      _finish,
             ),
           ),
         ],

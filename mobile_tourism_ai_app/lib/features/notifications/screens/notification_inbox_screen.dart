@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/app_colors.dart';
 import '../models/tourist_notification.dart';
 import '../repositories/notification_repository.dart';
+import 'package:mobile_tourism_ai_app/core/widgets/app_toast.dart';
 
 /// F14 — the tourist's in-app notification inbox. Tapping an item marks it read and expands its
 /// full message. Deep-linking straight to the related review/destination is not implemented yet
@@ -56,7 +59,10 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
         actions: [
           if (repo.items.any((n) => n.isUnread))
             TextButton(
-              onPressed: () => repo.markAllRead(),
+              onPressed: () async {
+                await repo.markAllRead();
+                if (context.mounted) AppToast.success(context, 'All notifications marked as read.');
+              },
               child: const Text('Mark all read'),
             ),
         ],
@@ -65,8 +71,27 @@ class _NotificationInboxScreenState extends State<NotificationInboxScreen> {
           ? const Center(child: CircularProgressIndicator())
           : repo.items.isEmpty
               ? Center(
-                  child: Text('No notifications yet.',
-                      style: TextStyle(fontSize: 13.sp, color: AppColors.textSecondary)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 180.r,
+                        height: 180.r,
+                        child: Lottie.asset(
+                          AppAssets.notificationLottie,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, e, s) => Icon(
+                            Icons.notifications_none_rounded,
+                            size: 64.sp,
+                            color: AppColors.textSecondary.withValues(alpha: 0.4),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: 8.h),
+                      Text('No notifications yet.',
+                          style: TextStyle(fontSize: 13.sp, color: AppColors.textSecondary)),
+                    ],
+                  ),
                 )
               : ListView.separated(
                   padding: EdgeInsets.all(16.r),

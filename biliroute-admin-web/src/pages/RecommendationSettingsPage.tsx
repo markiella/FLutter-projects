@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Sliders, RefreshCw, AlertCircle } from 'lucide-react';
 import { recommendationSettingsApi } from '../api/recommendationSettings.api';
 import { RecommendationWeightEditor } from '../components/recommendations/RecommendationWeightEditor';
+import { AlgorithmParametersEditor } from '../components/recommendations/AlgorithmParametersEditor';
 import type { RecommendationSettings, RecommendationWeights } from '../types';
 
 export const RecommendationSettingsPage: React.FC = () => {
@@ -102,6 +103,8 @@ export const RecommendationSettingsPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <AlgorithmParametersEditor />
     </div>
   );
 };

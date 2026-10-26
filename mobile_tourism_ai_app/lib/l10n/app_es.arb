@@ -8,6 +8,7 @@
   "navMap": "Mapa",
   "navRoutes": "Rutas",
   "navFare": "Tarifas",
+  "navSaved": "Guardados",
   "navProfile": "Perfil",
 
   "searchHint": "Buscar rutas, proveedores, destinos...",
@@ -32,6 +33,7 @@
   "sectionSmartRouteSuggestions": "Sugerencias de Rutas Inteligentes",
   "sectionUpcomingEvents": "Próximos Eventos y Festivales",
   "sectionTouristMoments": "Momentos Turísticos",
+  "sectionRecentReviews": "Reseñas Recientes",
   "sectionContinueExploring": "Seguir Explorando",
   "seeAll": "Ver Todo",
 
@@ -172,6 +174,9 @@
   "advisoriesScopeNote": "Avisos oficiales de la Oficina de Turismo. No es un servicio de clima o transporte en vivo.",
   "eventsEmpty": "Aún no se han publicado próximos eventos.",
   "momentsEmpty": "Aún no se han compartido momentos de turistas.",
+  "servicesEmpty": "Aún no se han publicado servicios locales.",
+  "providersEmpty": "Aún no hay proveedores verificados disponibles.",
+  "recentReviewsEmpty": "Aún no se han publicado reseñas. Sé el primero en compartir tu experiencia.",
   "routeSuggestionsError": "No se pudieron cargar las sugerencias de ruta. Inténtalo de nuevo.",
   "routeSuggestionsEmpty": "No se encontraron rutas publicadas desde este punto de partida a los destinos principales.",
   "routeSuggestionsSubtitle": "Rutas mejor clasificadas desde {origin} · perfil de preferencia: {profile}",

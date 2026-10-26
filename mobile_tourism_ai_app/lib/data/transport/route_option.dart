@@ -57,6 +57,7 @@ class RouteOption {
     this.availabilityNote,
     this.fareIsVariable = false,
     this.advisories = const [],
+    this.composed = false,
   });
 
   final String           id;
@@ -81,10 +82,43 @@ class RouteOption {
   /// summed number, since a negotiated leg has no fixed amount to add up.
   final bool fareIsVariable;
 
+  /// True when the server composed this route from the road-network parts (its steps are already the
+  /// chain starting point → main road → junction → spur → destination).
+  final bool composed;
+
   /// Non-blocking advisories attached to this route (title/message/severity/category — whatever
   /// the backend's populated `activeAdvisoryIds` sent). Blocking (Critical) advisories never reach
   /// here at all — the backend already excludes any route affected by one before this point.
   final List<Map<String, dynamic>> advisories;
+
+  /// The same route (id, label, ranking, advisories, notes…) with its steps and the totals that
+  /// follow from them replaced — used to swap in the network chain without touching the ranking.
+  RouteOption withSteps(
+    List<TransportRoute> steps, {
+    required int totalFare,
+    required int totalDurationMinutes,
+    required bool fareIsVariable,
+  }) =>
+      RouteOption(
+        id: id,
+        label: label,
+        description: description,
+        segments: steps,
+        tags: tags,
+        note: note,
+        recommendationScore: recommendationScore,
+        scoreBreakdown: scoreBreakdown,
+        originName: originName,
+        destinationName: destinationName,
+        backendTotalFare: totalFare,
+        backendTotalDuration: totalDurationMinutes,
+        numberOfTransfers: steps.isEmpty ? 0 : steps.length - 1,
+        safetyStatus: safetyStatus,
+        availabilityNote: availabilityNote,
+        fareIsVariable: fareIsVariable,
+        advisories: advisories,
+        composed: composed,
+      );
 
   /// Factory constructor parsing backend Route document JSON.
   factory RouteOption.fromJson(Map<String, dynamic> json) {
@@ -122,6 +156,7 @@ class RouteOption {
       safetyStatus: json['safetyStatus'] as String?,
       availabilityNote: json['availabilityNote'] as String?,
       fareIsVariable: json['fareIsVariable'] as bool? ?? false,
+      composed: json['composed'] as bool? ?? false,
       advisories: (json['activeAdvisoryIds'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .toList() ??

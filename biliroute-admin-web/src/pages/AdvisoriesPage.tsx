@@ -4,6 +4,7 @@ import { advisoryAdminApi } from '../api/advisoryAdmin.api';
 import { AdvisoryFormModal } from '../components/advisories/AdvisoryFormModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { Advisory, AdvisorySeverity } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 export const AdvisoriesPage: React.FC = () => {
   const [advisories, setAdvisories] = useState<Advisory[]>([]);
@@ -21,6 +22,8 @@ export const AdvisoriesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingAdvisory, setEditingAdvisory] = useState<Advisory | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const { confirm, alert: alertDialog, dialog } = useConfirmDialog();
 
   const fetchAdvisories = useCallback(async () => {
     try {
@@ -96,13 +99,14 @@ export const AdvisoriesPage: React.FC = () => {
   };
 
   const handleDeactivate = async (id: string, title: string) => {
-    if (!window.confirm(`Deactivate travel advisory "${title}"? It will no longer impact route scoring.`)) return;
+    const ok = await confirm({ title: 'Deactivate Advisory', message: `Deactivate travel advisory "${title}"? It will no longer impact route scoring.`, danger: true });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await advisoryAdminApi.deactivateAdvisory(id);
       await fetchAdvisories();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to deactivate advisory.');
+      await alertDialog({ title: 'Deactivate Failed', message: err instanceof Error ? err.message : 'Failed to deactivate advisory.' });
     } finally {
       setActionLoadingId(null);
     }
@@ -129,6 +133,7 @@ export const AdvisoriesPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       {/* Header Title & Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>

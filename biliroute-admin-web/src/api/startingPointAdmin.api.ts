@@ -1,16 +1,21 @@
 import apiClient from './client';
-import type { ApiResponse, StartingPoint } from '../types';
+import type { ApiResponse, StartingPoint, StartingPointType } from '../types';
 
 export interface StartingPointPayload {
   name?: string;
   municipality?: string;
+  type?: StartingPointType | null;
   geoJson?: { type: 'Point'; coordinates: [number, number] } | null;
   description?: string;
 }
 
+export interface StartingPointFilterParams {
+  type?: string;
+}
+
 export const startingPointAdminApi = {
-  getAllStartingPointsAdmin: async (): Promise<StartingPoint[]> => {
-    const response = await apiClient.get<ApiResponse<StartingPoint[]>>('/starting-points/admin/all');
+  getAllStartingPointsAdmin: async (params?: StartingPointFilterParams): Promise<StartingPoint[]> => {
+    const response = await apiClient.get<ApiResponse<StartingPoint[]>>('/starting-points/admin/all', { params });
     return response.data.data;
   },
 

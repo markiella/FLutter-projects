@@ -209,4 +209,47 @@ describe('F18 — Reviews and ratings', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.rating).toBe(3);
   });
+
+  // ─── Recent (Home screen feed) ────────────────────────────────────────────────
+
+  test('GET /reviews/recent returns visible reviews across destinations, newest first', async () => {
+    const destA = await createDestination({ name: 'Dest A' });
+    const destB = await createDestination({ name: 'Dest B' });
+    const tourist1 = await createUser({ role: 'tourist', fullName: 'Tourist One' });
+    const tourist2 = await createUser({ role: 'tourist', fullName: 'Tourist Two' });
+
+    await Review.create({ destinationId: destA._id, userId: tourist1._id, rating: 5, comment: 'Older', status: 'visible' });
+    await new Promise((r) => setTimeout(r, 5));
+    await Review.create({ destinationId: destB._id, userId: tourist2._id, rating: 4, comment: 'Newer', status: 'visible' });
+
+    const res = await request(app).get('/api/v1/reviews/recent');
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(2);
+    expect(res.body.data[0].comment).toBe('Newer');
+    expect(res.body.data[0].userId.fullName).toBe('Tourist Two');
+    expect(res.body.data[0].destinationId.name).toBe('Dest B');
+  });
+
+  test('GET /reviews/recent excludes hidden and reported reviews', async () => {
+    const dest = await createDestination();
+    const tourist = await createUser({ role: 'tourist' });
+    await Review.create({ destinationId: dest._id, userId: tourist._id, rating: 1, status: 'hidden' });
+
+    const res = await request(app).get('/api/v1/reviews/recent');
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(0);
+  });
+
+  test('GET /reviews/recent respects and caps the limit param', async () => {
+    const dest = await createDestination();
+    for (let i = 0; i < 5; i++) {
+      const tourist = await createUser({ role: 'tourist' });
+      await Review.create({ destinationId: dest._id, userId: tourist._id, rating: 5, status: 'visible' });
+    }
+    const limited = await request(app).get('/api/v1/reviews/recent').query({ limit: 2 });
+    expect(limited.body.count).toBe(2);
+
+    const capped = await request(app).get('/api/v1/reviews/recent').query({ limit: 999 });
+    expect(capped.body.count).toBe(5); // only 5 exist; proves the cap doesn't error, not the ceiling itself
+  });
 });

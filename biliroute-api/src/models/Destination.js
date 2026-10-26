@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { LISTING_TYPES, CATEGORY_BY_LISTING_TYPE, ALL_CATEGORIES } = require('../constants/destinationCategories');
 
 // ─── Sub-schemas ─────────────────────────────────────────────────────────────
 
@@ -94,10 +95,36 @@ const destinationSchema = new mongoose.Schema({
     required: [true, 'Destination name is required'],
     trim: true,
   },
+  // Go (tourist attraction) / Eat (restaurant) / Stay (accommodation) — which `category` values are
+  // valid depends on this (see CATEGORY_BY_LISTING_TYPE). Defaults to 'Go' so every destination
+  // created before this field existed stays valid untouched.
+  listingType: {
+    type: String,
+    enum: LISTING_TYPES,
+    default: 'Go',
+  },
   category: {
     type: String,
     required: true,
-    enum: ['Island', 'Beach', 'Falls', 'Forest', 'Historical', 'Others'],
+    enum: ALL_CATEGORIES,
+    validate: {
+      // Only enforced here for document validation (save()/create(), where `this` is the full
+      // document and `this.listingType` is reliable). findByIdAndUpdate's "update validators" run
+      // this same function with `this` bound to the Query, not the document — `this.listingType`
+      // would then silently read as undefined and wrongly default to 'Go' regardless of what the
+      // update actually sets. Partial-update correctness is handled entirely by the
+      // pre('findOneAndUpdate') hook below instead, which has full before/after context.
+      validator: function (value) {
+        if (typeof this.getUpdate === 'function') return true; // update-validator context — skip, see above
+        const allowed = CATEGORY_BY_LISTING_TYPE[this.listingType || 'Go'] || [];
+        return allowed.includes(value);
+      },
+      message: function (props) {
+        const listingType = props.instance ? (props.instance.listingType || 'Go') : 'Go';
+        const allowed = CATEGORY_BY_LISTING_TYPE[listingType] || [];
+        return `Category "${props.value}" is not valid for listingType "${listingType}". Allowed: ${allowed.join(', ')}`;
+      },
+    },
   },
   description: { type: String, default: '' },
   location: { type: locationSchema, required: true },
@@ -145,11 +172,37 @@ const destinationSchema = new mongoose.Schema({
   timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },
 });
 
+// A standalone field validator (above) only sees `this.listingType` reliably on save()/create() —
+// findByIdAndUpdate (used by updateDestination) validates the raw update object, where a PATCH that
+// only touches `category` wouldn't have `listingType` in scope to check against. This hook merges the
+// existing document with whatever the update actually touches so a category/listingType mismatch is
+// still caught on a partial PATCH, not just on create.
+destinationSchema.pre('findOneAndUpdate', async function (next) {
+  const update = this.getUpdate() || {};
+  const set = update.$set || update;
+  const touchesCategory = set.category !== undefined;
+  const touchesListingType = set.listingType !== undefined;
+  if (!touchesCategory && !touchesListingType) return next();
+
+  const existing = await this.model.findOne(this.getQuery()).select('category listingType').lean();
+  const effectiveListingType = set.listingType ?? existing?.listingType ?? 'Go';
+  const effectiveCategory = set.category ?? existing?.category;
+  const allowed = CATEGORY_BY_LISTING_TYPE[effectiveListingType] || [];
+
+  if (effectiveCategory && !allowed.includes(effectiveCategory)) {
+    return next(new Error(
+      `Category "${effectiveCategory}" is not valid for listingType "${effectiveListingType}". Allowed: ${allowed.join(', ')}`
+    ));
+  }
+  next();
+});
+
 // ─── Indexes ─────────────────────────────────────────────────────────────────
 destinationSchema.index({ geoJson: '2dsphere' });       // geospatial queries
 destinationSchema.index({ publicationStatus: 1 });       // filter published
 destinationSchema.index({ verificationStatus: 1 });      // admin dashboard
 destinationSchema.index({ category: 1 });                // category filter
+destinationSchema.index({ listingType: 1 });              // Go / Eat / Stay filter
 destinationSchema.index({ slug: 1 }, { unique: true });  // URL lookup
 
 module.exports = mongoose.model('Destination', destinationSchema);

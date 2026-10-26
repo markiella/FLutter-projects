@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/models/destination_model.dart';
 import '../../features/auth/screens/login_screen.dart';
+import '../../features/events/screens/all_events_screen.dart';
+import '../../features/reviews/screens/all_reviews_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/email_verification_screen.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
@@ -19,10 +21,21 @@ import '../../features/itinerary/result/itinerary_result_screen.dart';
 import '../../features/itinerary/route_selection/route_selection_screen.dart';
 import '../../features/map/map_preview_screen.dart';
 import '../../features/map/route_destination_map_screen.dart';
+import '../../features/onboarding/screens/intro_video_screen.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
+import '../../features/onboarding/screens/startup_gate_screen.dart';
 import '../../features/onboarding/screens/welcome_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/saved_destinations_screen.dart';
+import '../../features/support/screens/about_screen.dart';
+import '../../features/support/screens/change_password_screen.dart';
+import '../../features/support/screens/content_page_screen.dart';
+import '../../features/support/screens/emergency_screen.dart';
+import '../../features/support/screens/faq_screen.dart';
+import '../../features/support/screens/getting_to_biliran_screen.dart';
+import '../../features/support/screens/my_reviews_screen.dart';
+import '../../features/support/screens/recent_searches_screen.dart';
+import '../../features/support/screens/report_problem_screen.dart';
 import '../../navigation/main_navigation.dart';
 import '../transitions/app_transitions.dart';
 import '../transitions/transition_data.dart';
@@ -31,7 +44,9 @@ import '../transitions/transport_mode.dart';
 /// Centralised navigation configuration for BiliRoute.
 ///
 /// Route hierarchy:
-///   /          → WelcomeScreen (onboarding)
+///   /          → StartupGateScreen (decides intro+onboarding vs straight to login)
+///   /intro     → IntroVideoScreen (first-run only in release builds — see FirstRunGate)
+///   /onboarding → OnboardingScreen (3-page swipe carousel)
 ///   /home      → MainNavigation (tab shell — tabs handle Plan/Map/Fare/Safety)
 ///   /route-selection → RouteSelectionScreen  (pushed over shell)
 ///   /generating      → GeneratingScreen      (pushed over shell)
@@ -46,6 +61,8 @@ class AppRouter {
 
   // ── Route path constants ─────────────────────────────────────────────────
   static const String welcome            = '/';
+  static const String introVideo         = '/intro';
+  static const String onboarding         = '/onboarding';
   static const String home               = '/home';
   static const String login              = '/login';
   static const String register           = '/register';
@@ -62,11 +79,22 @@ class AppRouter {
   static const String destinationDetails = '/destination-details';
   static const String savedDestinations  = '/saved-destinations';
   static const String editProfile        = '/edit-profile';
+  static const String emergency          = '/emergency';
+  static const String faq                = '/help-faq';
+  static const String contentPage        = '/content';      // + /:slug (privacy|terms|credits|contact)
+  static const String about              = '/about';
+  static const String reportProblem      = '/report-problem';
+  static const String myReviews          = '/my-reviews';
+  static const String changePassword     = '/change-password';
+  static const String recentSearches     = '/recent-searches';
   static const String routeMap           = '/route-map';
   static const String mapPreview         = '/map-preview';
   static const String planTrip           = '/plan-trip';
+  static const String gettingToBiliran   = '/getting-to-biliran';
   static const String gettingToStart     = '/getting-to-start';
   static const String notifications      = '/notifications';
+  static const String allEvents          = '/all-events';
+  static const String allReviews         = '/all-reviews';
 
   // ── Default fallback payload (for direct navigation / deep links) ────────
   static TransitionPayload _payloadFromExtra(GoRouterState state) {
@@ -87,9 +115,29 @@ class AppRouter {
     debugLogDiagnostics: false,
     routes: [
 
-      // ── Onboarding (3-page swipe flow) ─────────────────────────────────
+      // ── Startup gate — decides intro video+onboarding vs straight to login ──────
       GoRoute(
         path: welcome,
+        name: 'startup-gate',
+        pageBuilder: (context, state) => AppTransitions.fadeScale(
+          state,
+          const StartupGateScreen(),
+        ),
+      ),
+
+      // ── Branded intro video (first-run only in release builds) ──────────────
+      GoRoute(
+        path: introVideo,
+        name: 'intro-video',
+        pageBuilder: (context, state) => AppTransitions.fadeScale(
+          state,
+          const IntroVideoScreen(),
+        ),
+      ),
+
+      // ── Onboarding (3-page swipe flow) ─────────────────────────────────
+      GoRoute(
+        path: onboarding,
         name: 'onboarding',
         pageBuilder: (context, state) => AppTransitions.fadeScale(
           state,
@@ -215,14 +263,24 @@ class AppRouter {
         name: 'plan-trip',
         pageBuilder: (context, state) {
           final dest = state.extra is DestinationItem ? state.extra as DestinationItem : null;
+          // A String extra is a starting point to begin from (the "Getting to Biliran" guide's arrival point).
+          final origin = state.extra is String ? state.extra as String : null;
           return AppTransitions.slideUp(
             state,
             PlanTripScreen(
               initialDestination: dest,
               initialMode: dest != null ? TransportMode.commute : null,
+              initialOrigin: origin,
             ),
           );
         },
+      ),
+
+      // ── Getting to Biliran: shown to tourists who are not on the island yet ──
+      GoRoute(
+        path: gettingToBiliran,
+        name: 'getting-to-biliran',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const GettingToBiliranScreen()),
       ),
 
       // ── Getting to the starting point (F8) — walk/sikad-sikad/motorcycle picker, only reached
@@ -251,6 +309,24 @@ class AppRouter {
         pageBuilder: (context, state) => AppTransitions.slideUp(
           state,
           const NotificationInboxScreen(),
+        ),
+      ),
+
+      // ── Home screen "View All" lists ────────────────────────────────────
+      GoRoute(
+        path: allEvents,
+        name: 'all-events',
+        pageBuilder: (context, state) => AppTransitions.slideUp(
+          state,
+          const AllEventsScreen(),
+        ),
+      ),
+      GoRoute(
+        path: allReviews,
+        name: 'all-reviews',
+        pageBuilder: (context, state) => AppTransitions.slideUp(
+          state,
+          const AllReviewsScreen(),
         ),
       ),
 
@@ -310,6 +386,61 @@ class AppRouter {
           state,
           const EditProfileScreen(),
         ),
+      ),
+
+      // ── Profile tab sub-screens (content loaded live from the admin-managed backend) ──
+      GoRoute(
+        path: emergency,
+        name: 'emergency',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const EmergencyScreen()),
+      ),
+      GoRoute(
+        path: faq,
+        name: 'help-faq',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const FaqScreen()),
+      ),
+      GoRoute(
+        path: '$contentPage/:slug',
+        name: 'content-page',
+        pageBuilder: (context, state) => AppTransitions.slideUp(
+          state,
+          ContentPageScreen(slug: state.pathParameters['slug'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: about,
+        name: 'about',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const AboutScreen()),
+      ),
+      GoRoute(
+        path: reportProblem,
+        name: 'report-problem',
+        pageBuilder: (context, state) {
+          final extra = state.extra;
+          final map = extra is Map ? extra : const {};
+          return AppTransitions.slideUp(
+            state,
+            ReportProblemScreen(
+              initialDestinationId: map['id'] as String?,
+              initialDestinationName: map['name'] as String?,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: myReviews,
+        name: 'my-reviews',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const MyReviewsScreen()),
+      ),
+      GoRoute(
+        path: changePassword,
+        name: 'change-password',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const ChangePasswordScreen()),
+      ),
+      GoRoute(
+        path: recentSearches,
+        name: 'recent-searches',
+        pageBuilder: (context, state) => AppTransitions.slideUp(state, const RecentSearchesScreen()),
       ),
 
       // ── Email Verification (after registration) ───────────────────────────

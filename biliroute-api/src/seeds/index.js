@@ -125,7 +125,7 @@ const seedData = async () => {
       {
         slug: 'sambawan-island',
         name: 'Sambawan Island',
-        category: 'Island',
+        category: 'Islands',
         description: 'A series of volcanic islets with white sand beaches, crystal clear waters, and panoramic hilltop views. Sourced via BiliRoute on-site primary research.',
         location: {
           municipality: 'Maripipi',
@@ -199,7 +199,7 @@ const seedData = async () => {
       {
         slug: 'tinago-falls',
         name: 'Tinago Falls',
-        category: 'Falls',
+        category: 'Waterfalls',
         description: 'A hidden multi-tier waterfall tucked within lush rainforest in Caibiran.',
         location: { municipality: 'Caibiran', province: 'Biliran Province' },
         geoJson: { type: 'Point', coordinates: [124.5714, 11.5678] },

@@ -199,9 +199,14 @@ describe('findRankedRoutes (F9 — no preference scoring, shortest-time-first ra
     expect(result[0].fareIsVariable).toBe(true);
   });
 
-  test('fareIsVariable is false when no step is negotiable', async () => {
+  test('fareIsVariable is false when every step is explicitly marked fixed', async () => {
+    // fareIsNegotiable now defaults to true (fuel prices move too often for a fixed printed fare
+    // to stay honest) — this test covers the opt-out case: a genuinely fixed, regulated fare.
     const dest = await createDestination();
-    await Route.create(makeRoute({ destinationId: dest._id, destinationName: dest.name }));
+    await Route.create(makeRoute({
+      destinationId: dest._id, destinationName: dest.name,
+      steps: [{ sequence: 1, fromName: 'Naval', toName: dest.name, transportMode: 'Habal-habal', farePHP: 80, durationMinutes: 20, fareIsNegotiable: false }],
+    }));
     const result = await findRankedRoutes({ originName: 'Naval', destinationId: dest._id });
     expect(result[0].fareIsVariable).toBe(false);
   });

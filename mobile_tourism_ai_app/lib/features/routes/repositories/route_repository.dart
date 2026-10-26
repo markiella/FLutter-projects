@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/services/offline_network.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../data/transport/biliran_route_options.dart';
 import '../../../data/transport/route_option.dart';
 import '../../../data/transport/transport_provider_model.dart';
 import '../../../data/transport/transport_schedule_model.dart';
+import '../services/kit_chain_steps.dart';
 import '../services/route_api_service.dart';
 import '../services/transport_provider_api_service.dart';
 import '../services/transport_schedule_api_service.dart';
@@ -58,7 +60,13 @@ class TouristRouteRepository extends ChangeNotifier {
       );
 
       if (remoteRoutes.isNotEmpty) {
-        _routeOptions = remoteRoutes;
+        // Same chain as the result screen shows (starting point → main road → junction → spur),
+        // so the list and the result agree; unchanged when the network is not loaded or cannot
+        // chain this pair.
+        final network = OfflineNetwork.loadedOrNull;
+        _routeOptions = (network == null || originName == null || originName.isEmpty)
+            ? remoteRoutes
+            : KitChainSteps.applyAll(remoteRoutes, network, origin: originName, destination: destination.title);
         _isUsingFallback = false;
       } else {
         // Fallback to static route options if API returns empty during migration

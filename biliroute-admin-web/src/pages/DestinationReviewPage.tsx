@@ -13,6 +13,7 @@ function destinationLabel(d: DestinationSubmission['destinationId']): string {
 }
 
 function submitterLabel(s: DestinationSubmission['submittedBy']): string {
+  if (!s) return 'Deleted User';
   if (typeof s === 'string') return s;
   return (s as User).fullName;
 }

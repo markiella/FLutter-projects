@@ -1,8 +1,14 @@
 const { body } = require('express-validator');
+const { BILIRAN_MUNICIPALITIES } = require('../constants/municipalities');
+
+const TYPES = ['Main Terminal', 'Sub Terminal', 'Waiting Shed', 'Port'];
 
 exports.createStartingPointValidation = [
   body('name').trim().notEmpty().withMessage('Starting point name is required'),
-  body('municipality').trim().notEmpty().withMessage('Municipality is required'),
+  body('municipality').trim().notEmpty().withMessage('Municipality is required')
+    .isIn(BILIRAN_MUNICIPALITIES).withMessage(`Municipality must be one of: ${BILIRAN_MUNICIPALITIES.join(', ')}`),
+  body('type').optional({ nullable: true }).isIn(TYPES)
+    .withMessage(`type must be one of: ${TYPES.join(', ')}`),
   body('geoJson')
     .optional({ nullable: true })
     .custom((v) => {
@@ -22,7 +28,10 @@ exports.createStartingPointValidation = [
 
 exports.updateStartingPointValidation = [
   body('name').optional().trim().notEmpty().withMessage('Starting point name cannot be empty'),
-  body('municipality').optional().trim().notEmpty().withMessage('Municipality cannot be empty'),
+  body('municipality').optional().trim().notEmpty().withMessage('Municipality cannot be empty')
+    .isIn(BILIRAN_MUNICIPALITIES).withMessage(`Municipality must be one of: ${BILIRAN_MUNICIPALITIES.join(', ')}`),
+  body('type').optional({ nullable: true }).isIn(TYPES)
+    .withMessage(`type must be one of: ${TYPES.join(', ')}`),
   body('geoJson')
     .optional({ nullable: true })
     .custom((v) => {

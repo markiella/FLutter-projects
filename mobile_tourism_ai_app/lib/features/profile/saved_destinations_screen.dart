@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/app_assets.dart';
 import '../../core/router/app_router.dart';
 import '../../core/saved/saved_destinations_notifier.dart';
 import '../../core/theme/app_colors.dart';
@@ -15,7 +17,19 @@ import '../../widgets/heart_button.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SavedDestinationsScreen extends StatelessWidget {
-  const SavedDestinationsScreen({super.key});
+  const SavedDestinationsScreen({
+    super.key,
+    this.isTab = false,
+    this.onSwitchTab,
+    this.navClearance = 0,
+  });
+
+  /// True when this screen is shown as a persistent bottom-nav tab (no back stack to pop) rather
+  /// than pushed on top of another screen. Hides the back arrow and routes the empty-state CTA
+  /// through [onSwitchTab] instead of [context.pop].
+  final bool isTab;
+  final void Function(int)? onSwitchTab;
+  final double navClearance;
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +54,14 @@ class SavedDestinationsScreen extends StatelessWidget {
             expandedHeight:  100.h,
             backgroundColor: cs.surface,
             surfaceTintColor: Colors.transparent,
-            leading: IconButton(
-              icon: Icon(Icons.arrow_back_ios_new_rounded,
-                  size: 18.sp, color: cs.onSurface),
-              onPressed: () => context.pop(),
-            ),
+            automaticallyImplyLeading: !isTab,
+            leading: isTab
+                ? null
+                : IconButton(
+                    icon: Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 18.sp, color: cs.onSurface),
+                    onPressed: () => context.pop(),
+                  ),
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: EdgeInsets.only(left: 20.w, bottom: 16.h),
               title: Column(
@@ -74,7 +91,11 @@ class SavedDestinationsScreen extends StatelessWidget {
           // ── Empty state ───────────────────────────────────────────────────
           if (savedDests.isEmpty)
             SliverFillRemaining(
-              child: _EmptyState(),
+              child: _EmptyState(
+                onExplore: isTab
+                    ? () => onSwitchTab?.call(0)
+                    : () => context.pop(),
+              ),
             )
           else ...[
             SliverPadding(
@@ -92,6 +113,7 @@ class SavedDestinationsScreen extends StatelessWidget {
               ),
             ),
           ],
+          if (isTab) SliverToBoxAdapter(child: SizedBox(height: navClearance)),
         ],
       ),
     );
@@ -257,6 +279,10 @@ class _SavedDestinationTile extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.onExplore});
+
+  final VoidCallback onExplore;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -266,21 +292,17 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width:  96.r,
-              height: 96.r,
-              decoration: BoxDecoration(
-                color:        AppColors.royalBlue.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(28.r),
-                border: Border.all(
-                  color: AppColors.royalBlue.withValues(alpha: 0.18),
-                  width: 1.5,
+            SizedBox(
+              width:  180.r,
+              height: 180.r,
+              child: Lottie.asset(
+                AppAssets.emptyLottie,
+                fit: BoxFit.contain,
+                errorBuilder: (_, e, s) => Icon(
+                  Icons.bookmark_border_rounded,
+                  size: 64.sp,
+                  color: AppColors.royalBlue.withValues(alpha: 0.4),
                 ),
-              ),
-              child: Icon(
-                Icons.favorite_border_rounded,
-                size:  44.sp,
-                color: AppColors.royalBlue.withValues(alpha: 0.55),
               ),
             ),
             SizedBox(height: 20.h),
@@ -305,7 +327,7 @@ class _EmptyState extends StatelessWidget {
             ),
             SizedBox(height: 28.h),
             GestureDetector(
-              onTap: () => context.pop(),
+              onTap: onExplore,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
                 decoration: BoxDecoration(

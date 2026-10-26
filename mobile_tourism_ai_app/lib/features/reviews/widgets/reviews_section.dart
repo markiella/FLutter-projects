@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/repositories/auth_repository.dart';
+import '../../../widgets/login_required.dart';
 import '../models/review.dart';
 import '../services/review_api_service.dart';
+import 'review_avatar.dart';
+import 'package:mobile_tourism_ai_app/core/widgets/app_toast.dart';
 
 /// F18 — reviews list + post/edit-own-review + report, for a destination's details screen.
 /// Self-contained: fetches its own data, independent of whatever other sections load.
@@ -50,21 +51,8 @@ class _ReviewsSectionState extends State<ReviewsSection> {
   }
 
   Future<void> _openReviewComposer() async {
-    if (!AuthRepository.instance.isLoggedIn) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Log in to post a review'),
-          content: const Text('Reviews are tied to your account so you can edit or remove them later.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log in')),
-          ],
-        ),
-      );
-      if (go == true && mounted) context.push(AppRouter.login);
-      return;
-    }
+    if (!await requireLogin(context, action: 'post a review')) return;
+    if (!mounted) return;
 
     final result = await showModalBottomSheet<_ComposerResult>(
       context: context,
@@ -78,13 +66,19 @@ class _ReviewsSectionState extends State<ReviewsSection> {
       rating: result.rating,
       comment: result.comment,
     );
-    if (posted != null && mounted) {
-      setState(() => _loading = true);
-      await _load();
+    if (!mounted) return;
+    if (posted == null) {
+      AppToast.error(context, 'Could not post your review. Please try again.');
+      return;
     }
+    AppToast.success(context, _myReview == null ? 'Thanks! Your review was posted.' : 'Your review was updated.');
+    setState(() => _loading = true);
+    await _load();
   }
 
   Future<void> _report(Review review) async {
+    if (!await requireLogin(context, action: 'report a review')) return;
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -98,10 +92,13 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     );
     if (confirmed != true) return;
     final ok = await _api.reportReview(review.id);
-    if (ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Review reported.')));
-      await _load();
+    if (!mounted) return;
+    if (!ok) {
+      AppToast.error(context, 'Could not report that review. Please try again.');
+      return;
     }
+    AppToast.success(context, 'Review reported. An admin will look at it.');
+    await _load();
   }
 
   @override
@@ -169,6 +166,8 @@ class _ReviewTile extends StatelessWidget {
         children: [
           Row(
             children: [
+              ReviewAvatar(name: review.authorName, avatarUrl: review.authorAvatarUrl, size: 26.r),
+              SizedBox(width: 8.w),
               Expanded(
                 child: Text(review.authorName,
                     style: TextStyle(fontSize: 12.5.sp, fontWeight: FontWeight.w700)),

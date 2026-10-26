@@ -56,11 +56,12 @@ class RecommendationApiService {
         if (travelDate != null) 'travelDate': travelDate.toIso8601String(),
       },
     );
-    if (response is Map<String, dynamic> && response['data'] is List) {
-      return (response['data'] as List)
-          .map((item) => RouteOption.fromJson(item as Map<String, dynamic>))
-          .toList();
-    }
-    return [];
+    // The API client already unwraps the server's `{ success, count, data: [...] }` and hands back the list
+    // itself; a still-wrapped map is accepted too. (Reading only the wrapped form dropped every route.)
+    final List? items = response is List
+        ? response
+        : (response is Map<String, dynamic> && response['data'] is List ? response['data'] as List : null);
+    if (items == null) return [];
+    return items.map((item) => RouteOption.fromJson(item as Map<String, dynamic>)).toList();
   }
 }

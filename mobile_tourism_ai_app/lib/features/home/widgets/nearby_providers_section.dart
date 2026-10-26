@@ -1,93 +1,82 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../data/transport/transport_provider_model.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../routes/services/transport_provider_api_service.dart';
+import 'section_state_card.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Provider data model
-// ─────────────────────────────────────────────────────────────────────────────
+/// Nearby Verified Providers — real `TransportProvider` documents from the backend
+/// (`GET /api/v1/providers`, already server-filtered to `verificationStatus: 'verified'`).
+///
+/// Previously hardcoded fake names/ratings/response-times with Call/Chat buttons that did
+/// nothing but trigger a haptic buzz. The backend has no "response time" or "available now"
+/// concept for a provider, so those are not shown — only real fields are displayed. The Call
+/// button only renders when the backend actually sent a contact number, which it only does when
+/// the provider recorded consent (`contactConsent`) — matching the same rule already used for a
+/// route's provider contact in the itinerary result screen.
+class NearbyProvidersSection extends StatefulWidget {
+  const NearbyProvidersSection({super.key, this.api});
 
-enum _ProviderType { van, boat, habalHabal }
+  /// Injectable for tests; defaults to the real API service.
+  final TransportProviderApiService? api;
 
-class _Provider {
-  const _Provider({
-    required this.name,
-    required this.type,
-    required this.rating,
-    required this.responseTime,
-    required this.avatarEmoji,
-    required this.avatarColor,
-    required this.isVerified,
-    required this.isAvailable,
-  });
-  final String        name;
-  final _ProviderType type;
-  final double        rating;
-  final String        responseTime;
-  final String        avatarEmoji;
-  final Color         avatarColor;
-  final bool          isVerified;
-  final bool          isAvailable;
+  @override
+  State<NearbyProvidersSection> createState() => _NearbyProvidersSectionState();
 }
 
-const _providers = [
-  _Provider(
-    name:         'Mang Eddie Transport',
-    type:         _ProviderType.van,
-    rating:       4.8,
-    responseTime: '~5 min',
-    avatarEmoji:  '🚐',
-    avatarColor:  Color(0xFF1E3A8A),
-    isVerified:   true,
-    isAvailable:  true,
-  ),
-  _Provider(
-    name:         'Sambawan Sea Ferry',
-    type:         _ProviderType.boat,
-    rating:       4.9,
-    responseTime: '~12 min',
-    avatarEmoji:  '⛵',
-    avatarColor:  Color(0xFF0891B2),
-    isVerified:   true,
-    isAvailable:  true,
-  ),
-  _Provider(
-    name:         'Kuya Ricky Ride',
-    type:         _ProviderType.habalHabal,
-    rating:       4.7,
-    responseTime: '~3 min',
-    avatarEmoji:  '🏍️',
-    avatarColor:  Color(0xFF059669),
-    isVerified:   true,
-    isAvailable:  true,
-  ),
-  _Provider(
-    name:         'Naval Multi-Cab',
-    type:         _ProviderType.van,
-    rating:       4.6,
-    responseTime: '~8 min',
-    avatarEmoji:  '🚌',
-    avatarColor:  Color(0xFF7C3AED),
-    isVerified:   false,
-    isAvailable:  true,
-  ),
-];
+class _NearbyProvidersSectionState extends State<NearbyProvidersSection> {
+  late final TransportProviderApiService _api = widget.api ?? TransportProviderApiService();
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Section widget
-// ─────────────────────────────────────────────────────────────────────────────
+  bool _loading = true;
+  Object? _error;
+  List<TransportProviderModel> _providers = const [];
 
-class NearbyProvidersSection extends StatelessWidget {
-  const NearbyProvidersSection({super.key});
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final providers = await _api.getVerifiedProviders();
+      if (!mounted) return;
+      setState(() { _providers = providers; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e; _loading = false; });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    if (_loading) {
+      return SectionStateCard(message: l10n.loading, isLoading: true);
+    }
+    if (_error != null) {
+      return SectionStateCard(
+        isError: true,
+        message: l10n.serverUnreachable,
+        onRetry: _load,
+      );
+    }
+    if (_providers.isEmpty) {
+      return SectionStateCard(
+        icon:    Icons.local_shipping_outlined,
+        message: l10n.providersEmpty,
+      );
+    }
+
     return Column(
       children: List.generate(_providers.length, (i) => Padding(
-        padding: EdgeInsets.fromLTRB(16.w, i == 0 ? 10.h : 10.h, 16.w, 0),
+        padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 0),
         child: _ProviderCard(provider: _providers[i], delay: (i * 80).ms),
       )),
     );
@@ -95,36 +84,45 @@ class NearbyProvidersSection extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Provider type -> icon/label (covers every real backend enum value)
+// ─────────────────────────────────────────────────────────────────────────────
+
+IconData _typeIcon(String type) {
+  switch (type) {
+    case 'Boat':
+    case 'Ferry':        return Icons.sailing_rounded;
+    case 'Habal-habal':
+    case 'Tricycle':     return Icons.two_wheeler_rounded;
+    case 'Tour Guide':   return Icons.hiking_rounded;
+    case 'Van':
+    case 'Multicab':
+    case 'Jeepney':
+    case 'Bus':
+    default:              return Icons.airport_shuttle_rounded;
+}
+}
+
+const _avatarColors = [
+  Color(0xFF1E3A8A), Color(0xFF0891B2), Color(0xFF059669), Color(0xFF7C3AED),
+  Color(0xFFB45309), Color(0xFFBE123C),
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Provider card
 // ─────────────────────────────────────────────────────────────────────────────
 
-extension _ProviderTypeEx on _ProviderType {
-  String get label {
-    switch (this) {
-      case _ProviderType.van:       return 'Van · Multi-cab';
-      case _ProviderType.boat:      return 'Ferry · Boat';
-      case _ProviderType.habalHabal: return 'Habal-habal';
-    }
-  }
-
-  IconData get icon {
-    switch (this) {
-      case _ProviderType.van:       return Icons.airport_shuttle_rounded;
-      case _ProviderType.boat:      return Icons.sailing_rounded;
-      case _ProviderType.habalHabal: return Icons.two_wheeler_rounded;
-    }
-  }
-}
-
 class _ProviderCard extends StatelessWidget {
   const _ProviderCard({required this.provider, required this.delay});
-  final _Provider provider;
-  final Duration  delay;
+  final TransportProviderModel provider;
+  final Duration delay;
 
   @override
   Widget build(BuildContext context) {
     final p      = provider;
+    final l10n   = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final avatarColor = _avatarColors[p.id.hashCode.abs() % _avatarColors.length];
+    final location = p.serviceArea.isNotEmpty ? p.serviceArea.join(' · ') : null;
 
     return Container(
       padding:    EdgeInsets.all(14.r),
@@ -144,25 +142,22 @@ class _ProviderCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Avatar circle
+          // Avatar circle — type icon, no fake emoji
           Container(
             width:  52.r,
             height: 52.r,
             decoration: BoxDecoration(
-              color:  p.avatarColor,
+              color:  avatarColor,
               shape:  BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color:      p.avatarColor.withValues(alpha: 0.30),
+                  color:      avatarColor.withValues(alpha: 0.30),
                   blurRadius: 10,
                   offset:     const Offset(0, 3),
                 ),
               ],
             ),
-            child: Center(
-              child: Text(p.avatarEmoji,
-                  style: TextStyle(fontSize: 22.sp)),
-            ),
+            child: Icon(_typeIcon(p.type), color: Colors.white, size: 22.sp),
           ),
           SizedBox(width: 12.w),
 
@@ -171,7 +166,8 @@ class _ProviderCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Name + verified badge
+                // Name + verified badge — always verified: the backend already filters to
+                // verificationStatus: 'verified' before this list is ever returned.
                 Row(
                   children: [
                     Expanded(
@@ -184,36 +180,29 @@ class _ProviderCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
                     ),
-                    if (p.isVerified) ...[
-                      SizedBox(width: 6.w),
-                      Builder(builder: (ctx) {
-                        final l10n = AppLocalizations.of(ctx)!;
-                        return Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 6.w, vertical: 2.h),
-                          decoration: BoxDecoration(
-                            color:        const Color(0xFF1E3A8A)
-                                .withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.verified_rounded,
-                                  color: isDark ? AppColors.oceanCyan : const Color(0xFF1E3A8A),
-                                  size: 9.sp),
-                              SizedBox(width: 3.w),
-                              Text(l10n.providerVerified,
-                                  style: TextStyle(
-                                    color:      isDark ? AppColors.oceanCyan : const Color(0xFF1E3A8A),
-                                    fontSize:   8.sp,
-                                    fontWeight: FontWeight.w700,
-                                  )),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
+                    SizedBox(width: 6.w),
+                    Container(
+                      padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+                      decoration: BoxDecoration(
+                        color:        const Color(0xFF1E3A8A).withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_rounded,
+                              color: isDark ? AppColors.oceanCyan : const Color(0xFF1E3A8A),
+                              size: 9.sp),
+                          SizedBox(width: 3.w),
+                          Text(l10n.providerVerified,
+                              style: TextStyle(
+                                color:      isDark ? AppColors.oceanCyan : const Color(0xFF1E3A8A),
+                                fontSize:   8.sp,
+                                fontWeight: FontWeight.w700,
+                              )),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
                 SizedBox(height: 4.h),
@@ -221,103 +210,68 @@ class _ProviderCard extends StatelessWidget {
                 // Type + rating row
                 Row(
                   children: [
-                    Icon(p.type.icon,
+                    Icon(_typeIcon(p.type),
                         size: 11.sp, color: isDark ? DarkColors.subtext : AppColors.textSecondary),
                     SizedBox(width: 4.w),
-                    Text(p.type.label,
+                    Text(p.type,
                         style: TextStyle(
                           fontSize: 10.sp,
                           color:    isDark ? DarkColors.subtext : AppColors.textSecondary,
                         )),
-                    SizedBox(width: 8.w),
-                    Icon(Icons.star_rounded,
-                        size: 11.sp, color: const Color(0xFFF59E0B)),
-                    SizedBox(width: 2.w),
-                    Text(p.rating.toStringAsFixed(1),
-                        style: TextStyle(
-                          fontSize:   10.sp,
-                          fontWeight: FontWeight.w700,
-                          color:      isDark ? DarkColors.text : AppColors.textPrimary,
-                        )),
+                    if (p.rating != null) ...[
+                      SizedBox(width: 8.w),
+                      Icon(Icons.star_rounded,
+                          size: 11.sp, color: const Color(0xFFF59E0B)),
+                      SizedBox(width: 2.w),
+                      Text(p.rating!.toStringAsFixed(1),
+                          style: TextStyle(
+                            fontSize:   10.sp,
+                            fontWeight: FontWeight.w700,
+                            color:      isDark ? DarkColors.text : AppColors.textPrimary,
+                          )),
+                      if (p.ratingCount > 0)
+                        Text(' (${p.ratingCount})',
+                            style: TextStyle(
+                              fontSize: 9.5.sp,
+                              color:    isDark ? DarkColors.subtext : AppColors.textSecondary,
+                            )),
+                    ],
                   ],
                 ),
-                SizedBox(height: 6.h),
 
-                // Status + response
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 8.w, vertical: 3.h),
-                      decoration: BoxDecoration(
-                        color:        p.isAvailable
-                            ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                            : const Color(0xFFEF4444).withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(99),
+                if (location != null) ...[
+                  SizedBox(height: 6.h),
+                  Row(
+                    children: [
+                      Icon(Icons.location_on_rounded,
+                          size: 11.sp, color: isDark ? DarkColors.subtext : AppColors.textSecondary),
+                      SizedBox(width: 4.w),
+                      Expanded(
+                        child: Text(location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.sp,
+                              color:    isDark ? DarkColors.subtext : AppColors.textSecondary,
+                            )),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width:  5.r,
-                            height: 5.r,
-                            decoration: BoxDecoration(
-                              color: p.isAvailable
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFFEF4444),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          SizedBox(width: 4.w),
-                          Builder(builder: (ctx) {
-                            final l10n = AppLocalizations.of(ctx)!;
-                            return Text(
-                              p.isAvailable ? l10n.providerAvailableNow : l10n.providerUnavailable,
-                              style: TextStyle(
-                                color:      p.isAvailable
-                                    ? const Color(0xFF059669)
-                                    : const Color(0xFFEF4444),
-                                fontSize:   9.sp,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: 8.w),
-                    Icon(Icons.access_time_rounded,
-                        size: 10.sp, color: isDark ? DarkColors.subtext : AppColors.textSecondary),
-                    SizedBox(width: 3.w),
-                    Text(p.responseTime,
-                        style: TextStyle(
-                          fontSize: 9.5.sp,
-                          color:    isDark ? DarkColors.subtext : AppColors.textSecondary,
-                        )),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
-          SizedBox(width: 10.w),
 
-          // Action buttons
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ActionBtn(
-                icon:    Icons.call_rounded,
-                color:   const Color(0xFF10B981),
-                onTap:   () => HapticFeedback.mediumImpact(),
-              ),
-              SizedBox(height: 6.h),
-              _ActionBtn(
-                icon:    Icons.chat_bubble_rounded,
-                color:   AppColors.primary,
-                onTap:   () => HapticFeedback.selectionClick(),
-              ),
-            ],
-          ),
+          // Call button — only when the backend actually sent a number (i.e. the provider
+          // consented to it being shared publicly).
+          if (p.contactNumber != null) ...[
+            SizedBox(width: 10.w),
+            _ActionBtn(
+              icon:  Icons.call_rounded,
+              color: const Color(0xFF10B981),
+              onTap: () => launchUrl(Uri.parse('tel:${p.contactNumber}')),
+            ),
+          ],
         ],
       ),
     )

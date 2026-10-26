@@ -19,6 +19,9 @@
   "navFare": "Fare",
   "@navFare": { "description": "Bottom navigation: Fare tab" },
 
+  "navSaved": "Saved",
+  "@navSaved": { "description": "Bottom navigation: Saved (favorites) tab" },
+
   "navProfile": "Profile",
   "@navProfile": { "description": "Bottom navigation: Profile tab" },
 
@@ -78,6 +81,7 @@
   "@sectionUpcomingEvents": { "description": "Home: Upcoming Events section title" },
 
   "sectionTouristMoments": "Tourist Moments",
+  "sectionRecentReviews": "Recent Reviews",
   "@sectionTouristMoments": { "description": "Home: Tourist Moments section title" },
 
   "sectionContinueExploring": "Continue Exploring",
@@ -437,6 +441,12 @@
   "@eventsEmpty": {"description": "eventsEmpty"},
   "momentsEmpty": "No tourist moments have been shared yet.",
   "@momentsEmpty": {"description": "momentsEmpty"},
+  "servicesEmpty": "No local services have been listed yet.",
+  "@servicesEmpty": {"description": "servicesEmpty"},
+  "providersEmpty": "No verified providers are available yet.",
+  "@providersEmpty": {"description": "providersEmpty"},
+  "recentReviewsEmpty": "No reviews have been posted yet. Be the first to share your experience.",
+  "@recentReviewsEmpty": {"description": "recentReviewsEmpty"},
   "routeSuggestionsError": "Couldn't load route suggestions. Please try again.",
   "@routeSuggestionsError": {"description": "routeSuggestionsError"},
   "routeSuggestionsEmpty": "No published routes were found from this starting point to the top destinations.",

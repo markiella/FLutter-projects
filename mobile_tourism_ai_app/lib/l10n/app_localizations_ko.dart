@@ -27,6 +27,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navFare => '요금';
 
   @override
+  String get navSaved => '저장됨';
+
+  @override
   String get navProfile => '프로필';
 
   @override
@@ -88,6 +91,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sectionTouristMoments => '여행자 순간들';
+
+  @override
+  String get sectionRecentReviews => '최근 리뷰';
 
   @override
   String get sectionContinueExploring => '탐색 계속하기';
@@ -450,6 +456,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get momentsEmpty => '아직 공유된 관광객 모먼트가 없습니다.';
+
+  @override
+  String get servicesEmpty => '아직 등록된 지역 서비스가 없습니다.';
+
+  @override
+  String get providersEmpty => '아직 인증된 제공업체가 없습니다.';
+
+  @override
+  String get recentReviewsEmpty => '아직 작성된 리뷰가 없습니다. 첫 번째로 경험을 공유해 보세요.';
 
   @override
   String get routeSuggestionsError => '경로 추천을 불러오지 못했습니다. 다시 시도해 주세요.';

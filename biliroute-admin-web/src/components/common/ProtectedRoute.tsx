@@ -37,7 +37,6 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
             justifyContent: 'center',
             color: '#15C6D9',
             marginBottom: '1.25rem',
-            boxShadow: '0 0 20px rgba(21, 198, 217, 0.25)',
           }}
         >
           <ShieldCheck size={32} />

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ALL_CATEGORIES } = require('../constants/destinationCategories');
 
 // ─── Proposed data sub-schema ─────────────────────────────────────────────────
 // Mirrors the subset of Destination fields a stakeholder is allowed to propose.
@@ -67,7 +68,7 @@ const proposedGeoJsonSchema = new mongoose.Schema({
 
 const proposedDataSchema = new mongoose.Schema({
   name: String,
-  category: { type: String, enum: ['Island', 'Beach', 'Falls', 'Forest', 'Historical', 'Others'] },
+  category: { type: String, enum: ALL_CATEGORIES },
   description: String,
   location: proposedLocationSchema,
   geoJson: proposedGeoJsonSchema,

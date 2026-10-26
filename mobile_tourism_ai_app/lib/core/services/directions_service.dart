@@ -1,21 +1,28 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../network/mapbox_config.dart';
-
 /// DirectionsService
-/// Fetches a REAL, road-following driving route between two points from the Mapbox Directions
-/// API — the only source of actual road geometry this app has (neither `google_maps_flutter`
-/// nor the BiliRoute backend compute or store routable road geometry; the backend's `Route`
-/// documents are pre-authored fare/time summaries, not geometry).
+/// Fetches a REAL, road-following driving route between two points from OSRM's free public
+/// demo server (`router.project-osrm.org`) — the instructor-specified routing engine, and the
+/// only source of actual road geometry this app has (neither `google_maps_flutter` nor the
+/// BiliRoute backend compute or store routable road geometry; the backend's `Route` documents
+/// are pre-authored fare/time summaries, not geometry). No API key/token needed.
 ///
-/// Every method here is best-effort: on any failure (no token configured, no network, no route
-/// found, an unparsable response) it returns null rather than throwing, so callers can always
-/// fall back to the existing straight-line polyline instead of breaking the map screen.
+/// Driving distances come from that demo server, which only has the car profile loaded. Walking
+/// distances come from the free OpenStreetMap (FOSSGIS) foot server, which really models footpaths
+/// (a pedestrian never takes a one-way-street detour), so the two differ where they should. If
+/// either server is unreachable the method returns null and callers fall back to the offline
+/// straight-line estimate, labelled "straight-line distance", as the thesis requires.
+///
+/// Every method here is best-effort: on any failure (no network, no route found, an unparsable
+/// response) it returns null rather than throwing, so callers can always fall back to the
+/// existing straight-line polyline instead of breaking the map screen.
 class DirectionsService {
   DirectionsService({Dio? dio}) : _dio = dio ?? Dio();
+
+  static const _osrmBaseUrl = 'https://router.project-osrm.org/route/v1';
+  static const _walkingBaseUrl = 'https://routing.openstreetmap.de/routed-foot/route/v1';
+  static const _userAgent = 'BiliRoute-Thesis/1.0 (biliroute-api)'; // OSRM's fair-use ask
 
   final Dio _dio;
 
@@ -30,19 +37,20 @@ class DirectionsService {
     required LatLng origin,
     required LatLng destination,
   }) async {
-    if (!MapboxConfig.isConfigured) return null;
-
     try {
       final coordsPath =
           '${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}';
       final response = await _dio.get(
-        'https://api.mapbox.com/directions/v5/mapbox/driving/$coordsPath',
+        '$_osrmBaseUrl/driving/$coordsPath',
         queryParameters: {
           'geometries': 'geojson', // plain [lng, lat] pairs — no polyline decoding needed
           'overview':   'full',    // the complete route shape, not a simplified one
-          'access_token': MapboxConfig.accessToken,
         },
-        options: Options(sendTimeout: const Duration(seconds: 8), receiveTimeout: const Duration(seconds: 8)),
+        options: Options(
+          headers: {'User-Agent': _userAgent},
+          sendTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
       );
 
       final data = response.data;
@@ -67,27 +75,78 @@ class DirectionsService {
     }
   }
 
-  /// Real distance + travel time between [origin] and [destination] for a given Mapbox profile
+  /// The road-following line from [origin] to [destination] with its length and time: by car on the OSRM demo
+  /// server (follows real streets and one-way rules), or on foot on the OpenStreetMap foot server when
+  /// [walking]. Null on any failure (offline, no route), so callers fall back to an approximate line.
+  Future<DirectionsRoute?> getRouteLine({
+    required LatLng origin,
+    required LatLng destination,
+    bool walking = false,
+  }) async {
+    try {
+      final coordsPath =
+          '${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}';
+      final response = await _dio.get(
+        walking ? '$_walkingBaseUrl/foot/$coordsPath' : '$_osrmBaseUrl/driving/$coordsPath',
+        queryParameters: {'geometries': 'geojson', 'overview': 'full'},
+        options: Options(
+          headers: {'User-Agent': _userAgent},
+          sendTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
+      );
+      final data = response.data;
+      if (data is! Map) return null;
+      final routes = data['routes'];
+      if (routes is! List || routes.isEmpty || routes.first is! Map) return null;
+      final route = routes.first as Map;
+      final geometry = route['geometry'];
+      final coordinates = geometry is Map ? geometry['coordinates'] : null;
+      if (coordinates is! List) return null;
+      final points = <LatLng>[];
+      for (final c in coordinates) {
+        if (c is! List || c.length < 2) continue;
+        final lng = (c[0] as num?)?.toDouble();
+        final lat = (c[1] as num?)?.toDouble();
+        if (lng == null || lat == null) continue;
+        points.add(LatLng(lat, lng)); // GeoJSON is [lng, lat]
+      }
+      if (points.length < 2) return null;
+      return DirectionsRoute(
+        points: points,
+        distanceMeters: (route['distance'] as num?)?.toDouble() ?? 0,
+        durationSeconds: (route['duration'] as num?)?.toDouble() ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Real distance + travel time between [origin] and [destination] for a given profile
   /// ('walking' or 'driving') — used by F8's "getting to the starting point" picker. Returns null
-  /// on any failure (no token, offline, no route found), so callers fall back to the straight-
-  /// line × detour-factor estimate instead of breaking the picker.
+  /// on any failure (offline, no route found) so callers fall back to the straight-line estimate
+  /// instead of breaking the picker. Only the distance is meant to be used: the thesis computes
+  /// time as distance ÷ the mode's speed v(m), not from the server's own duration.
   Future<DirectionsSummary?> getRouteSummary({
     required LatLng origin,
     required LatLng destination,
     required String profile,
   }) async {
-    if (!MapboxConfig.isConfigured) return null;
+    final walking = profile == 'walking';
 
     try {
       final coordsPath =
           '${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}';
       final response = await _dio.get(
-        'https://api.mapbox.com/directions/v5/mapbox/$profile/$coordsPath',
+        walking ? '$_walkingBaseUrl/foot/$coordsPath' : '$_osrmBaseUrl/$profile/$coordsPath',
         queryParameters: {
           'overview': 'false', // only need distance/duration, not the geometry
-          'access_token': MapboxConfig.accessToken,
         },
-        options: Options(sendTimeout: const Duration(seconds: 8), receiveTimeout: const Duration(seconds: 8)),
+        options: Options(
+          headers: {'User-Agent': _userAgent},
+          sendTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
       );
 
       final data = response.data;
@@ -104,78 +163,14 @@ class DirectionsService {
       return null;
     }
   }
-  /// F11 step 5: "the tourist can download the route as an image." Fetches a Mapbox Static
-  /// Images API snapshot of [points] (a driving route or a straight sea-crossing line — either
-  /// works, this just draws whatever points it's given) as PNG bytes, or null on any failure.
-  ///
-  /// The polyline is downsampled to [maxOverlayPoints] before encoding — Mapbox's static-image
-  /// URL has a practical length limit, and a real driving route can have hundreds of points.
-  Future<Uint8List?> getStaticRouteImage({
-    required List<LatLng> points,
-    int width = 600,
-    int height = 400,
-    int maxOverlayPoints = 100,
-  }) async {
-    if (!MapboxConfig.isConfigured || points.length < 2) return null;
+}
 
-    try {
-      final sampled = _downsample(points, maxOverlayPoints);
-      final encoded = Uri.encodeComponent(_encodePolyline(sampled));
-      final overlay = 'path-4+1E40AF-0.9($encoded)';
-      final url = 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/'
-          '$overlay/auto/${width}x$height@2x';
-
-      final response = await _dio.get<List<int>>(
-        url,
-        queryParameters: {'access_token': MapboxConfig.accessToken, 'padding': 40},
-        options: Options(
-          responseType: ResponseType.bytes,
-          sendTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 10),
-        ),
-      );
-      final data = response.data;
-      if (data == null || data.isEmpty) return null;
-      return Uint8List.fromList(data);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static List<LatLng> _downsample(List<LatLng> points, int maxPoints) {
-    if (points.length <= maxPoints) return points;
-    final step = points.length / maxPoints;
-    final result = <LatLng>[];
-    for (var i = 0.0; i < points.length; i += step) {
-      result.add(points[i.floor()]);
-    }
-    if (result.last != points.last) result.add(points.last);
-    return result;
-  }
-
-  /// Standard Google/Mapbox polyline encoding (precision 5) — `points` in (lat, lng) order.
-  static String _encodePolyline(List<LatLng> points) {
-    final buffer = StringBuffer();
-    var prevLat = 0, prevLng = 0;
-    for (final p in points) {
-      final lat = (p.latitude * 1e5).round();
-      final lng = (p.longitude * 1e5).round();
-      _encodeValue(lat - prevLat, buffer);
-      _encodeValue(lng - prevLng, buffer);
-      prevLat = lat;
-      prevLng = lng;
-    }
-    return buffer.toString();
-  }
-
-  static void _encodeValue(int value, StringBuffer buffer) {
-    var v = value < 0 ? ~(value << 1) : (value << 1);
-    while (v >= 0x20) {
-      buffer.writeCharCode((0x20 | (v & 0x1f)) + 63);
-      v >>= 5;
-    }
-    buffer.writeCharCode(v + 63);
-  }
+/// A road-following line with its length and travel time, from [DirectionsService.getRouteLine].
+class DirectionsRoute {
+  const DirectionsRoute({required this.points, required this.distanceMeters, required this.durationSeconds});
+  final List<LatLng> points;
+  final double distanceMeters;
+  final double durationSeconds;
 }
 
 /// Plain distance + travel time result from [DirectionsService.getRouteSummary].

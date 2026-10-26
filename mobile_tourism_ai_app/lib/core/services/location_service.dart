@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 /// Status enum representing location check / retrieval outcome
@@ -44,9 +45,17 @@ class LocationService {
   }
 
   /// Requests permission (if needed) and fetches the current device position.
+  ///
+  /// A cold GPS fix (no A-GPS assistance data cached yet — e.g. the device's first-ever fix, or
+  /// its first fix in a new location) can easily take longer than 10s, especially indoors.
+  /// [timeLimit] was raised from 10s to 20s for that reason. If the high-accuracy fix still times
+  /// out, this falls back to the device's last known position (instant, no wait) rather than
+  /// failing outright — a recent cached fix is far better UX than a hard error, even if it's not
+  /// perfectly current. Only a genuinely missing permission/service, or no cached fix at all,
+  /// results in [LocationResultStatus.error].
   Future<LocationResult> getCurrentPosition({
     LocationAccuracy accuracy = LocationAccuracy.high,
-    Duration timeLimit = const Duration(seconds: 10),
+    Duration timeLimit = const Duration(seconds: 20),
   }) async {
     try {
       // 1. Check if device location services (GPS) are enabled
@@ -90,7 +99,32 @@ class LocationService {
         position: position,
         message: 'Position retrieved successfully.',
       );
-    } catch (e) {
+    } catch (e, st) {
+      // Previously only ever shown in a space-limited SnackBar and never logged anywhere —
+      // made this impossible to diagnose from device logs. Logging the full exception (and type,
+      // since `e.toString()` on a PlatformException often omits the native error code/details)
+      // so `flutter logs` / `adb logcat` actually shows what failed.
+      debugPrint('[LocationService] getCurrentPosition failed (${e.runtimeType}): $e');
+      debugPrint('$st');
+
+      // A timed-out precise fix doesn't necessarily mean "no idea where you are" — try the last
+      // known position (instant, cached by the OS from any prior app's fix) before giving up.
+      if (e is TimeoutException) {
+        try {
+          final lastKnown = await Geolocator.getLastKnownPosition();
+          if (lastKnown != null) {
+            debugPrint('[LocationService] Falling back to last known position from ${lastKnown.timestamp}');
+            return LocationResult(
+              status: LocationResultStatus.success,
+              position: lastKnown,
+              message: 'Using last known position (fresh GPS fix timed out).',
+            );
+          }
+        } catch (fallbackError) {
+          debugPrint('[LocationService] getLastKnownPosition also failed: $fallbackError');
+        }
+      }
+
       return LocationResult(
         status: LocationResultStatus.error,
         message: 'Could not obtain location: ${e.toString()}',

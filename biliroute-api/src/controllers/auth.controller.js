@@ -2,6 +2,9 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Review = require('../models/Review');
+const Notification = require('../models/Notification');
+const { recomputeDestinationRating } = require('../services/review.service');
 const emailService = require('../services/email.service');
 
 const generateToken = (userId) => {
@@ -307,6 +310,64 @@ exports.updateMe = async (req, res, next) => {
       message: 'Profile updated successfully',
       data: { user: user.toPublicJSON() },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PATCH /auth/change-password — a logged-in user changes their own password. Requires the
+ * current password (a stolen token alone must not be enough to lock the owner out).
+ */
+exports.changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.userId).select('+passwordHash');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    if (!(await user.comparePassword(currentPassword))) {
+      return res.status(400).json({ success: false, message: 'Your current password is incorrect' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ success: false, message: 'Choose a new password that is different from your current one' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    user.passwordHash = await bcrypt.hash(newPassword, salt);
+    await user.save();
+
+    res.status(200).json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * DELETE /auth/me — a tourist permanently deletes their own account (store policy requires an
+ * in-app way to do this). Requires their password. Removes the account's personal data: the user
+ * document, their reviews (and the destination ratings those fed), and their notifications.
+ * Issue reports they filed are kept (they carry a name/email snapshot, no live link) because
+ * admins may still be acting on them.
+ */
+exports.deleteAccount = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.userId).select('+passwordHash');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    if (!(await user.comparePassword(req.body.password))) {
+      return res.status(400).json({ success: false, message: 'Password is incorrect' });
+    }
+
+    const reviews = await Review.find({ userId: user._id }).select('destinationId');
+    const destinationIds = [...new Set(reviews.map((r) => String(r.destinationId)))];
+    await Review.deleteMany({ userId: user._id });
+    await Notification.deleteMany({ recipientId: user._id });
+    await User.deleteOne({ _id: user._id });
+    for (const id of destinationIds) {
+      await recomputeDestinationRating(id);
+    }
+
+    res.status(200).json({ success: true, message: 'Your account has been deleted' });
   } catch (error) {
     next(error);
   }

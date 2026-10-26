@@ -6,6 +6,7 @@ import { routeAdminApi } from '../api/routeAdmin.api';
 import { ScheduleFormModal } from '../components/schedules/ScheduleFormModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { TransportSchedule, TransportProvider, Route } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 export const SchedulesPage: React.FC = () => {
   const [schedules, setSchedules] = useState<TransportSchedule[]>([]);
@@ -24,6 +25,8 @@ export const SchedulesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingSchedule, setEditingSchedule] = useState<TransportSchedule | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const { confirm, alert: alertDialog, dialog } = useConfirmDialog();
 
   const fetchSchedulesAndReferences = useCallback(async () => {
     try {
@@ -104,20 +107,21 @@ export const SchedulesPage: React.FC = () => {
       await scheduleAdminApi.updateSchedule(s._id, { isAvailable: nextState });
       await fetchSchedulesAndReferences();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to update schedule availability.');
+      await alertDialog({ title: 'Update Failed', message: err instanceof Error ? err.message : 'Failed to update schedule availability.' });
     } finally {
       setActionLoadingId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('PERMANENTLY delete this transport schedule entry?')) return;
+    const ok = await confirm({ title: 'Delete Schedule', message: 'PERMANENTLY delete this transport schedule entry?', danger: true, confirmLabel: 'Delete' });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await scheduleAdminApi.deleteSchedule(id);
       await fetchSchedulesAndReferences();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to delete schedule.');
+      await alertDialog({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Failed to delete schedule.' });
     } finally {
       setActionLoadingId(null);
     }
@@ -125,6 +129,7 @@ export const SchedulesPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       {/* Header Title & Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>

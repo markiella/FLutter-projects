@@ -5,6 +5,7 @@ import { destinationAdminApi } from '../api/destinationAdmin.api';
 import { RouteFormModal } from '../components/routes/RouteFormModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { Route, Destination, SafetyStatus } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 export const RoutesPage: React.FC = () => {
   const [routes, setRoutes] = useState<Route[]>([]);
@@ -22,6 +23,8 @@ export const RoutesPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingRoute, setEditingRoute] = useState<Route | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const { confirm, alert: alertDialog, dialog } = useConfirmDialog();
 
   const fetchRoutesAndDestinations = useCallback(async () => {
     try {
@@ -94,26 +97,28 @@ export const RoutesPage: React.FC = () => {
   };
 
   const handleDeactivate = async (id: string, label: string) => {
-    if (!window.confirm(`Deactivate route "${label}"? It will be hidden from tourist recommendations.`)) return;
+    const ok = await confirm({ title: 'Deactivate Route', message: `Deactivate route "${label}"? It will be hidden from tourist recommendations.`, danger: true });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await routeAdminApi.deactivateRoute(id);
       await fetchRoutesAndDestinations();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to deactivate route.');
+      await alertDialog({ title: 'Deactivate Failed', message: err instanceof Error ? err.message : 'Failed to deactivate route.' });
     } finally {
       setActionLoadingId(null);
     }
   };
 
   const handleDelete = async (id: string, label: string) => {
-    if (!window.confirm(`PERMANENTLY delete route "${label}"? This action cannot be undone.`)) return;
+    const ok = await confirm({ title: 'Delete Route', message: `PERMANENTLY delete route "${label}"? This action cannot be undone.`, danger: true, confirmLabel: 'Delete' });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await routeAdminApi.deleteRoute(id);
       await fetchRoutesAndDestinations();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to delete route.');
+      await alertDialog({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Failed to delete route.' });
     } finally {
       setActionLoadingId(null);
     }
@@ -134,6 +139,7 @@ export const RoutesPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       {/* Header Title & Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>

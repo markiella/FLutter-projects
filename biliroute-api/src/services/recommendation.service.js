@@ -1,6 +1,7 @@
 const Route = require('../models/Route');
 const RecommendationSettings = require('../models/RecommendationSettings');
 const Advisory = require('../models/Advisory');
+const { originFilterForName } = require('./startingPoint.service');
 // Registers these schemas with Mongoose so `findRankedRoutes`'s `.populate('steps.providerId')`/
 // `.populate('steps.scheduleId')` can resolve them regardless of what else happened to load them
 // first — populate throws MissingSchemaError otherwise, and relying on another module's require
@@ -14,15 +15,30 @@ require('../models/TransportSchedule');
  * Evaluates feasible candidate routes using hard constraint filtering
  * and weighted preference scoring.
  */
+/** A composed route with the one method (`toObject`) the scoring code calls on a stored one. */
+const asDocument = (route) => ({
+  ...route,
+  toObject() {
+    const { toObject, ...rest } = this;
+    return { ...rest };
+  },
+});
+
 const recommendRoutes = async ({ originName, destinationId, preferenceProfile = 'recommended' }) => {
   // 1. Fetch active candidate routes
   const routes = await Route.find({
-    originName: new RegExp(`^${originName}$`, 'i'),
+    originName: await originFilterForName(originName),
     destinationId,
     isActive: true,
   }).populate('activeAdvisoryIds');
 
-  if (!routes || routes.length === 0) {
+  // Routes the logic composes from the road-network parts answer when they reach the destination by land
+  // (see routeCandidates.service.js); otherwise the stored routes do.
+  const { composedRoutes, preferComposed } = require('./routeCandidates.service');
+  const composed = await composedRoutes({ originName, destinationId });
+  const candidates = preferComposed(composed, routes.length) ? composed.map(asDocument) : routes;
+
+  if (!candidates || candidates.length === 0) {
     return [];
   }
 
@@ -38,7 +54,7 @@ const recommendRoutes = async ({ originName, destinationId, preferenceProfile = 
       .flatMap((a) => a.affectedRouteIds.map((id) => id.toString()))
   );
 
-  const feasibleRoutes = routes.filter((r) => {
+  const feasibleRoutes = candidates.filter((r) => {
     if (criticalAdvisoryRouteIds.has(r._id.toString())) {
       return false;
     }
@@ -144,13 +160,25 @@ const findRankedRoutes = async ({ originName, destinationId, travelDate }) => {
   const date = travelDate ? new Date(travelDate) : new Date();
 
   const routes = await Route.find({
-    originName: new RegExp(`^${originName}$`, 'i'),
+    originName: await originFilterForName(originName),
     destinationId,
     isActive: true,
   })
     .populate('activeAdvisoryIds')
     .populate('steps.providerId')
     .populate('steps.scheduleId');
+
+  // Composed when the logic reaches the destination by land, else the stored routes (see routeCandidates).
+  const { composedRoutes, preferComposed } = require('./routeCandidates.service');
+  const composed = await composedRoutes({ originName, destinationId, travelDate });
+  if (preferComposed(composed, (routes || []).length)) {
+    return composed
+      .filter((r) => r.isAvailable)
+      .sort((a, b) =>
+        a.totalDurationMinutes - b.totalDurationMinutes ||
+        a.totalFarePHP - b.totalFarePHP ||
+        a.numberOfTransfers - b.numberOfTransfers);
+  }
 
   if (!routes || routes.length === 0) {
     return [];
@@ -224,4 +252,4 @@ const findRankedRoutes = async ({ originName, destinationId, travelDate }) => {
   });
 };
 
-module.exports = { recommendRoutes, findRankedRoutes };
+module.exports = { recommendRoutes, findRankedRoutes, manilaWeekday, manilaMonth };

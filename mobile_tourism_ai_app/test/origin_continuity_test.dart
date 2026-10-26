@@ -116,6 +116,8 @@ class FakeRecApi extends RecommendationApiService {
 class FakeRouteApi extends RouteApiService {
   @override
   Future<List<String>> getAvailableOrigins() async => ['Almeria', 'Naval'];
+  @override
+  Future<List<NearestStartingPointResult>> getAllActiveStartingPointsWithCoords() async => [];
 }
 
 // ── Harness ──────────────────────────────────────────────────────────────────
@@ -218,7 +220,7 @@ void main() {
     // No origin chosen yet → no recommendation request at all (no Naval default).
     expect(recApi.origins, isEmpty);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Almeria'));
+    await tester.tap(find.text('Almeria'));
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(recApi.origins, ['Almeria']);
 

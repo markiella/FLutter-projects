@@ -1,7 +1,9 @@
+import ImageUploadButton from '../common/ImageUploadButton';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, MapPin, AlertCircle } from 'lucide-react';
-import type { Destination, DestinationCategory, TravelDifficulty, TourPackage, GalleryItem } from '../../types';
+import type { Destination, DestinationCategory, ListingType, TravelDifficulty, TourPackage, GalleryItem } from '../../types';
+import { CATEGORY_BY_LISTING_TYPE, LISTING_TYPES } from '../../constants/destinationCategories';
 
 interface DestinationFormModalProps {
   destination?: Destination | null;
@@ -10,7 +12,11 @@ interface DestinationFormModalProps {
   onSubmit: (data: Partial<Destination>) => Promise<void>;
 }
 
-const CATEGORIES: DestinationCategory[] = ['Island', 'Beach', 'Falls', 'Forest', 'Historical', 'Others'];
+const LISTING_TYPE_LABELS: Record<ListingType, string> = {
+  Go: 'Where to Go',
+  Eat: 'Where to Eat',
+  Stay: 'Where to Stay',
+};
 const DIFFICULTIES: TravelDifficulty[] = ['Easy', 'Moderate', 'Difficult', 'Extreme'];
 const TRANSPORT_MODES = ['Multicab', 'Habal-habal', 'Boat Charter', 'Van', 'Jeepney', 'Boat', 'Ferry', 'Tricycle'];
 
@@ -25,7 +31,8 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
   // General Information
   const [name, setName] = useState<string>('');
   const [slug, setSlug] = useState<string>('');
-  const [category, setCategory] = useState<DestinationCategory>('Island');
+  const [listingType, setListingType] = useState<ListingType>('Go');
+  const [category, setCategory] = useState<DestinationCategory>('Islands');
   const [description, setDescription] = useState<string>('');
 
   // Location & Coordinates
@@ -74,7 +81,8 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
     if (destination) {
       setName(destination.name || '');
       setSlug(destination.slug || '');
-      setCategory(destination.category || 'Island');
+      setListingType(destination.listingType || 'Go');
+      setCategory(destination.category || 'Islands');
       setDescription(destination.description || '');
 
       setMunicipality(destination.location?.municipality || '');
@@ -112,7 +120,8 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
       // Reset form
       setName('');
       setSlug('');
-      setCategory('Island');
+      setListingType('Go');
+      setCategory('Islands');
       setDescription('');
       setMunicipality('Naval');
       setBarangay('');
@@ -150,6 +159,16 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
         .replace(/[^a-z0-9\s-]/g, '')
         .replace(/\s+/g, '-');
       setSlug(generatedSlug);
+    }
+  };
+
+  const categoryOptions = CATEGORY_BY_LISTING_TYPE[listingType];
+
+  const handleListingTypeChange = (next: ListingType) => {
+    setListingType(next);
+    const nextOptions = CATEGORY_BY_LISTING_TYPE[next];
+    if (!nextOptions.includes(category)) {
+      setCategory(nextOptions[0]);
     }
   };
 
@@ -263,6 +282,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
     const payload: Partial<Destination> = {
       name: name.trim(),
       slug: slug.trim().toLowerCase(),
+      listingType,
       category,
       description: description.trim(),
       location: {
@@ -369,6 +389,31 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
           >
             <X size={20} />
           </button>
+        </div>
+
+        {/* Listing Type Toggle */}
+        <div style={{ display: 'flex', gap: '0.5rem', padding: '0.875rem 1.5rem', backgroundColor: '#F8FAFC', borderBottom: '1px solid var(--card-border)' }}>
+          {LISTING_TYPES.map((lt) => (
+            <button
+              key={lt}
+              type="button"
+              onClick={() => handleListingTypeChange(lt)}
+              style={{
+                flex: 1,
+                padding: '0.5rem',
+                borderRadius: '8px',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                border: listingType === lt ? '1px solid var(--royal-blue)' : '1px solid #CBD5E1',
+                backgroundColor: listingType === lt ? 'var(--navy-blue)' : '#FFFFFF',
+                color: listingType === lt ? '#FFFFFF' : 'var(--text-primary)',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {LISTING_TYPE_LABELS[lt]}
+            </button>
+          ))}
         </div>
 
         {/* Tab Navigation */}
@@ -491,7 +536,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                     onChange={(e) => setCategory(e.target.value as DestinationCategory)}
                     style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
                   >
-                    {CATEGORIES.map((cat) => (
+                    {categoryOptions.map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
@@ -698,18 +743,20 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                     style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
                   />
                 </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Difficulty</label>
-                  <select
-                    value={difficulty}
-                    onChange={(e) => setDifficulty(e.target.value as TravelDifficulty)}
-                    style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
-                  >
-                    {DIFFICULTIES.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
+                {listingType === 'Go' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Difficulty</label>
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value as TravelDifficulty)}
+                      style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
+                    >
+                      {DIFFICULTIES.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -717,16 +764,18 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
           {/* TAB 4: CONTENT & PACKAGES */}
           {activeTab === 'content' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Things To Do (Comma separated)</label>
-                <input
-                  type="text"
-                  value={thingsToDoInput}
-                  onChange={(e) => setThingsToDoInput(e.target.value)}
-                  placeholder="Snorkeling, Hilltop Trekking, Camping"
-                  style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
-                />
-              </div>
+              {listingType === 'Go' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Things To Do (Comma separated)</label>
+                  <input
+                    type="text"
+                    value={thingsToDoInput}
+                    onChange={(e) => setThingsToDoInput(e.target.value)}
+                    placeholder="Snorkeling, Hilltop Trekking, Camping"
+                    style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
+                  />
+                </div>
+              )}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>What To Bring (Comma separated)</label>
@@ -739,63 +788,67 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                 />
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Safety Reminders (Comma separated)</label>
-                <input
-                  type="text"
-                  value={safetyRemindersInput}
-                  onChange={(e) => setSafetyRemindersInput(e.target.value)}
-                  placeholder="Wear life vests, Follow marked trails"
-                  style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
-                />
-              </div>
-
-              {/* Tour Packages Manager */}
-              <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '1rem' }}>
-                <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
-                  Tour Packages ({packages.length})
-                </span>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              {listingType === 'Go' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Safety Reminders (Comma separated)</label>
                   <input
                     type="text"
-                    value={pkgName}
-                    onChange={(e) => setPkgName(e.target.value)}
-                    placeholder="Package Name"
-                    style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
+                    value={safetyRemindersInput}
+                    onChange={(e) => setSafetyRemindersInput(e.target.value)}
+                    placeholder="Wear life vests, Follow marked trails"
+                    style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
                   />
-                  <input
-                    type="number"
-                    value={pkgPrice}
-                    onChange={(e) => setPkgPrice(Number(e.target.value))}
-                    placeholder="Price PHP"
-                    style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
-                  />
-                  <input
-                    type="text"
-                    value={pkgDuration}
-                    onChange={(e) => setPkgDuration(e.target.value)}
-                    placeholder="Duration"
-                    style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
-                  />
-                  <button
-                    type="button"
-                    onClick={addPackage}
-                    style={{ padding: '0.5rem 0.875rem', backgroundColor: 'var(--royal-blue)', color: '#FFFFFF', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
-                  >
-                    Add
-                  </button>
                 </div>
+              )}
 
-                {packages.map((pkg, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', backgroundColor: '#F8FAFC', borderRadius: '6px', marginBottom: '0.35rem', fontSize: '0.85rem' }}>
-                    <span><strong>{pkg.name}</strong> • ₱{pkg.pricePerPerson} ({pkg.duration})</span>
-                    <button type="button" onClick={() => removePackage(idx)} style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer' }}>
-                      <Trash2 size={16} />
+              {/* Tour Packages Manager — tourist-attraction-only */}
+              {listingType === 'Go' && (
+                <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: '1rem' }}>
+                  <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
+                    Tour Packages ({packages.length})
+                  </span>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                    <input
+                      type="text"
+                      value={pkgName}
+                      onChange={(e) => setPkgName(e.target.value)}
+                      placeholder="Package Name"
+                      style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
+                    />
+                    <input
+                      type="number"
+                      value={pkgPrice}
+                      onChange={(e) => setPkgPrice(Number(e.target.value))}
+                      placeholder="Price PHP"
+                      style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
+                    />
+                    <input
+                      type="text"
+                      value={pkgDuration}
+                      onChange={(e) => setPkgDuration(e.target.value)}
+                      placeholder="Duration"
+                      style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={addPackage}
+                      style={{ padding: '0.5rem 0.875rem', backgroundColor: 'var(--royal-blue)', color: '#FFFFFF', border: 'none', borderRadius: '6px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}
+                    >
+                      Add
                     </button>
                   </div>
-                ))}
-              </div>
+
+                  {packages.map((pkg, idx) => (
+                    <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', backgroundColor: '#F8FAFC', borderRadius: '6px', marginBottom: '0.35rem', fontSize: '0.85rem' }}>
+                      <span><strong>{pkg.name}</strong> • ₱{pkg.pricePerPerson} ({pkg.duration})</span>
+                      <button type="button" onClick={() => removePackage(idx)} style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer' }}>
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -839,12 +892,20 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                   <Plus size={16} /> Add Image
                 </button>
               </div>
-              <p style={{ margin: '-0.75rem 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Paste a direct link to an image (it must end up pointing straight at the image file, not a
-                webpage) and click "Add Image." This gallery only stores links — it doesn't upload or host
-                files itself, so the image has to already be hosted somewhere (e.g. a photo host, cloud
-                storage, or your own server).
-              </p>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <ImageUploadButton
+                  folder="destinations"
+                  label="Upload from this computer"
+                  onUploaded={(url) =>
+                    setGallery((prev) => [...prev, { url, caption: imgCaption.trim(), isPrimary: prev.length === 0 }])
+                  }
+                />
+                <p style={{ margin: 0, flex: 1, minWidth: '14rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  Upload a JPG, PNG, WebP or GIF (up to 5 MB): it is stored for you and added to the gallery right
+                  away (the caption box is used if filled in). Or paste a direct link to an image above and click
+                  "Add Image" — the link must point straight at the image file, not a webpage.
+                </p>
+              </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', marginTop: '0.5rem' }}>
                 {gallery.map((item, idx) => (

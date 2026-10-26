@@ -1,7 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
@@ -11,101 +11,18 @@ import '../../../core/constants/app_assets.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../widgets/ambient/ambient_particles.dart';
+import '../../../widgets/app_logo_loop.dart';
 import '../../auth/repositories/auth_repository.dart';
 import '../../destinations/repositories/destination_repository.dart';
 import '../../recommendations/repositories/recommendation_repository.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Phase model
-// ─────────────────────────────────────────────────────────────────────────────
-
-enum _LoadPhase {
-  destinationAnalysis,
-  routeGeneration,
-  providerMatching,
-  safetyCheck,
-  finalizing,
-}
-
-extension _LoadPhaseX on _LoadPhase {
-  String get headline {
-    switch (this) {
-      case _LoadPhase.destinationAnalysis:
-        return 'Analyzing Destination\nAccessibility';
-      case _LoadPhase.routeGeneration:
-        return 'Evaluating Available\nRoutes';
-      case _LoadPhase.providerMatching:
-        return 'Matching Verified\nProviders';
-      case _LoadPhase.safetyCheck:
-        return 'Checking Travel\nConditions';
-      case _LoadPhase.finalizing:
-        return 'Recommended Route\nReady ✅';
-    }
-  }
-
-  String get subtext {
-    switch (this) {
-      case _LoadPhase.destinationAnalysis:
-        return 'Scanning transport hubs, ports & accessibility...';
-      case _LoadPhase.routeGeneration:
-        return 'Computing sea + land route combinations...';
-      case _LoadPhase.providerMatching:
-        return 'Connecting with BTO-verified drivers & boat operators...';
-      case _LoadPhase.safetyCheck:
-        return 'Cross-referencing weather data & route risk levels...';
-      case _LoadPhase.finalizing:
-        return 'Official fares locked in. Route confirmed. Ready!';
-    }
-  }
-
-  List<Color> get gradientColors {
-    switch (this) {
-      case _LoadPhase.destinationAnalysis:
-        return [const Color(0xFF1E3A8A), const Color(0xFF0369A1)];
-      case _LoadPhase.routeGeneration:
-        return [const Color(0xFF0369A1), const Color(0xFF0891B2)];
-      case _LoadPhase.providerMatching:
-        return [const Color(0xFF0891B2), const Color(0xFF0D9488)];
-      case _LoadPhase.safetyCheck:
-        return [const Color(0xFF0D9488), const Color(0xFF059669)];
-      case _LoadPhase.finalizing:
-        return [const Color(0xFF1E3A8A), const Color(0xFFFB923C)];
-    }
-  }
-
-  // Duration each phase is shown
-  Duration get duration {
-    switch (this) {
-      case _LoadPhase.destinationAnalysis:
-        return const Duration(milliseconds: 1400);
-      case _LoadPhase.routeGeneration:
-        return const Duration(milliseconds: 1400);
-      case _LoadPhase.providerMatching:
-        return const Duration(milliseconds: 1400);
-      case _LoadPhase.safetyCheck:
-        return const Duration(milliseconds: 1200);
-      case _LoadPhase.finalizing:
-        return const Duration(milliseconds: 900);
-    }
-  }
-}
-
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Generating Screen — smart-loading interstitial
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// 5-phase smart-loading interstitial for BiliRoute, built around a single looping
-/// `travel.json` Lottie animation (replacing the previous custom-painted icon/graphic per phase)
-/// while the status text, progress bar, and background still advance through the 5 phases:
-///   Phase 1 — Destination Analysis    (scanning island landmarks)
-///   Phase 2 — Route Generation        (land + sea route computation; real query fires here)
-///   Phase 3 — Provider Matching       (BTO-verified provider lookup)
-///   Phase 4 — Safety & Weather Check  (advisory cross-reference)
-///   Phase 5 — Finalization            (success)
+/// Interstitial shown between "Find Best Route" and the result screen: the Sambawan photo as a
+/// backdrop, with a route that draws itself from the tourist's real starting point to the real
+/// destination (traveler ring riding the tip, waypoints filling in), a Lottie map badge, and a
+/// single "Finding your route" caption.
 ///
-/// Navigation: pushReplacement('/itinerary-result') on completion.
+/// The recommendation query fires immediately; the animation just runs for a fixed, short
+/// duration and then navigates (`pushReplacement` to the itinerary result).
 class GeneratingScreen extends StatefulWidget {
   const GeneratingScreen({super.key, this.payload});
 
@@ -118,61 +35,35 @@ class GeneratingScreen extends StatefulWidget {
 
 class _GeneratingScreenState extends State<GeneratingScreen>
     with TickerProviderStateMixin {
-  // Current phase
-  _LoadPhase _phase = _LoadPhase.destinationAnalysis;
+  static const _journeyDuration = Duration(milliseconds: 3800);
 
-  // Background ambient orb rotation
-  late final AnimationController _orbController;
+  late final AnimationController _journey;
+  late final AnimationController _pulse;
 
-  // Progress bar animation
-  late final AnimationController _progressController;
-
-  // Derived progress value (0.0 – 1.0) per phase
-  double get _progress =>
-      (_phase.index + 1) / _LoadPhase.values.length;
+  /// The origin must come from the tourist's selection; it is never defaulted.
+  bool get _hasOrigin => (widget.payload?.originName ?? '').isNotEmpty;
 
   @override
   void initState() {
     super.initState();
 
-    _orbController = AnimationController(
-      vsync:    this,
-      duration: const Duration(seconds: 12),
-    )..repeat();
+    _journey = AnimationController(vsync: this, duration: _journeyDuration);
+    _pulse   = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))
+      ..repeat();
 
-    _progressController = AnimationController(
-      vsync:    this,
-      duration: const Duration(milliseconds: 600),
-    );
-
-    if (_hasOrigin) _runSequence();
+    if (_hasOrigin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _triggerRecommendationQuery();
+        _runJourney();
+      });
+    }
   }
 
-  /// The origin must come from the tourist's selection; it is never defaulted.
-  bool get _hasOrigin => (widget.payload?.originName ?? '').isNotEmpty;
-
-  Future<void> _runSequence() async {
-    for (final phase in _LoadPhase.values) {
-      if (!mounted) return;
-
-      setState(() => _phase = phase);
-
-      // Animate progress bar to new value
-      _progressController.animateTo(
-        _progress,
-        duration: const Duration(milliseconds: 550),
-        curve: Curves.easeInOutCubic,
-      );
-
-      if (phase == _LoadPhase.routeGeneration) {
-        _triggerRecommendationQuery();
-      }
-
-      await Future.delayed(phase.duration);
-    }
-
+  Future<void> _runJourney() async {
+    await _journey.animateTo(1.0, curve: Curves.easeInOutCubic);
     if (!mounted) return;
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 700));
     if (!mounted) return;
     context.pushReplacement(
       AppRouter.itineraryResult,
@@ -215,8 +106,8 @@ class _GeneratingScreenState extends State<GeneratingScreen>
 
   @override
   void dispose() {
-    _orbController.dispose();
-    _progressController.dispose();
+    _journey.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
@@ -247,215 +138,202 @@ class _GeneratingScreenState extends State<GeneratingScreen>
         ),
       );
     }
+
+    final origin      = widget.payload?.originName ?? '';
+    final destination = widget.payload?.destinationName ?? '';
+
     return Scaffold(
-      body: AnimatedContainer(
-        duration: const Duration(milliseconds: 800),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end:   Alignment.bottomRight,
-            colors: _phase.gradientColors,
+      backgroundColor: const Color(0xFF0A2A5E),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // ── Photo background (Sambawan aerial) + blue scrim for legibility ──
+          Image.asset(
+            'assets/images/try.jpeg',
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, 0.15),
+            errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF0A2A5E)),
           ),
-        ),
-        child: Stack(
-          children: [
-            // ── Layer 0: Ambient floating particles ─────────────────────────
-            const Positioned.fill(
-              child: AmbientParticles(
-                count:     10,
-                color:     Color(0xFF7DD3FC),
-                maxRadius: 2.8,
-                speed:     0.6,
-                opacity:   0.30,
-                seed:      77,
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end:   Alignment.bottomCenter,
+                colors: [Color(0xCC0A2A5E), Color(0x660B3B7A), Color(0x8C0A2A5E), Color(0xE60A2A5E)],
+                stops:  [0.0, 0.35, 0.65, 1.0],
               ),
             ),
+          ),
 
-            // ── Layer 1: Ambient rotating orbs ──────────────────────────────
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _orbController,
-                builder: (_, child) => CustomPaint(
-                  painter: _AmbientOrbPainter(
-                    progress: _orbController.value,
-                    phase:    _phase.index,
+          SafeArea(
+            child: Column(
+              children: [
+                // ── Header: brand left, tagline right ─────────────────────
+                Padding(
+                  padding: EdgeInsets.fromLTRB(22.w, 14.h, 22.w, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppLogoLoop(size: 44.r, fallbackIconColor: Colors.white),
+                      SizedBox(width: 10.w),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'BiliRoute',
+                            style: TextStyle(
+                              color: Colors.white, fontSize: 22.sp,
+                              fontWeight: FontWeight.w800, height: 1.1),
+                          ),
+                          Text(
+                            'Biliran Tourism Assistant',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 10.5.sp, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ),
 
-            // ── Layer 2: Main UI content ─────────────────────────────────────
-            SafeArea(
-              child: Column(
-                children: [
-                  const Spacer(flex: 2),
+                const Spacer(flex: 2),
 
-                  // ── Travel Lottie (replaces the old per-phase custom-painted icon) ─
-                  SizedBox(
-                    width:  180.w,
-                    height: 180.w,
-                    child: Lottie.asset(AppAssets.travelLottie, fit: BoxFit.contain),
+                // ── Route journey with FROM / TO labels ───────────────────
+                SizedBox(
+                  height: 270.h,
+                  width:  double.infinity,
+                  child: LayoutBuilder(
+                    builder: (context, c) {
+                      final startPt = Offset(c.maxWidth * _JourneyPainter.startX, c.maxHeight * _JourneyPainter.startY);
+                      final endPt   = Offset(c.maxWidth * _JourneyPainter.endX,   c.maxHeight * _JourneyPainter.endY);
+                      return Stack(
+                        children: [
+                          Positioned.fill(
+                            child: AnimatedBuilder(
+                              animation: Listenable.merge([_journey, _pulse]),
+                              builder: (_, _) => CustomPaint(
+                                painter: _JourneyPainter(t: _journey.value, pulse: _pulse.value),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: (startPt.dx - 14.w).clamp(8.w, c.maxWidth),
+                            top:  startPt.dy - 58.h,
+                            width: c.maxWidth * 0.42,
+                            child: _EndpointLabel(caption: 'FROM', name: origin, alignEnd: false),
+                          ),
+                          // Sits directly above the destination pin (pin head tops out ~34px
+                          // over the route's end point).
+                          Positioned(
+                            right:  (c.maxWidth - endPt.dx - 12.w).clamp(8.w, c.maxWidth),
+                            bottom: c.maxHeight - endPt.dy + 40.h,
+                            width:  c.maxWidth * 0.42,
+                            child: _EndpointLabel(caption: 'TO', name: destination, alignEnd: true),
+                          ),
+                        ],
+                      );
+                    },
                   ),
+                ),
 
-                  SizedBox(height: 12.h),
+                const Spacer(flex: 2),
 
-                  // ── Progress % centred below the animation ──────────────────
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 48.w),
-                    child: _AnimatedProgressBar(
-                      controller: _progressController,
-                    ),
-                  ),
-
-                  SizedBox(height: 20.h),
-
-                  // ── Headline ───────────────────────────────────────────────
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 450),
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.12),
-                          end:   Offset.zero,
-                        ).animate(CurvedAnimation(
-                          parent: anim,
-                          curve:  Curves.easeOutCubic,
-                        )),
-                        child: child,
-                      ),
-                    ),
-                    child: Text(
-                      _phase.headline,
-                      key:       ValueKey(_phase.index),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color:      Colors.white,
-                        fontSize:   24.sp,
-                        fontWeight: FontWeight.w800,
-                        height:     1.28,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 10.h),
-
-                  // ── Sub-text ───────────────────────────────────────────────
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 32.w),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 380),
-                      child: Text(
-                        _phase.subtext,
-                        key:       ValueKey('sub_${_phase.index}'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color:    Colors.white.withValues(alpha: 0.72),
-                          fontSize: 12.sp,
-                          height:   1.5,
+                // ── Compass badge: rotating ring around the map Lottie ─────
+                SizedBox(
+                  width: 92.r, height: 92.r,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      AnimatedBuilder(
+                        animation: Listenable.merge([_journey, _pulse]),
+                        builder: (_, _) => CustomPaint(
+                          size: Size.square(92.r),
+                          painter: _RingPainter(spin: _journey.value * 2 * math.pi * 1.5 + _pulse.value * 0.6),
                         ),
                       ),
-                    ),
-                  ),
-
-                  const Spacer(flex: 2),
-
-                  // ── Phase detail chips ─────────────────────────────────────
-                  _PhaseDetailChips(phase: _phase),
-
-                  SizedBox(height: 16.h),
-
-                  // ── BiliRoute branding footer ─────────────────────────────
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 20.h),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.route_rounded,
-                          color: Colors.white.withValues(alpha: 0.45),
-                          size:  14.sp,
+                      Container(
+                        width: 70.r, height: 70.r,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0x66072046),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
                         ),
-                        SizedBox(width: 6.w),
-                        Text(
-                          'BiliRoute  ·  Smart Tourism Mobility Platform',
-                          style: TextStyle(
-                            color:        Colors.white.withValues(alpha: 0.45),
-                            fontSize:     9.5.sp,
-                            letterSpacing: 0.4,
-                            fontWeight:   FontWeight.w500,
+                        child: ClipOval(
+                          child: Lottie.asset(
+                            AppAssets.mapLottie,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                Icon(Icons.navigation_rounded, color: const Color(0xFF67E8F9), size: 30.sp),
                           ),
                         ),
-                      ],
-                    ),
-                  ).animate(delay: 300.ms).fade(duration: 600.ms),
-                ],
-              ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SizedBox(height: 14.h),
+
+                AnimatedBuilder(
+                  animation: _journey,
+                  builder: (_, _) {
+                    final dots = '.' * (1 + ((_journey.value * 9).floor() % 3));
+                    return Text(
+                      _journey.value > 0.9 ? 'Almost there' : 'Finding your route$dots',
+                      style: TextStyle(
+                        color: Colors.white, fontSize: 25.sp,
+                        fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                    );
+                  },
+                ),
+                SizedBox(height: 8.h),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 48.w),
+                  child: Text(
+                    "We're checking the best routes, fares,\nand transport options for you.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: 12.5.sp, height: 1.5),
+                  ),
+                ),
+
+                const Spacer(flex: 2),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ───────────────────────────────────────────────────────────────────────────────
-// Animated progress bar (no step labels, centred %)
-// ───────────────────────────────────────────────────────────────────────────────
-
-class _AnimatedProgressBar extends StatelessWidget {
-  const _AnimatedProgressBar({required this.controller});
-  final AnimationController controller;
+class _EndpointLabel extends StatelessWidget {
+  const _EndpointLabel({required this.caption, required this.name, required this.alignEnd});
+  final String caption;
+  final String name;
+  final bool   alignEnd;
 
   @override
   Widget build(BuildContext context) {
+    final shadow = [Shadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 6)];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
-        // Glowing white progress track
-        Container(
-          height:      5.h,
-          decoration: BoxDecoration(
-            color:        Colors.white.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (_, _) => FractionallySizedBox(
-              alignment:   Alignment.centerLeft,
-              widthFactor: controller.value,
-              child: Container(
-                decoration: BoxDecoration(
-                  color:        Colors.white,
-                  borderRadius: BorderRadius.circular(99),
-                  boxShadow: [
-                    BoxShadow(
-                      color:      Colors.white.withValues(alpha: 0.55),
-                      blurRadius: 8,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        Text(
+          caption,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.75), fontSize: 8.5.sp,
+            fontWeight: FontWeight.w700, letterSpacing: 1.2, shadows: shadow),
         ),
-        SizedBox(height: 10.h),
-        // Centred percentage label only
-        AnimatedBuilder(
-          animation: controller,
-          builder: (_, _) => Text(
-            '${(controller.value * 100).round()}%',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color:        Colors.white.withValues(alpha: 0.70),
-              fontSize:     13.sp,
-              fontWeight:   FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
-          ),
+        Text(
+          name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+          style: TextStyle(
+            color: Colors.white, fontSize: 15.sp, fontWeight: FontWeight.w700,
+            height: 1.15, shadows: shadow),
         ),
       ],
     );
@@ -463,164 +341,181 @@ class _AnimatedProgressBar extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Phase detail chips (small info rows)
+// Painters
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _PhaseDetailChips extends StatelessWidget {
-  const _PhaseDetailChips({required this.phase});
-  final _LoadPhase phase;
+/// A thin glowing route that draws itself start → destination ([t] 0→1): dashed ahead of the
+/// traveler, solid cyan behind it, with hollow waypoints that fill in as they're passed and a
+/// ringed marker riding the tip. [pulse] (0→1, repeating) drives the breathing glow.
+class _JourneyPainter extends CustomPainter {
+  _JourneyPainter({required this.t, required this.pulse});
+  final double t;
+  final double pulse;
 
-  static const _phaseChips = {
-    _LoadPhase.destinationAnalysis: [
-      (Icons.holiday_village_rounded, 'Sambawan Island'),
-      (Icons.water_rounded,           'Tinago Falls'),
-      (Icons.beach_access_rounded,    'Agta Beach'),
-    ],
-    _LoadPhase.routeGeneration: [
-      (Icons.airport_shuttle_rounded, 'Multicab routes'),
-      (Icons.sailing_rounded,         'Sea crossings'),
-      (Icons.two_wheeler_rounded,     'Habal-habal trails'),
-    ],
-    _LoadPhase.providerMatching: [
-      (Icons.verified_rounded,        'BTO-DRV-0001 matched'),
-      (Icons.verified_rounded,        'BTO-BOT-0001 matched'),
-      (Icons.verified_rounded,        'BTO-GDE-0001 matched'),
-    ],
-    _LoadPhase.safetyCheck: [
-      (Icons.waves_rounded,           'Sea travel advisory'),
-      (Icons.terrain_rounded,         'Landslide risk: LOW'),
-      (Icons.wb_cloudy_rounded,       'Weather: Moderate'),
-    ],
-    _LoadPhase.finalizing: [
-      (Icons.payments_rounded,        'Official fares locked'),
-      (Icons.check_circle_rounded,    'Route confirmed'),
-      (Icons.local_phone_rounded,     'Provider contacts ready'),
-    ],
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final chips = _phaseChips[phase] ?? [];
-
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 380),
-      child: SingleChildScrollView(
-        key:             ValueKey(phase.index),
-        scrollDirection: Axis.horizontal,
-        padding:         EdgeInsets.symmetric(horizontal: 28.w),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: chips.asMap().entries.map((entry) {
-            final i    = entry.key;
-            final chip = entry.value;
-            return Padding(
-              padding: EdgeInsets.only(
-                right: i < chips.length - 1 ? 8.w : 0,
-              ),
-              child: _InfoChip(icon: chip.$1, label: chip.$2, index: i),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({
-    required this.icon,
-    required this.label,
-    required this.index,
-  });
-  final IconData icon;
-  final String   label;
-  final int      index;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-      decoration: BoxDecoration(
-        color:        Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.22),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 11.sp),
-          SizedBox(width: 5.w),
-          Text(
-            label,
-            style: TextStyle(
-              color:      Colors.white,
-              fontSize:   9.5.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    )
-        .animate(delay: (index * 80).ms)
-        .fade(duration: 350.ms)
-        .slideY(begin: 0.18, end: 0);
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Ambient background painter (kept — generic atmosphere, not a "step" visual)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Slow-rotating ambient orbs in the background.
-class _AmbientOrbPainter extends CustomPainter {
-  _AmbientOrbPainter({required this.progress, required this.phase});
-  final double progress;
-  final int    phase;
+  // Fractions of the paint area — shared with the screen so FROM/TO labels sit by the endpoints.
+  static const startX = 0.14, startY = 0.74, endX = 0.84, endY = 0.22;
+  static const _waypoints = [0.25, 0.5, 0.75];
+  static const _cyan = Color(0xFF67E8F9);
+  static const _teal = Color(0xFF2DD4BF);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
+    final start = Offset(size.width * startX, size.height * startY);
+    final end   = Offset(size.width * endX,   size.height * endY);
 
-    final orbs = [
-      // Top-left large orb
-      (
-        cx: cx * 0.3 + math.cos(progress * math.pi * 2) * 30,
-        cy: cy * 0.5 + math.sin(progress * math.pi * 2) * 20,
-        r:  size.width * 0.48,
-        a:  0.065,
-      ),
-      // Bottom-right orb
-      (
-        cx: cx * 1.7 + math.sin(progress * math.pi * 2) * 25,
-        cy: cy * 1.5 + math.cos(progress * math.pi * 2) * 30,
-        r:  size.width * 0.42,
-        a:  0.055,
-      ),
-      // Centre-top small orb
-      (
-        cx: cx + math.cos(progress * math.pi * 2 + 1.0) * 50,
-        cy: cy * 0.25 + math.sin(progress * math.pi * 2) * 15,
-        r:  size.width * 0.22,
-        a:  0.045,
-      ),
-    ];
+    final route = Path()
+      ..moveTo(start.dx, start.dy)
+      ..cubicTo(
+        size.width * 0.38, size.height * 0.80,
+        size.width * 0.50, size.height * 0.34,
+        size.width * 0.66, size.height * 0.36,
+      )
+      ..cubicTo(
+        size.width * 0.74, size.height * 0.37,
+        size.width * 0.78, size.height * 0.25,
+        end.dx, end.dy,
+      );
+    final metric = route.computeMetrics().first;
+    final total  = metric.length;
+    final tip    = metric.getTangentForOffset(total * t)!.position;
 
-    for (final orb in orbs) {
+    // Dashed path still ahead.
+    final dash = Paint()
+      ..color       = Colors.white.withValues(alpha: 0.6)
+      ..style       = PaintingStyle.stroke
+      ..strokeCap   = StrokeCap.round
+      ..strokeWidth = 2;
+    for (double d = total * t; d < total; d += 14) {
+      canvas.drawPath(metric.extractPath(d, math.min(d + 7, total)), dash);
+    }
+
+    // Solid drawn path with glow.
+    final drawn = metric.extractPath(0, total * t);
+    canvas.drawPath(
+      drawn,
+      Paint()
+        ..color       = _cyan.withValues(alpha: 0.5)
+        ..style       = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..maskFilter  = const ui.MaskFilter.blur(BlurStyle.normal, 6),
+    );
+    canvas.drawPath(
+      drawn,
+      Paint()
+        ..color       = _cyan
+        ..style       = PaintingStyle.stroke
+        ..strokeCap   = StrokeCap.round
+        ..strokeWidth = 2.6,
+    );
+
+    // Hollow waypoints that fill once passed.
+    for (final f in _waypoints) {
+      final pos    = metric.getTangentForOffset(total * f)!.position;
+      final passed = t >= f;
+      canvas.drawCircle(pos, 6.5, Paint()..color = const Color(0xB3072046));
       canvas.drawCircle(
-        Offset(orb.cx, orb.cy),
-        orb.r,
+        pos,
+        6.5,
         Paint()
-          ..color = Colors.white.withValues(alpha: orb.a)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 60),
+          ..color       = passed ? _cyan : Colors.white
+          ..style       = PaintingStyle.stroke
+          ..strokeWidth = 1.8,
+      );
+      if (passed) canvas.drawCircle(pos, 2.6, Paint()..color = _cyan);
+    }
+
+    // Origin: ringed cyan marker.
+    canvas.drawCircle(start, 17, Paint()..color = _cyan.withValues(alpha: 0.22));
+    canvas.drawCircle(
+      start,
+      12,
+      Paint()
+        ..color       = _cyan
+        ..style       = PaintingStyle.stroke
+        ..strokeWidth = 2.4,
+    );
+    canvas.drawCircle(start, 5.5, Paint()..color = _cyan);
+
+    // Destination pin — dim until the route nears it, then rippling teal.
+    final reveal = ((t - 0.7) / 0.3).clamp(0.0, 1.0);
+    final a      = 0.55 + 0.45 * reveal;
+    if (reveal > 0) {
+      canvas.drawCircle(
+        end,
+        10 + pulse * 18,
+        Paint()
+          ..color       = _teal.withValues(alpha: (1 - pulse) * 0.5 * reveal)
+          ..style       = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    final bounce = t >= 1.0 ? math.sin(pulse * math.pi) * 3 : 0.0;
+    final head   = end.translate(0, -19 - bounce);
+    final tail   = Path()
+      ..moveTo(head.dx - 8, head.dy + 7)
+      ..lineTo(end.dx, end.dy)
+      ..lineTo(head.dx + 8, head.dy + 7)
+      ..close();
+    final pin = Paint()..color = _teal.withValues(alpha: a);
+    canvas.drawPath(tail, pin);
+    canvas.drawCircle(head, 12, pin);
+    canvas.drawCircle(head, 4.6, Paint()..color = Colors.white.withValues(alpha: a));
+
+    // Traveler: the big white ring riding the tip.
+    if (t < 1.0) {
+      canvas.drawCircle(
+        tip,
+        15 + pulse * 5,
+        Paint()
+          ..color      = Colors.white.withValues(alpha: 0.25)
+          ..maskFilter = const ui.MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      canvas.drawCircle(tip, 9, Paint()..color = const Color(0xFF0A2A5E));
+      canvas.drawCircle(
+        tip,
+        9,
+        Paint()
+          ..color       = Colors.white
+          ..style       = PaintingStyle.stroke
+          ..strokeWidth = 3.2,
       );
     }
   }
 
   @override
-  bool shouldRepaint(_AmbientOrbPainter old) =>
-      old.progress != progress || old.phase != phase;
+  bool shouldRepaint(_JourneyPainter old) => old.t != t || old.pulse != pulse;
+}
+
+/// Thin cyan ring with a bright sweeping arc, drawn around the compass badge.
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.spin});
+  final double spin;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 2;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color       = const Color(0xFF67E8F9).withValues(alpha: 0.28)
+        ..style       = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      spin,
+      math.pi * 0.75,
+      false,
+      Paint()
+        ..color       = const Color(0xFF67E8F9)
+        ..style       = PaintingStyle.stroke
+        ..strokeCap   = StrokeCap.round
+        ..strokeWidth = 3,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.spin != spin;
 }

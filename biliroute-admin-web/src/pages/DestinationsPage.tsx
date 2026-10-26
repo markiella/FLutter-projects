@@ -16,7 +16,20 @@ import {
 import { destinationAdminApi } from '../api/destinationAdmin.api';
 import { DestinationFormModal } from '../components/destinations/DestinationFormModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
-import type { Destination, PublicationStatus, VerificationStatus } from '../types';
+import { CATEGORY_BY_LISTING_TYPE, ALL_CATEGORIES, LISTING_TYPES } from '../constants/destinationCategories';
+import type { Destination, ListingType, PublicationStatus, VerificationStatus } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
+
+const LISTING_TYPE_LABELS: Record<ListingType, string> = {
+  Go: 'Where to Go',
+  Eat: 'Where to Eat',
+  Stay: 'Where to Stay',
+};
+const LISTING_TYPE_BADGE_CLASS: Record<ListingType, string> = {
+  Go: 'badge-info',
+  Eat: 'badge-warning',
+  Stay: 'badge-success',
+};
 
 export const DestinationsPage: React.FC = () => {
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -25,6 +38,7 @@ export const DestinationsPage: React.FC = () => {
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedListingType, setSelectedListingType] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedVerification, setSelectedVerification] = useState<string>('all');
   const [selectedPublication, setSelectedPublication] = useState<string>('all');
@@ -34,6 +48,8 @@ export const DestinationsPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingDestination, setEditingDestination] = useState<Destination | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const { confirm, alert: alertDialog, dialog } = useConfirmDialog();
 
   const fetchDestinations = useCallback(async () => {
     try {
@@ -64,6 +80,11 @@ export const DestinationsPage: React.FC = () => {
         if (!nameMatch && !munMatch && !descMatch) return false;
       }
 
+      // Listing type
+      if (selectedListingType !== 'all' && dest.listingType !== selectedListingType) {
+        return false;
+      }
+
       // Category
       if (selectedCategory !== 'all' && dest.category.toLowerCase() !== selectedCategory.toLowerCase()) {
         return false;
@@ -81,9 +102,9 @@ export const DestinationsPage: React.FC = () => {
 
       return true;
     });
-  }, [destinations, searchQuery, selectedCategory, selectedVerification, selectedPublication]);
+  }, [destinations, searchQuery, selectedListingType, selectedCategory, selectedVerification, selectedPublication]);
 
-  useEffect(() => setPage(1), [searchQuery, selectedCategory, selectedVerification, selectedPublication]);
+  useEffect(() => setPage(1), [searchQuery, selectedListingType, selectedCategory, selectedVerification, selectedPublication]);
 
   const pageItems = useMemo(
     () => filteredDestinations.slice((page - 1) * DEFAULT_PAGE_SIZE, page * DEFAULT_PAGE_SIZE),
@@ -110,39 +131,42 @@ export const DestinationsPage: React.FC = () => {
   };
 
   const handlePublish = async (id: string, name: string) => {
-    if (!window.confirm(`Publish destination "${name}" for mobile app users?`)) return;
+    const ok = await confirm({ title: 'Publish Destination', message: `Publish destination "${name}" for mobile app users?` });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await destinationAdminApi.publishDestination(id);
       await fetchDestinations();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to publish destination.');
+      await alertDialog({ title: 'Publish Failed', message: err instanceof Error ? err.message : 'Failed to publish destination.' });
     } finally {
       setActionLoadingId(null);
     }
   };
 
   const handleArchive = async (id: string, name: string) => {
-    if (!window.confirm(`Archive destination "${name}"? It will be unlisted from public view.`)) return;
+    const ok = await confirm({ title: 'Archive Destination', message: `Archive destination "${name}"? It will be unlisted from public view.`, danger: true });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await destinationAdminApi.archiveDestination(id);
       await fetchDestinations();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to archive destination.');
+      await alertDialog({ title: 'Archive Failed', message: err instanceof Error ? err.message : 'Failed to archive destination.' });
     } finally {
       setActionLoadingId(null);
     }
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`PERMANENTLY delete destination "${name}"? This action cannot be undone.`)) return;
+    const ok = await confirm({ title: 'Delete Destination', message: `PERMANENTLY delete destination "${name}"? This action cannot be undone.`, danger: true, confirmLabel: 'Delete' });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await destinationAdminApi.deleteDestination(id);
       await fetchDestinations();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to delete destination.');
+      await alertDialog({ title: 'Delete Failed', message: err instanceof Error ? err.message : 'Failed to delete destination.' });
     } finally {
       setActionLoadingId(null);
     }
@@ -171,6 +195,7 @@ export const DestinationsPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       {/* Title & Header Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -290,17 +315,25 @@ export const DestinationsPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Filter size={16} style={{ color: 'var(--text-secondary)' }} />
           <select
+            value={selectedListingType}
+            onChange={(e) => { setSelectedListingType(e.target.value); setSelectedCategory('all'); }}
+            style={{ padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '0.875rem', backgroundColor: '#FFFFFF' }}
+          >
+            <option value="all">All Listing Types</option>
+            {LISTING_TYPES.map((lt) => (
+              <option key={lt} value={lt}>{LISTING_TYPE_LABELS[lt]}</option>
+            ))}
+          </select>
+
+          <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             style={{ padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '0.875rem', backgroundColor: '#FFFFFF' }}
           >
             <option value="all">All Categories</option>
-            <option value="Island">Island</option>
-            <option value="Beach">Beach</option>
-            <option value="Falls">Falls</option>
-            <option value="Forest">Forest</option>
-            <option value="Historical">Historical</option>
-            <option value="Others">Others</option>
+            {(selectedListingType === 'all' ? ALL_CATEGORIES : CATEGORY_BY_LISTING_TYPE[selectedListingType as ListingType]).map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
           </select>
 
           <select
@@ -322,6 +355,7 @@ export const DestinationsPage: React.FC = () => {
           <thead>
             <tr>
               <th>Destination Name</th>
+              <th>Listing Type</th>
               <th>Category</th>
               <th>Location</th>
               <th>GeoJSON Coordinates [lng, lat]</th>
@@ -333,13 +367,13 @@ export const DestinationsPage: React.FC = () => {
           <tbody>
             {loading && destinations.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                   Loading BiliRoute destinations...
                 </td>
               </tr>
             ) : filteredDestinations.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                   No destinations match your search or filter criteria.
                 </td>
               </tr>
@@ -361,6 +395,9 @@ export const DestinationsPage: React.FC = () => {
                         )}
                       </div>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>/{dest.slug}</span>
+                    </td>
+                    <td>
+                      <span className={`badge ${LISTING_TYPE_BADGE_CLASS[dest.listingType || 'Go']}`}>{LISTING_TYPE_LABELS[dest.listingType || 'Go']}</span>
                     </td>
                     <td>
                       <span className="badge badge-info">{dest.category}</span>

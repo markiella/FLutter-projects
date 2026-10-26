@@ -16,8 +16,11 @@ const SEA_MODES = ['Boat', 'Boat Charter', 'Ferry'];
 
 exports.getPublishedDestinations = async (req, res, next) => {
   try {
-    const { category, search } = req.query;
-    const query = { publicationStatus: 'published' };
+    const { category, search, listingType } = req.query;
+    // Defaults to 'Go' when not supplied — existing callers (the tourist app's Home screen) never
+    // send this param, and must keep seeing only tourist attractions, not Eat/Stay listings mixed in,
+    // once those exist and get published.
+    const query = { publicationStatus: 'published', listingType: listingType || 'Go' };
 
     if (category) {
       query.category = new RegExp(`^${category}$`, 'i');
@@ -167,10 +170,13 @@ exports.getNearbyDestinations = async (req, res, next) => {
 exports.getDestinationsByCategory = async (req, res, next) => {
   try {
     const { category } = req.params;
-    const destinations = await Destination.find({
+    const { listingType } = req.query;
+    const query = {
       category: new RegExp(`^${category}$`, 'i'),
       publicationStatus: 'published',
-    }).sort({ name: 1 });
+    };
+    if (listingType) query.listingType = listingType;
+    const destinations = await Destination.find(query).sort({ name: 1 });
 
     res.status(200).json({
       success: true,
@@ -186,11 +192,12 @@ exports.getDestinationsByCategory = async (req, res, next) => {
 
 exports.getAllDestinationsAdmin = async (req, res, next) => {
   try {
-    const { status, verification } = req.query;
+    const { status, verification, listingType } = req.query;
     const query = {};
 
     if (status) query.publicationStatus = status;
     if (verification) query.verificationStatus = verification;
+    if (listingType) query.listingType = listingType;
 
     const destinations = await Destination.find(query).sort({ updatedAt: -1 });
 
@@ -373,7 +380,7 @@ exports.deleteDestination = async (req, res, next) => {
     await logAudit({
       actorId: req.userId,
       actorName: req.user.fullName,
-      action: 'archived_destination',
+      action: 'deleted_destination',
       entityType: 'destination',
       entityId: destination._id,
       entityLabel: destination.name,

@@ -10,6 +10,7 @@ import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../data/transport/route_option.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../widgets/pick_tiles.dart';
 import '../../auth/repositories/auth_repository.dart';
 import '../../destinations/repositories/destination_repository.dart';
 import '../../recommendations/services/recommendation_api_service.dart';
@@ -50,6 +51,7 @@ class _AiRecommendationsSectionState extends State<AiRecommendationsSection> {
 
   // origins
   List<String>? _origins;
+  Map<String, String?> _originTypes = {}; // name → Terminal/Port/Shed, for the tile icons
   bool _originsLoading = true;
   Object? _originsError;
   String? _origin;
@@ -70,8 +72,14 @@ class _AiRecommendationsSectionState extends State<AiRecommendationsSection> {
     setState(() { _originsLoading = true; _originsError = null; });
     try {
       final o = await _routeApi.getAvailableOrigins();
+      var types = <String, String?>{};
+      try {
+        types = {for (final p in await _routeApi.getAllActiveStartingPointsWithCoords()) p.name: p.type};
+      } catch (_) {
+        // Icons are a nicety — tiles fall back to a generic pin without type info.
+      }
       if (!mounted) return;
-      setState(() { _origins = o; _originsLoading = false; });
+      setState(() { _origins = o; _originTypes = types; _originsLoading = false; });
     } catch (e) {
       if (!mounted) return;
       setState(() { _originsError = e; _originsLoading = false; });
@@ -157,21 +165,25 @@ class _AiRecommendationsSectionState extends State<AiRecommendationsSection> {
           Text(l10n.routeStartingFrom,
               style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700)),
           SizedBox(height: 6.h),
-          Wrap(
-            spacing: 8.w, runSpacing: 4.h,
-            children: [
-              for (final o in _origins!)
-                ChoiceChip(
-                  label: Text(o),
-                  selected: o == origin,
-                  onSelected: (sel) => setState(() {
-                    _origin      = sel ? o : null;
-                    _loadedKey   = '';
-                    _suggestions = const [];
-                    _error       = null;
-                  }),
-                ),
-            ],
+          PickGrid<String>(
+            items:          _origins!,
+            selected:       origin,
+            keyOf:          (o) => o,
+            labelOf:        (o) => '$o ${_originTypes[o] ?? ''}',
+            sheetTitle:     l10n.routeStartingFrom,
+            mainAxisExtent: 112.h,
+            onSelected:     (o) => setState(() {
+              _origin      = o == _origin ? null : o;
+              _loadedKey   = '';
+              _suggestions = const [];
+              _error       = null;
+            }),
+            tileBuilder: (o, selected, onTap) => PickOriginTile(
+              name:     o,
+              type:     _originTypes[o],
+              selected: selected,
+              onTap:    onTap,
+            ),
           ),
           SizedBox(height: 4.h),
           Text(l10n.routeManualOriginNote,

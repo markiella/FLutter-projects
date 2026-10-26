@@ -4,6 +4,7 @@ import { Bell, ChevronLeft, ChevronRight, FileText, LayoutDashboard, LogOut, Map
 import { useAuth } from '../contexts/AuthContext.tsx';
 import NotificationBell from '../components/notifications/NotificationBell.tsx';
 import { ConfirmDialog } from '../components/common/ui.tsx';
+import { LogoLoop } from '../components/common/LogoLoop.tsx';
 
 const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -48,7 +49,11 @@ export default function PortalLayout() {
       <aside id="nav" className={`side${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`} aria-label="Sidebar">
         <div className="side-brand">
           <div className="side-logo">
-            <span className="logo-tile"><MapPinned size={20} aria-hidden="true" /></span>
+            <LogoLoop
+              size={34}
+              fallback={<MapPinned size={20} aria-hidden="true" color="var(--teal)" />}
+              style={{ flexShrink: 0 }}
+            />
             <div><strong>BiliRoute</strong><span className="sub">Stakeholder Portal</span></div>
           </div>
           <button type="button" className="icon-btn collapse-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>

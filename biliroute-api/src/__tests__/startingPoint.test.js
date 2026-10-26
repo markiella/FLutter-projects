@@ -34,10 +34,25 @@ describe('Starting points (Phase A — GPS-snap-to-origin)', () => {
     await expect(bad.validate()).rejects.toThrow();
   });
 
-  test('name and municipality are each unique', async () => {
+  test('name is unique, but municipality is not (multiple points per municipality are allowed)', async () => {
     await StartingPoint.create({ name: 'Naval', municipality: 'Naval' });
     await expect(StartingPoint.create({ name: 'Naval', municipality: 'Somewhere Else' })).rejects.toThrow();
-    await expect(StartingPoint.create({ name: 'Something Else', municipality: 'Naval' })).rejects.toThrow();
+    // Same municipality, different name/type — must succeed now (e.g. a Main Terminal and a Port
+    // both in Naval).
+    const second = await StartingPoint.create({ name: 'Naval Port', municipality: 'Naval', type: 'Port' });
+    expect(second.municipality).toBe('Naval');
+  });
+
+  test('type accepts each of the 4 enum values, rejects anything else, and stays optional', async () => {
+    for (const type of ['Main Terminal', 'Sub Terminal', 'Waiting Shed', 'Port']) {
+      const p = await StartingPoint.create({ name: `Test ${type}`, municipality: 'Naval', type });
+      expect(p.type).toBe(type);
+    }
+    const noType = await StartingPoint.create({ name: 'No Type Point', municipality: 'Naval' });
+    expect(noType.type).toBeUndefined();
+
+    const bad = new StartingPoint({ name: 'Bad Type Point', municipality: 'Naval', type: 'Spaceport' });
+    await expect(bad.validate()).rejects.toThrow();
   });
 
   // ─── findNearestStartingPoint ────────────────────────────────────────────────
@@ -137,13 +152,13 @@ describe('Starting points (Phase A — GPS-snap-to-origin)', () => {
     const denied = await request(app)
       .post('/api/v1/starting-points')
       .set('Authorization', `Bearer ${tokenFor(tourist)}`)
-      .send({ name: 'Test Point', municipality: 'Test' });
+      .send({ name: 'Test Point', municipality: 'Naval' });
     expect(denied.status).toBe(403);
 
     const created = await request(app)
       .post('/api/v1/starting-points')
       .set('Authorization', `Bearer ${tokenFor(admin)}`)
-      .send({ name: 'Test Point', municipality: 'Test' });
+      .send({ name: 'Test Point', municipality: 'Naval' });
     expect(created.status).toBe(201);
     expect(created.body.data.geoJson).toBeNull();
 
@@ -165,6 +180,34 @@ describe('Starting points (Phase A — GPS-snap-to-origin)', () => {
     const tourist = await createUser({ role: 'tourist' });
     const res = await request(app).get('/api/v1/starting-points/admin/all').set('Authorization', `Bearer ${tokenFor(tourist)}`);
     expect(res.status).toBe(403);
+  });
+
+  test('GET /starting-points/admin/all?type= filters by type', async () => {
+    const admin = await createUser({ role: 'admin' });
+    await StartingPoint.create({ name: 'Naval Main Terminal', municipality: 'Naval', type: 'Main Terminal' });
+    await StartingPoint.create({ name: 'Naval Port', municipality: 'Naval', type: 'Port' });
+    await StartingPoint.create({ name: 'Almeria Port', municipality: 'Almeria', type: 'Port' });
+
+    const res = await request(app)
+      .get('/api/v1/starting-points/admin/all')
+      .query({ type: 'Port' })
+      .set('Authorization', `Bearer ${tokenFor(admin)}`);
+    expect(res.status).toBe(200);
+    expect(res.body.count).toBe(2);
+    expect(res.body.data.every((p) => p.type === 'Port')).toBe(true);
+  });
+
+  test('POST /starting-points rejects a municipality outside the real whitelist, but the model layer itself does not enforce it', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const res = await request(app)
+      .post('/api/v1/starting-points')
+      .set('Authorization', `Bearer ${tokenFor(admin)}`)
+      .send({ name: 'Nowhere Point', municipality: 'Atlantis' });
+    expect(res.status).toBe(400);
+
+    // Confirmed unconstrained at the model level — the whitelist is validator-enforced only.
+    const direct = await StartingPoint.create({ name: 'Model Level Point', municipality: 'Atlantis' });
+    expect(direct.municipality).toBe('Atlantis');
   });
 
   // ─── findNearestStartingPoint with destinationId (Phase 2 — nearest REACHABLE terminal) ────────

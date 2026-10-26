@@ -5,10 +5,12 @@ const { protect } = require('../middleware/auth');
 const { restrictTo } = require('../middleware/role');
 
 // Public
+router.get('/recent', reviewController.listRecentReviews);
 router.get('/', reviewController.listReviewsForDestination);
 
 // Tourist (logged in)
 router.get('/mine', protect, restrictTo('tourist'), reviewController.getMyReview);
+router.get('/mine/all', protect, restrictTo('tourist'), reviewController.listMyReviews);
 router.post('/', protect, restrictTo('tourist'), reviewController.createOrUpdateReview);
 router.patch('/:id/report', protect, restrictTo('tourist'), reviewController.reportReview);
 

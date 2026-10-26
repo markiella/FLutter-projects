@@ -58,7 +58,7 @@ describe('Real-location import (importRealLocations.js)', () => {
     const bad = new Destination({
       slug: 'out-of-range-check',
       name: 'x',
-      category: 'Others',
+      category: 'Hiking',
       location: { municipality: 'Naval' },
       geoJson: { type: 'Point', coordinates: [200, 11] }, // invalid longitude
     });
@@ -67,20 +67,30 @@ describe('Real-location import (importRealLocations.js)', () => {
 
   // ─── Classification rules (Option 1) ─────────────────────────────────────────
 
-  test('the 6 identifiable locations use their specified real category; the other 15 use the existing "Others" value, never a fabricated one', () => {
+  test('the 6 identifiable locations use their specified real category; the other 15 use the shared ambiguous-category placeholder, never a fabricated specific one', () => {
+    const { ALL_CATEGORIES, AMBIGUOUS_CATEGORY_PLACEHOLDER } = require('../constants/destinationCategories');
     const named = {
-      'biliran-real-location-008': 'Beach',  // Agta Beach
-      'biliran-real-location-014': 'Falls',  // Tomalistis Waterfalls
-      'biliran-real-location-015': 'Falls',  // Saob Falls
-      'biliran-real-location-016': 'Falls',  // Kasabangan Falls
-      'biliran-real-location-017': 'Others', // Kumpay Hills (no "Hills" category exists)
-      'biliran-real-location-019': 'Beach',  // Higatangan Beach
+      'biliran-real-location-008': 'Beach',          // Agta Beach
+      'biliran-real-location-014': 'Waterfalls',     // Tomalistis Waterfalls
+      'biliran-real-location-015': 'Waterfalls',     // Saob Falls
+      'biliran-real-location-016': 'Waterfalls',     // Kasabangan Falls
+      'biliran-real-location-017': 'Highland Views', // Kumpay Hills
+      'biliran-real-location-019': 'Beach',          // Higatangan Beach
     };
-    const VALID_CATEGORIES = ['Island', 'Beach', 'Falls', 'Forest', 'Historical', 'Others'];
     for (const entry of LOCATIONS) {
-      expect(VALID_CATEGORIES).toContain(entry.category);
+      expect(ALL_CATEGORIES).toContain(entry.category);
       if (named[entry.slug]) expect(entry.category).toBe(named[entry.slug]);
-      else expect(entry.category).toBe('Others');
+      else expect(entry.category).toBe(AMBIGUOUS_CATEGORY_PLACEHOLDER);
+    }
+  });
+
+  test('the 15 placeholder-category entries carry a verification note flagging them for review', () => {
+    const { AMBIGUOUS_CATEGORY_PLACEHOLDER, AMBIGUOUS_CATEGORY_NOTE } = require('../constants/destinationCategories');
+    const flagged = LOCATIONS.filter((e) => e.category === AMBIGUOUS_CATEGORY_PLACEHOLDER);
+    expect(flagged).toHaveLength(15);
+    for (const entry of flagged) {
+      const doc = toDestinationDoc(entry);
+      expect(doc.verification.verificationNotes).toBe(AMBIGUOUS_CATEGORY_NOTE);
     }
   });
 

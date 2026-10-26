@@ -48,13 +48,14 @@ dependencies:
 
   # Map & Location integration
   google_maps_flutter: ^2.9.0
-  mapbox_maps_flutter: ^3.0.0
+  maplibre_gl: ^0.27.1
   geolocator: ^13.0.2
 
   # Animation dependencies
   lottie: ^3.1.2
   rive: ^0.13.13
   flutter_animate: ^4.5.0
+  video_player: ^2.9.5
   animated_text_kit: ^4.2.2
   google_fonts: ^6.2.1
   flutter_screenutil: ^5.9.3
@@ -75,10 +76,12 @@ dependencies:
   data_table_2: ^2.5.12
   fl_chart: ^0.68.0
   share_plus: ^12.0.2
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -106,6 +109,8 @@ flutter:
     - assets/animations/
     - assets/images/
     - assets/map_style.json
+    # Offline road network (starting points, junctions, main road, spurs) from the BiliRoute GeoJSON kit.
+    - assets/network/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
@@ -132,3 +137,13 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Launcher icon + home-screen name use the BiliRoute logo (assets/images/logo.png, squared into
+# assets/icon/). Regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  remove_alpha_ios: true

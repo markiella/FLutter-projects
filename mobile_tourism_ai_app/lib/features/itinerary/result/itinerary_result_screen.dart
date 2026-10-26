@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../widgets/pinned_header.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -89,6 +90,10 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
   /// `_switchOrigin`'s job, not this getter's.
   String? _overrideOrigin;
 
+  /// The option the tourist tapped (here, or carried in from the route-selection screen). Null =
+  /// the top-ranked route.
+  String? _pickedRouteId;
+
   String? get _origin {
     final o = _overrideOrigin ?? widget.payload?.originName;
     return (o == null || o.isEmpty) ? null : o;
@@ -170,7 +175,11 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
         origin != null &&
         rec.matches(originName: origin, destinationName: destName);
     final ready = matches && rec.status == RecommendationStatus.success;
-    final best = ready ? rec.recommendedRoutes.first : null;
+    final routesList = ready ? rec.recommendedRoutes : const <RouteOption>[];
+    final pickedId = _pickedRouteId ?? widget.payload?.selectedRouteId;
+    final best = !ready
+        ? null
+        : routesList.firstWhere((r) => r.id == pickedId, orElse: () => routesList.first);
 
     return Scaffold(
       backgroundColor: _Pal(context).bg,
@@ -180,15 +189,22 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: _buildHeader(
-                context,
-                heroTag: heroTag,
-                imageAsset: imageAsset,
-                destName: destName,
-                route: best,
-                origin: origin,
-                travelDate: widget.payload?.travelDate,
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: PinnedHeaderDelegate(
+                maxHeight: 320.h,
+                statusBarH: MediaQueryData.fromView(View.of(context)).padding.top,
+                collapsedTitle: l10n.itineraryTitle,
+                collapsedSubtitle: origin != null ? '$origin → $destName' : destName,
+                header: _buildHeader(
+                  context,
+                  heroTag: heroTag,
+                  imageAsset: imageAsset,
+                  destName: destName,
+                  route: best,
+                  origin: origin,
+                  travelDate: widget.payload?.travelDate,
+                ),
               ),
             ),
             if (best == null)
@@ -260,7 +276,8 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                     padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 0),
                     child: _OtherOptions(
                       title: l10n.itineraryOtherOptions,
-                      routes: rec.recommendedRoutes.sublist(1),
+                      routes: [for (final r in rec.recommendedRoutes) if (!identical(r, best)) r],
+                      onPick: (r) => setState(() => _pickedRouteId = r.id),
                     ),
                   ),
                 ),
@@ -381,8 +398,8 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     final seen = <String>{};
     final tips = <String>[];
     for (final s in r.segments) {
-      final tip = s.type.tip;
-      if (tip != null && seen.add(s.type.label)) tips.add(tip);
+      final tip = s.tip;
+      if (tip != null && seen.add(tip)) tips.add(tip);
     }
     return tips;
   }
@@ -510,16 +527,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
               flightShuttleBuilder: _heroShuttle,
               child: ClipRRect(
                 borderRadius: radius,
-                child: Image.asset(
-                  imageAsset,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  errorBuilder: (_, e, s) => Container(
-                    decoration: const BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                    ),
-                  ),
-                ),
+                child: DestinationImage(imageAsset),
               ),
             ),
           ),
@@ -702,6 +710,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
           destination: dest,
           originName: origin,
           routeSummary: route.routeSummary,
+          route: route,
         ),
       ),
       animIndex: 0,
@@ -958,9 +967,10 @@ class _NotesCard extends StatelessWidget {
 // ── Other ranked options (backend order, read-only) ───────────────────────────
 
 class _OtherOptions extends StatelessWidget {
-  const _OtherOptions({required this.title, required this.routes});
+  const _OtherOptions({required this.title, required this.routes, required this.onPick});
   final String title;
   final List<RouteOption> routes;
+  final ValueChanged<RouteOption> onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -978,7 +988,9 @@ class _OtherOptions extends StatelessWidget {
         ),
         SizedBox(height: 8.h),
         for (final r in routes)
-          Container(
+          GestureDetector(
+           onTap: () => onPick(r),
+           child: Container(
             width: double.infinity,
             margin: EdgeInsets.only(bottom: 8.h),
             padding: EdgeInsets.all(12.r),
@@ -1022,8 +1034,12 @@ class _OtherOptions extends StatelessWidget {
                       ),
                   ],
                 ),
+                SizedBox(height: 4.h),
+                Text('Tap to view this route',
+                    style: TextStyle(fontSize: 10.5.sp, color: _Pal(context).sub)),
               ],
             ),
+           ),
           ),
       ],
     );
@@ -1163,12 +1179,12 @@ class _FareBreakdownCard extends StatelessWidget {
                     width: 30.r,
                     height: 30.r,
                     decoration: BoxDecoration(
-                      color: steps[i].type.color.withValues(alpha: 0.12),
+                      color: steps[i].color.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      steps[i].type.icon,
-                      color: steps[i].type.color,
+                      steps[i].icon,
+                      color: steps[i].color,
                       size: 15.sp,
                     ),
                   ),
@@ -1207,6 +1223,18 @@ class _FareBreakdownCard extends StatelessWidget {
                             child: Text(
                               _departureLabel(steps[i].scheduleDepartureTimes!),
                               style: TextStyle(fontSize: 10.sp, color: _Pal(context).sub),
+                            ),
+                          ),
+                        if (steps[i].needsReview)
+                          Padding(
+                            padding: EdgeInsets.only(top: 2.h),
+                            child: Text(
+                              'Path not yet verified',
+                              style: TextStyle(
+                                fontSize: 10.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.warning,
+                              ),
                             ),
                           ),
                         if (steps[i].notes != null && steps[i].notes!.isNotEmpty)
@@ -1260,24 +1288,40 @@ class _FareBreakdownCard extends StatelessWidget {
                 bottom: Radius.circular(18.r),
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    l10n.itineraryTotalCost,
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w700,
-                      color: _Pal(context).text,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.itineraryTotalCost,
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          fontWeight: FontWeight.w700,
+                          color: _Pal(context).text,
+                        ),
+                      ),
                     ),
-                  ),
+                    Text(
+                      route.totalFareLabel,
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                  ],
                 ),
+                SizedBox(height: 8.h),
+                // Required on every route result (thesis spec): times and fares are averages.
                 Text(
-                  route.totalFareLabel,
+                  'Travel times and fares are average estimates, not guarantees; they vary with '
+                  'traffic, weather, sea conditions, waiting time and negotiation.',
                   style: TextStyle(
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.accent,
+                    fontSize: 10.sp,
+                    fontStyle: FontStyle.italic,
+                    color: _Pal(context).sub,
                   ),
                 ),
               ],
@@ -1399,9 +1443,9 @@ class _TimelineStop extends StatelessWidget {
                           Row(
                             children: [
                               Icon(
-                                stop.transport!.type.icon,
+                                stop.transport!.icon,
                                 size: 13.sp,
-                                color: stop.transport!.type.color,
+                                color: stop.transport!.color,
                               ),
                               SizedBox(width: 4.w),
                               Expanded(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -46,7 +47,14 @@ const _heroImages = <_HeroImage>[
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CinematicHeader extends StatefulWidget {
-  const CinematicHeader({super.key, this.onQueryChanged});
+  const CinematicHeader({super.key, this.onQueryChanged, this.height, this.collapse = 0});
+
+  /// Current height while the pinned header shrinks on scroll; null = full [heroH].
+  final double? height;
+
+  /// 0 = fully expanded, 1 = fully collapsed (greeting hidden, one-line title). The header never
+  /// scrolls away — it only shrinks to this compact bar, keeping the title, bell and search.
+  final double collapse;
 
   /// Callback invoked whenever the search query changes (typed or voice).
   /// Plugs directly into the parent's existing destination filter pipeline.
@@ -54,6 +62,9 @@ class CinematicHeader extends StatefulWidget {
 
   /// Height of the hero area — same as the old AnimatedHeader.
   static double get heroH => 310.0;
+
+  /// Height of the collapsed (pinned) bar: status bar + title/bell row + search bar.
+  static double collapsedHeight(double statusBarH) => statusBarH + 12.h + 46.r + 10.h + 58.h + 12.h;
 
   @override
   State<CinematicHeader> createState() => _CinematicHeaderState();
@@ -149,9 +160,14 @@ class _CinematicHeaderState extends State<CinematicHeader>
   Widget build(BuildContext context) {
     final heroH = CinematicHeader.heroH;
     final l10n  = AppLocalizations.of(context);
+    // Home wraps this in `MediaQuery.removePadding(removeTop: true)`, so the usual SafeArea
+    // inset reads as 0 here — read the real status-bar height straight from the view instead so
+    // the greeting and bell sit below the Android system bar, not under it.
+    final statusBarH = MediaQueryData.fromView(View.of(context)).padding.top;
 
+    final t = widget.collapse.clamp(0.0, 1.0);
     return SizedBox(
-      height: heroH.h,
+      height: widget.height ?? heroH.h,
       // ClipRect prevents the Ken Burns scale transform from painting
       // outside the fixed hero bounds — no overlap with Travel Advisory.
       child: ClipRect(
@@ -197,7 +213,7 @@ class _CinematicHeaderState extends State<CinematicHeader>
 
             // ── Greeting + heading ────────────────────────────────────────
             Positioned(
-              top:   16.h,
+              top:   statusBarH + 12.h,
               left:  20.w,
               right: 20.w,
               child: Row(
@@ -207,28 +223,38 @@ class _CinematicHeaderState extends State<CinematicHeader>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FadeSlide(
-                          child: Row(children: [
-                            Text(
-                              l10n?.homeHeroGreeting ?? 'Welcome to Biliran',
-                              style: TextStyle(
-                                fontSize:   12.5.sp,
-                                fontWeight: FontWeight.w600,
-                                color:      Colors.white,
-                              ),
+                        // Greeting fades out and takes no room once the header is collapsing.
+                        if (t < 0.6) ...[
+                          Opacity(
+                            opacity: (1 - t / 0.6).clamp(0.0, 1.0),
+                            child: FadeSlide(
+                              child: Row(children: [
+                                Text(
+                                  l10n?.homeHeroGreeting ?? 'Welcome to Biliran',
+                                  style: TextStyle(
+                                    fontSize:   12.5.sp,
+                                    fontWeight: FontWeight.w600,
+                                    color:      Colors.white,
+                                  ),
+                                ),
+                                SizedBox(width: 4.w),
+                                const Text('👋',
+                                    style: TextStyle(fontSize: 13)),
+                              ]),
                             ),
-                            SizedBox(width: 4.w),
-                            const Text('👋',
-                                style: TextStyle(fontSize: 13)),
-                          ]),
-                        ),
-                        SizedBox(height: 6.h),
+                          ),
+                          SizedBox(height: 6.h),
+                        ],
                         FadeSlide(
                           delay: 60.ms,
                           child: Text(
-                            l10n?.homeHeroTitle ?? 'Travel smarter\nacross Biliran',
+                            t > 0.5
+                                ? (l10n?.homeHeroTitle ?? 'Travel smarter\nacross Biliran').replaceAll('\n', ' ')
+                                : (l10n?.homeHeroTitle ?? 'Travel smarter\nacross Biliran'),
+                            maxLines: t > 0.5 ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize:   24.sp,
+                              fontSize:   (24 - 8 * t).sp,
                               fontWeight: FontWeight.w800,
                               color:      Colors.white,
                               height:     1.22,
@@ -254,40 +280,55 @@ class _CinematicHeaderState extends State<CinematicHeader>
                         context.read<TouristNotificationRepository>().refreshUnreadCount();
                       }
                     },
-                    child: Container(
-                    width:  44.r,
-                    height: 44.r,
-                    decoration: BoxDecoration(
-                      color:        Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(14.r),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.30),
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: Icon(
-                            Icons.notifications_none_rounded,
-                            color: Colors.white,
-                            size:  22.sp,
-                          ),
-                        ),
-                        if (context.watch<TouristNotificationRepository>().unreadCount > 0)
-                          Positioned(
-                            top:   8.h,
-                            right: 8.w,
-                            child: Container(
-                              width:  7.r,
-                              height: 7.r,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEF4444),
-                                shape: BoxShape.circle,
-                              ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15.r),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                        child: Container(
+                          width:  46.r,
+                          height: 46.r,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end:   Alignment.bottomRight,
+                              colors: [
+                                Colors.white.withValues(alpha: 0.34),
+                                Colors.white.withValues(alpha: 0.14),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(15.r),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              width: 1.2,
                             ),
                           ),
-                      ],
-                    ),
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: Colors.white,
+                                  size:  22.sp,
+                                ),
+                              ),
+                              if (context.watch<TouristNotificationRepository>().unreadCount > 0)
+                                Positioned(
+                                  top:   9.h,
+                                  right: 10.w,
+                                  child: Container(
+                                    width:  8.r,
+                                    height: 8.r,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEF4444),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   )
                       .animate(delay: 200.ms)
@@ -316,6 +357,38 @@ class _CinematicHeaderState extends State<CinematicHeader>
       ),
     );
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pinned header delegate — the header shrinks to a compact bar on scroll but never leaves
+// ─────────────────────────────────────────────────────────────────────────────
+
+class CinematicHeaderDelegate extends SliverPersistentHeaderDelegate {
+  CinematicHeaderDelegate({required this.statusBarH, this.onQueryChanged});
+
+  final double statusBarH;
+  final ValueChanged<String>? onQueryChanged;
+
+  @override
+  double get maxExtent => CinematicHeader.heroH.h;
+
+  @override
+  double get minExtent => CinematicHeader.collapsedHeight(statusBarH);
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final range = (maxExtent - minExtent).clamp(1.0, double.infinity);
+    final t = (shrinkOffset / range).clamp(0.0, 1.0);
+    return CinematicHeader(
+      height: (maxExtent - shrinkOffset).clamp(minExtent, maxExtent),
+      collapse: t,
+      onQueryChanged: onQueryChanged,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant CinematicHeaderDelegate old) =>
+      old.statusBarH != statusBarH || old.onQueryChanged != onQueryChanged;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

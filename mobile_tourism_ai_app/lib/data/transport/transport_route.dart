@@ -117,6 +117,8 @@ class TransportRoute {
     this.providerContactNumber,
     this.scheduleDepartureTimes,
     this.scheduleOperatingDays,
+    this.customPolylineCoordinates,
+    this.needsReview = false,
   });
 
   /// Origin municipality or landmark.
@@ -173,10 +175,32 @@ class TransportRoute {
   final List<String>? scheduleDepartureTimes;
   final List<String>? scheduleOperatingDays;
 
+  /// Hand-traced real path for this leg, as raw `[longitude, latitude]` pairs (GeoJSON
+  /// coordinate order) — overrides a live Mapbox Directions call for roads/trails the admin
+  /// marked as not well-covered by that routing engine. Null = no override, compute live as
+  /// usual. Kept as raw coordinate pairs (not a map-SDK-specific LatLng type) so this model has
+  /// no dependency on any particular map package.
+  final List<List<double>>? customPolylineCoordinates;
+
+  /// True when the admin flagged this leg's path as drafted and not yet confirmed on the ground
+  /// — the result screen shows "Path not yet verified" on it.
+  final bool needsReview;
+
   /// Factory constructor parsing backend embedded step JSON.
   factory TransportRoute.fromJson(Map<String, dynamic> json) {
     final modeStr = json['transportMode'] as String? ?? json['type'] as String? ?? '';
     final fareTypeStr = json['fareType'] as String? ?? 'per_person';
+
+    final polyline = json['customPolyline'];
+    List<List<double>>? customPolylineCoordinates;
+    if (polyline is Map<String, dynamic> && polyline['coordinates'] is List) {
+      customPolylineCoordinates = (polyline['coordinates'] as List)
+          .whereType<List>()
+          .where((pt) => pt.length == 2)
+          .map((pt) => [(pt[0] as num).toDouble(), (pt[1] as num).toDouble()])
+          .toList();
+      if (customPolylineCoordinates.length < 2) customPolylineCoordinates = null;
+    }
 
     return TransportRoute(
       origin: json['fromName'] as String? ?? json['origin'] as String? ?? '',
@@ -198,6 +222,8 @@ class TransportRoute {
       providerContactNumber: json['providerContactNumber'] as String?,
       scheduleDepartureTimes: (json['scheduleDepartureTimes'] as List?)?.map((e) => e.toString()).toList(),
       scheduleOperatingDays: (json['scheduleOperatingDays'] as List?)?.map((e) => e.toString()).toList(),
+      customPolylineCoordinates: customPolylineCoordinates,
+      needsReview: json['needsReview'] as bool? ?? false,
     );
   }
 
@@ -227,6 +253,29 @@ class TransportRoute {
   }
 
   // ── Derived helpers ─────────────────────────────────────────────────────────
+
+  /// A walking step (the road logic's "Walk"): its own icon, not a vehicle's.
+  bool get isWalk => type == TransportType.other && (rawMode ?? '').toLowerCase().startsWith('walk');
+
+  /// The shared main-road ride ("Bus / Van / Multicab") the road logic names as one mode.
+  bool get isRoadTransport =>
+      type == TransportType.other && RegExp(r'bus|van|multicab|jeepney', caseSensitive: false).hasMatch(rawMode ?? '');
+
+  /// Icon for this step: walking and the shared road ride get theirs; every other step its mode's.
+  IconData get icon => isWalk
+      ? Icons.directions_walk_rounded
+      : isRoadTransport
+          ? TransportType.multicab.icon
+          : type.icon;
+
+  Color get color => isWalk
+      ? AppColors.success
+      : isRoadTransport
+          ? TransportType.multicab.color
+          : type.color;
+
+  /// The standing traveller tip for this step's mode (F12), or null when the mode has none.
+  String? get tip => isRoadTransport ? TransportType.multicab.tip : type.tip;
 
   /// "Fare varies" for a negotiated leg (e.g. habal-habal pakyaw), "Free" for a known ₱0 leg,
   /// otherwise the fixed official amount. Never shows "₱0" for an unknown/negotiated fare.

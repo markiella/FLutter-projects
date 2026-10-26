@@ -1,6 +1,15 @@
 const TransportProvider = require('../models/TransportProvider');
 const { logAudit } = require('../services/audit.service');
 
+// Strips `contactNumber` from a provider doc on any public-facing response unless the provider
+// recorded consent to have it shared — the one place this used to be skipped (this endpoint) let
+// every provider's real phone number leak regardless of `contactConsent`.
+function toPublicProvider(doc) {
+  const obj = doc.toObject();
+  if (!obj.contactConsent) obj.contactNumber = null;
+  return obj;
+}
+
 // Tourist endpoint: only verified providers returned
 exports.getVerifiedProviders = async (req, res, next) => {
   try {
@@ -13,7 +22,7 @@ exports.getVerifiedProviders = async (req, res, next) => {
     res.status(200).json({
       success: true,
       count: providers.length,
-      data: providers,
+      data: providers.map(toPublicProvider),
     });
   } catch (error) {
     next(error);
@@ -31,7 +40,7 @@ exports.getProviderById = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: provider,
+      data: toPublicProvider(provider),
     });
   } catch (error) {
     next(error);

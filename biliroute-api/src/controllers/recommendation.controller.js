@@ -1,5 +1,7 @@
 const { recommendRoutes, findRankedRoutes } = require('../services/recommendation.service');
 const { logRouteQuery } = require('../services/routeQuery.service');
+const { suggestStartingPoints } = require('../services/startingPointSuggestion.service');
+const { getAlgorithmParameters } = require('../services/algorithmParameters.service');
 
 exports.queryRecommendations = async (req, res, next) => {
   try {
@@ -64,6 +66,49 @@ exports.getRankedRoutes = async (req, res, next) => {
       success: true,
       count: routes.length,
       data: routes,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Starting-Point Suggestion Algorithm (thesis Algorithm 1). Every outcome — including
+ * NO_SUPPORTED_ROUTE, ROUTE_BLOCKED, NO_POSITION and REFRESH_LOCATION — is a normal 200 response
+ * with a `status`; only a missing destinationId is a client error.
+ */
+exports.suggestStartingPoint = async (req, res, next) => {
+  try {
+    const { destinationId } = req.body;
+    if (!destinationId) {
+      return res.status(400).json({ success: false, message: 'destinationId is required' });
+    }
+    const data = await suggestStartingPoints(req.body);
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Public: the tourist-facing thresholds and access speeds (never the OSRM server settings). */
+exports.getPublicParameters = async (req, res, next) => {
+  try {
+    const p = await getAlgorithmParameters();
+    res.status(200).json({
+      success: true,
+      data: {
+        farThresholdM: p.farThresholdM,
+        walkingRangeM: p.walkingRangeM,
+        maxRoadConnectorM: p.maxRoadConnectorM,
+        roadsidePlaceM: p.roadsidePlaceM,
+        roadsideDetourM: p.roadsideDetourM,
+        maxRoadOffsetM: p.maxRoadOffsetM,
+        outsideBiliranM: p.outsideBiliranM,
+        candidateCount: p.candidateCount,
+        maxAccuracyM: p.maxAccuracyM,
+        maxFixAgeSeconds: p.maxFixAgeSeconds,
+        speeds: p.speeds,
+      },
     });
   } catch (error) {
     next(error);

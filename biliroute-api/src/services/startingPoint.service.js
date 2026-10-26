@@ -7,6 +7,28 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Mongo `originName` filter for a starting point: its own name PLUS its municipality's name.
+ * Routes are authored against a municipality's main anchor (e.g. "Biliran") while a tourist's
+ * nearest starting point is often a terminal or waiting shed inside it (e.g. "Rotonda", a sub
+ * terminal in Biliran) — without this, that tourist got "no published route" even though routes
+ * for their municipality exist. An exact-name route still matches exactly as before.
+ */
+function originFilterForPoint(point) {
+  const names = [point.name];
+  if (point.municipality && point.municipality.trim().toLowerCase() !== point.name.trim().toLowerCase()) {
+    names.push(point.municipality);
+  }
+  return { $in: names.map((n) => new RegExp(`^${escapeRegExp(n.trim())}$`, 'i')) };
+}
+
+/** Same filter from a bare origin name (looks the point up to find its municipality). */
+async function originFilterForName(name) {
+  const point = await StartingPoint.findOne({ name: new RegExp(`^${escapeRegExp(String(name).trim())}$`, 'i') });
+  if (point) return originFilterForPoint(point);
+  return new RegExp(`^${escapeRegExp(String(name).trim())}$`, 'i');
+}
+
 /** Great-circle distance in km between two [lng,lat] points. */
 function haversineKm([lng1, lat1], [lng2, lat2]) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -41,7 +63,7 @@ async function findNearestStartingPoint(lat, lng, maxDistanceKm = 3, destination
     const reachability = await Promise.all(
       candidates.map((point) =>
         Route.exists({
-          originName: new RegExp(`^${escapeRegExp(point.name)}$`, 'i'),
+          originName: originFilterForPoint(point),
           destinationId,
           isActive: true,
           isAvailable: true,
@@ -84,7 +106,7 @@ async function findReachableStartingPoints(lat, lng, destinationId, { limit = 5 
   const reachability = await Promise.all(
     candidates.map((point) =>
       Route.exists({
-        originName: new RegExp(`^${escapeRegExp(point.name)}$`, 'i'),
+        originName: originFilterForPoint(point),
         destinationId,
         isActive: true,
         isAvailable: true,
@@ -121,4 +143,4 @@ async function findNearestCandidates(lat, lng, { limit = 5 } = {}) {
     .slice(0, limit);
 }
 
-module.exports = { findNearestStartingPoint, findReachableStartingPoints, findNearestCandidates, haversineKm };
+module.exports = { originFilterForName, originFilterForPoint, findNearestStartingPoint, findReachableStartingPoints, findNearestCandidates, haversineKm };

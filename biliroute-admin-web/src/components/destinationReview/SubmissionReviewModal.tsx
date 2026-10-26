@@ -60,6 +60,7 @@ function pathLabel(path: string): string {
 }
 
 function submitterName(submittedBy: DestinationSubmission['submittedBy']): string {
+  if (!submittedBy) return 'Deleted User';
   if (typeof submittedBy === 'string') return submittedBy;
   return (submittedBy as User).fullName;
 }

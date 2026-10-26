@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   Sliders,
   FileText,
-  Users,
   LogOut,
   ChevronLeft,
   ChevronRight,
@@ -19,12 +18,18 @@ import {
   User as UserIcon,
   UserCog,
   FileCheck,
-  Bell,
   MapPinned,
+  PartyPopper,
+  Star,
+  LifeBuoy,
+  Flag,
+  Anchor,
+  Waypoints,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../api/client';
 import { NotificationBell } from '../components/notifications/NotificationBell';
+import { LogoLoop } from '../components/common/LogoLoop';
 
 interface NavItem {
   path: string;
@@ -38,15 +43,19 @@ const navItems: NavItem[] = [
   { path: '/field-surveys', label: 'Field Surveys', icon: <ClipboardCheck size={20} /> },
   { path: '/stakeholders', label: 'Stakeholders', icon: <UserCog size={20} /> },
   { path: '/destination-review', label: 'Destination Review', icon: <FileCheck size={20} /> },
-  { path: '/notifications', label: 'Notifications', icon: <Bell size={20} /> },
   { path: '/routes', label: 'Routes', icon: <Navigation size={20} /> },
+  { path: '/sea-lanes', label: 'Sea Lanes', icon: <Anchor size={20} /> },
+  { path: '/road-network', label: 'Road Network', icon: <Waypoints size={20} /> },
   { path: '/starting-points', label: 'Starting Points', icon: <MapPinned size={20} /> },
   { path: '/providers', label: 'Transport Providers', icon: <Bus size={20} /> },
   { path: '/schedules', label: 'Schedules', icon: <Calendar size={20} /> },
   { path: '/advisories', label: 'Advisories', icon: <AlertTriangle size={20} /> },
+  { path: '/events', label: 'Events', icon: <PartyPopper size={20} /> },
+  { path: '/reviews', label: 'Reviews', icon: <Star size={20} /> },
+  { path: '/support-content', label: 'Support Content', icon: <LifeBuoy size={20} /> },
+  { path: '/issue-reports', label: 'Issue Reports', icon: <Flag size={20} /> },
   { path: '/recommendation-settings', label: 'Recommendation Weights', icon: <Sliders size={20} /> },
   { path: '/audit-logs', label: 'Audit Logs', icon: <FileText size={20} /> },
-  { path: '/users', label: 'Users', icon: <Users size={20} /> },
 ];
 
 export const AdminLayout: React.FC = () => {
@@ -56,7 +65,8 @@ export const AdminLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Test backend connectivity periodically
+  // Test backend connectivity periodically, plus immediately whenever the tab regains focus
+  // (e.g. the admin switched back after restarting the backend) or the status pill is clicked.
   useEffect(() => {
     let isMounted = true;
     const checkHealth = async () => {
@@ -69,11 +79,25 @@ export const AdminLayout: React.FC = () => {
     };
 
     checkHealth();
-    const interval = setInterval(checkHealth, 30000);
+    const interval = setInterval(checkHealth, 10000);
+    const onFocus = () => checkHealth();
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+
     return () => {
       isMounted = false;
       clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
     };
+  }, []);
+
+  const recheckHealth = useCallback(() => {
+    setApiConnected(null);
+    apiClient
+      .get('/health')
+      .then(() => setApiConnected(true))
+      .catch(() => setApiConnected(false));
   }, []);
 
   const activeNavItem = navItems.find((item) => location.pathname.startsWith(item.path));
@@ -88,6 +112,7 @@ export const AdminLayout: React.FC = () => {
     <div style={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden' }}>
       {/* ─── Sidebar ───────────────────────────────────────────────────────── */}
       <aside
+        className="no-print"
         style={{
           width: collapsed ? 'var(--sidebar-collapsed-width)' : 'var(--sidebar-width)',
           backgroundColor: 'var(--navy-blue)',
@@ -113,22 +138,10 @@ export const AdminLayout: React.FC = () => {
         >
           {!collapsed && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--royal-blue)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--teal)',
-                  fontWeight: 'bold',
-                  boxShadow: '0 0 12px rgba(21, 198, 217, 0.3)',
-                }}
-              >
-                <ShieldCheck size={20} />
-              </div>
+              <LogoLoop
+                size={34}
+                fallback={<ShieldCheck size={20} color="var(--teal)" />}
+              />
               <div>
                 <h1 style={{ fontSize: '1rem', fontWeight: 700, color: '#FFFFFF', lineHeight: 1.1 }}>
                   BiliRoute
@@ -141,20 +154,10 @@ export const AdminLayout: React.FC = () => {
           )}
 
           {collapsed && (
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--royal-blue)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--teal)',
-              }}
-            >
-              <ShieldCheck size={22} />
-            </div>
+            <LogoLoop
+              size={36}
+              fallback={<ShieldCheck size={22} color="var(--teal)" />}
+            />
           )}
 
           <button
@@ -276,6 +279,7 @@ export const AdminLayout: React.FC = () => {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {/* Top Header Bar */}
         <header
+          className="no-print"
           style={{
             height: 'var(--header-height)',
             backgroundColor: 'var(--card-bg)',
@@ -299,8 +303,11 @@ export const AdminLayout: React.FC = () => {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
             <NotificationBell />
-            {/* Backend API Connection Status Indicator */}
-            <div
+            {/* Backend API Connection Status Indicator — click to force an immediate recheck */}
+            <button
+              type="button"
+              onClick={recheckHealth}
+              title="Click to recheck connection"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -312,13 +319,14 @@ export const AdminLayout: React.FC = () => {
                 backgroundColor: apiConnected ? 'var(--status-success-bg)' : apiConnected === false ? 'var(--status-danger-bg)' : 'var(--status-warning-bg)',
                 color: apiConnected ? 'var(--status-success)' : apiConnected === false ? 'var(--status-danger)' : 'var(--status-warning)',
                 border: `1px solid ${apiConnected ? 'rgba(16, 185, 129, 0.25)' : apiConnected === false ? 'rgba(239, 68, 68, 0.25)' : 'rgba(245, 158, 11, 0.25)'}`,
+                cursor: 'pointer',
               }}
             >
               <Activity size={14} className={apiConnected === null ? 'fade-in' : undefined} />
               <span>
-                {apiConnected ? 'REST API Connected' : apiConnected === false ? 'API Disconnected' : 'Checking API...'}
+                {apiConnected ? 'System Online' : apiConnected === false ? 'System Offline' : 'Connecting...'}
               </span>
-            </div>
+            </button>
           </div>
         </header>
 

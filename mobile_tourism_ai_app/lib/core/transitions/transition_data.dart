@@ -17,6 +17,7 @@ class TransitionPayload {
     this.preferenceProfile,
     this.useDirectRoute = false,
     this.travelDate,
+    this.selectedRouteId,
   });
 
   /// e.g. "Sambawan Island"
@@ -57,6 +58,10 @@ class TransitionPayload {
   /// [preferenceProfile] is ignored downstream whenever this is true.
   final bool useDirectRoute;
 
+  /// The route option the tourist tapped on the route-selection screen. The result screen shows
+  /// this one (falling back to the top-ranked route when null or no longer in the list).
+  final String? selectedRouteId;
+
   /// The tourist's chosen travel date (F7) — checked server-side against fixed schedules
   /// (e.g. a boat that doesn't run every day). Null means "not chosen on this screen"; downstream
   /// code defaults to today, Asia/Manila, same as the backend's own default.
@@ -86,6 +91,7 @@ class TransitionPayload {
     String? preferenceProfile,
     bool?   useDirectRoute,
     DateTime? travelDate,
+    String? selectedRouteId,
   }) =>
       TransitionPayload(
         originName:          originName          ?? this.originName,
@@ -98,6 +104,7 @@ class TransitionPayload {
         preferenceProfile:   preferenceProfile   ?? this.preferenceProfile,
         useDirectRoute:      useDirectRoute      ?? this.useDirectRoute,
         travelDate:          travelDate          ?? this.travelDate,
+        selectedRouteId:     selectedRouteId     ?? this.selectedRouteId,
       );
 
   @override

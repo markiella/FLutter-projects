@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../widgets/app_logo_loop.dart';
 import 'animated_password_visibility.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -125,23 +126,10 @@ class AuthWordmark extends StatelessWidget {
           SizedBox(width: 10.w),
         ],
         // Logo icon
-        Container(
-          width:  36.r,
-          height: 36.r,
-          decoration: BoxDecoration(
-            color:        Colors.white,
-            borderRadius: BorderRadius.circular(10.r),
-            boxShadow: [
-              BoxShadow(
-                color:      Colors.black.withValues(alpha: 0.15),
-                blurRadius: 8,
-              ),
-            ],
-          ),
-          child: Center(
-            child: Icon(Icons.explore_rounded,
-                color: _kTeal, size: 20.sp),
-          ),
+        AppLogoLoop(
+          size: 36.r,
+          fallbackIconColor: Colors.white,
+          fallbackIcon: Icons.explore_rounded,
         ),
         SizedBox(width: 8.w),
         Column(

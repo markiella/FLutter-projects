@@ -11,10 +11,13 @@ const { createStakeholderValidation, assignDestinationValidation } = require('..
 router.use(protect, restrictTo('admin'));
 
 router.get('/stats', adminController.getAdminStats);
+router.get('/analytics', adminController.getAdminAnalytics);
 router.get('/audit-logs', adminController.getAuditLogs);
 
 router.get('/recommendation-settings', adminController.getRecommendationSettings);
 router.patch('/recommendation-settings/:profileKey', adminController.updateRecommendationSettings);
+router.get('/algorithm-parameters', adminController.getAlgorithmParameters);
+router.patch('/algorithm-parameters', adminController.updateAlgorithmParameters);
 
 // ─── Stakeholder account management (Phase 4A) ────────────────────────────
 router.post('/stakeholders', createStakeholderValidation, validate, stakeholderAdminController.createStakeholder);

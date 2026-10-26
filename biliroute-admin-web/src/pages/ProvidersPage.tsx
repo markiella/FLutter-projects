@@ -4,6 +4,7 @@ import { providerAdminApi } from '../api/providerAdmin.api';
 import { ProviderFormModal } from '../components/providers/ProviderFormModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { TransportProvider, ProviderVerificationStatus } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 export const ProvidersPage: React.FC = () => {
   const [providers, setProviders] = useState<TransportProvider[]>([]);
@@ -20,6 +21,8 @@ export const ProvidersPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingProvider, setEditingProvider] = useState<TransportProvider | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const { confirm, alert: alertDialog, dialog } = useConfirmDialog();
 
   const fetchProviders = useCallback(async () => {
     try {
@@ -87,13 +90,14 @@ export const ProvidersPage: React.FC = () => {
   };
 
   const handleVerify = async (id: string, name: string) => {
-    if (!window.confirm(`Verify operator "${name}"? Only verified operators appear in public tourist route results.`)) return;
+    const ok = await confirm({ title: 'Verify Operator', message: `Verify operator "${name}"? Only verified operators appear in public tourist route results.` });
+    if (!ok) return;
     try {
       setActionLoadingId(id);
       await providerAdminApi.verifyProvider(id);
       await fetchProviders();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to verify provider.');
+      await alertDialog({ title: 'Verify Failed', message: err instanceof Error ? err.message : 'Failed to verify provider.' });
     } finally {
       setActionLoadingId(null);
     }
@@ -107,6 +111,7 @@ export const ProvidersPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       {/* Title & Actions */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>

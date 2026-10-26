@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Navigation, AlertCircle } from 'lucide-react';
 import { destinationAdminApi } from '../../api/destinationAdmin.api';
 import { providerAdminApi } from '../../api/providerAdmin.api';
+import { PathTracerModal } from './PathTracerModal';
 import type {
   Route,
   RouteStep,
@@ -26,6 +27,8 @@ const ROUTE_LABELS: RouteLabel[] = ['Budget-Friendly', 'Fastest', 'Recommended',
 const ROUTE_TYPES: RouteType[] = ['Land', 'Sea', 'Land + Sea'];
 const SAFETY_STATUSES: SafetyStatus[] = ['safe', 'caution', 'warning', 'unsafe'];
 const TRANSPORT_MODES: TransportMode[] = ['Jeepney', 'Multicab', 'Van', 'Habal-habal', 'Tricycle', 'Boat', 'Boat Charter', 'Ferry', 'Bus'];
+/** Boat/ferry steps get their line from the stored sea lane (admin → Sea Lanes), not from this form. */
+const isSeaMode = (mode: TransportMode) => mode === 'Boat' || mode === 'Boat Charter' || mode === 'Ferry';
 
 export const RouteFormModal: React.FC<RouteFormModalProps> = ({
   route,
@@ -48,6 +51,13 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
 
   // Embedded Steps State
   const [steps, setSteps] = useState<RouteStep[]>([]);
+  // Raw textarea content per step index for the custom-polyline paste field, kept separate from
+  // `steps[i].customPolyline` so invalid/in-progress JSON doesn't get silently discarded while
+  // typing — only committed to the step once it parses as a valid GeoJSON LineString.
+  const [polylineText, setPolylineText] = useState<Record<number, string>>({});
+  const [polylineError, setPolylineError] = useState<Record<number, string | null>>({});
+  // Index of the step whose path is currently being traced on the map (null = tracer closed).
+  const [tracingIndex, setTracingIndex] = useState<number | null>(null);
 
   // Selectors Data
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -86,7 +96,14 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
       setSafetyStatus(route.safetyStatus || 'safe');
       setIsActive(route.isActive !== undefined ? route.isActive : true);
 
-      setSteps(route.steps || []);
+      const loadedSteps = route.steps || [];
+      setSteps(loadedSteps);
+      setPolylineText(
+        Object.fromEntries(
+          loadedSteps.map((s, i) => [i, s.customPolyline ? JSON.stringify(s.customPolyline, null, 2) : '']),
+        ),
+      );
+      setPolylineError({});
     } else {
       setRouteId('');
       setLabel('Recommended');
@@ -107,6 +124,7 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
           transportMode: 'Multicab',
           farePHP: 55,
           fareType: 'per_person',
+          fareIsNegotiable: true,
           durationMinutes: 45,
           fareSource: 'Biliran Tourism Office',
         },
@@ -143,6 +161,7 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
         transportMode: 'Habal-habal',
         farePHP: 50,
         fareType: 'per_person',
+        fareIsNegotiable: true,
         durationMinutes: 20,
         fareSource: 'Biliran Tourism Office',
       },
@@ -155,6 +174,45 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
       next[index] = { ...next[index], [field]: value };
       return next;
     });
+  };
+
+  /** Parses the pasted text as a GeoJSON LineString and commits it to the step only once valid —
+   * an empty textarea clears the override (falls back to live Mapbox Directions for that leg). */
+  const handlePolylineChange = (index: number, text: string) => {
+    setPolylineText((prev) => ({ ...prev, [index]: text }));
+
+    if (!text.trim()) {
+      setPolylineError((prev) => ({ ...prev, [index]: null }));
+      updateStep(index, 'customPolyline', null);
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(text);
+      const coords = parsed?.type === 'LineString' ? parsed.coordinates : null;
+      const valid =
+        Array.isArray(coords) &&
+        coords.length >= 2 &&
+        coords.every(
+          (pt: unknown) =>
+            Array.isArray(pt) &&
+            pt.length === 2 &&
+            typeof pt[0] === 'number' &&
+            typeof pt[1] === 'number' &&
+            pt[0] >= -180 && pt[0] <= 180 && pt[1] >= -90 && pt[1] <= 90,
+        );
+      if (!valid) {
+        setPolylineError((prev) => ({
+          ...prev,
+          [index]: 'Must be a GeoJSON LineString: { "type": "LineString", "coordinates": [[lng,lat], ...] }, at least 2 points.',
+        }));
+        return;
+      }
+      setPolylineError((prev) => ({ ...prev, [index]: null }));
+      updateStep(index, 'customPolyline', { type: 'LineString', coordinates: coords });
+    } catch {
+      setPolylineError((prev) => ({ ...prev, [index]: 'Not valid JSON.' }));
+    }
   };
 
   const updateStepProvider = (index: number, providerIdStr: string) => {
@@ -625,6 +683,14 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
                         required
                         style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.8rem' }}
                       />
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.35rem', fontSize: '0.72rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={step.fareIsNegotiable}
+                          onChange={(e) => updateStep(idx, 'fareIsNegotiable', e.target.checked)}
+                        />
+                        Negotiable (varies with fuel price, driver, season)
+                      </label>
                     </div>
 
                     <div>
@@ -662,6 +728,45 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
                       />
                     </div>
                   </div>
+
+                  {/* Step Field Row 3: Custom Polyline Override */}
+                  {isSeaMode(step.transportMode) ? (
+                    <div style={{ padding: '0.6rem 0.75rem', borderRadius: 8, background: '#F0F9FF', border: '1px solid #BAE6FD', fontSize: '0.78rem', color: '#075985' }}>
+                      <strong>Sea lane:</strong> the line for {step.fromName || 'this leg'} → {step.toName || 'this leg'} is stored
+                      once and added to this step automatically when you save. To change it for every route that uses the
+                      crossing, edit it in{' '}
+                      <a href="/sea-lanes" target="_blank" rel="noreferrer" style={{ color: 'var(--royal-blue)', fontWeight: 700 }}>Sea Lanes</a>.
+                    </div>
+                  ) : (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem', gap: '0.5rem' }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        Custom Path Override (GeoJSON LineString, optional)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setTracingIndex(idx)}
+                        style={{ padding: '0.25rem 0.7rem', borderRadius: 6, border: '1px solid var(--royal-blue)', background: '#fff', color: 'var(--royal-blue)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Trace on map
+                      </button>
+                    </div>
+                    <textarea
+                      value={polylineText[idx] ?? ''}
+                      onChange={(e) => handlePolylineChange(idx, e.target.value)}
+                      placeholder={'Paste a GeoJSON LineString for roads/trails the map\'s auto-routing doesn\'t\nknow well, e.g. from geojson.io:\n{ "type": "LineString", "coordinates": [[124.39, 11.56], [124.40, 11.57]] }\nLeave blank to use live Mapbox Directions for this leg instead.'}
+                      rows={3}
+                      style={{
+                        width: '100%', padding: '0.5rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem',
+                        fontFamily: 'monospace', resize: 'vertical',
+                        border: polylineError[idx] ? '1px solid #EF4444' : '1px solid #CBD5E1',
+                      }}
+                    />
+                    {polylineError[idx] && (
+                      <p style={{ margin: '0.25rem 0 0', fontSize: '0.72rem', color: '#DC2626' }}>{polylineError[idx]}</p>
+                    )}
+                  </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -686,6 +791,20 @@ export const RouteFormModal: React.FC<RouteFormModalProps> = ({
           </div>
         </form>
       </div>
+      {tracingIndex !== null && (
+        <PathTracerModal
+          title={`${steps[tracingIndex]?.fromName || 'Start'} → ${steps[tracingIndex]?.toName || 'End'}`}
+          initial={(steps[tracingIndex]?.customPolyline?.coordinates as [number, number][] | undefined) ?? []}
+          onClose={() => setTracingIndex(null)}
+          onApply={(coords) => {
+            handlePolylineChange(
+              tracingIndex,
+              JSON.stringify({ type: 'LineString', coordinates: coords }, null, 2),
+            );
+            setTracingIndex(null);
+          }}
+        />
+      )}
     </div>,
     document.body,
   );

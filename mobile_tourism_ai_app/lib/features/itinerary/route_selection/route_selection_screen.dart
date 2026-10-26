@@ -3,9 +3,13 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
+import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:provider/provider.dart';
 
+import '../../../widgets/pinned_header.dart';
+import '../../../core/services/directions_service.dart';
+import '../../../core/network/map_camera_utils.dart';
+import '../../../core/network/map_style.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -170,6 +174,7 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
       originResolvedByGps: gps != null,
       originLatitude: gps?.latitude,
       originLongitude: gps?.longitude,
+      selectedRouteId: selected.id,
     );
     context.push(AppRouter.generating, extra: payload);
   }
@@ -201,7 +206,16 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
           slivers: [
 
           // ── Hero header ──────────────────────────────────────────────────
-          SliverToBoxAdapter(child: _buildHeader(context, optionsCount: options.length)),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: PinnedHeaderDelegate(
+              maxHeight: 240.h,
+              statusBarH: MediaQueryData.fromView(View.of(context)).padding.top,
+              header: _buildHeader(context, optionsCount: options.length),
+              collapsedTitle: 'Route Options',
+              collapsedSubtitle: widget.destination,
+            ),
+          ),
 
           // ── Source attribution ───────────────────────────────────────────
           SliverToBoxAdapter(
@@ -365,7 +379,7 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
       if (_origins != null && _origins!.isEmpty) {
         return SectionStateCard(icon: Icons.alt_route_rounded, message: l10n.routeOriginsEmpty);
       }
-      return SectionStateCard(icon: Icons.pin_drop_outlined, message: l10n.routeChooseOrigin);
+      return SectionStateCard(icon: Icons.pin_drop_outlined, keepIcon: true, message: l10n.routeChooseOrigin);
     }
     if (repo.isLoading) {
       return SectionStateCard(message: l10n.loading, isLoading: true);
@@ -393,16 +407,7 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
             child: ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(bottom: Radius.circular(32)),
-              child: Image.asset(
-                imageAsset,
-                fit:          BoxFit.cover,
-                alignment:    Alignment.center,
-                errorBuilder: (_, e, s) => Container(
-                  decoration: const BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                  ),
-                ),
-              ),
+              child: DestinationImage(imageAsset),
             ),
           ),
 
@@ -634,51 +639,58 @@ class _OriginPolylinePreview extends StatelessWidget {
   final LatLng userLatLng;
   final LatLng startLatLng;
 
+  static String _hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
   @override
   Widget build(BuildContext context) {
-    final userPoint  = mb.Point(coordinates: mb.Position(userLatLng.longitude, userLatLng.latitude));
-    final startPoint = mb.Point(coordinates: mb.Position(startLatLng.longitude, startLatLng.latitude));
+    maplibre.MapLibreMapController? controller;
+    final userPoint  = maplibre.LatLng(userLatLng.latitude, userLatLng.longitude);
+    final startPoint = maplibre.LatLng(startLatLng.latitude, startLatLng.longitude);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(12.r),
       child: SizedBox(
         height: 120.h,
         child: IgnorePointer( // preview only — the main map screen is where panning/zooming belongs
-          child: mb.MapWidget(
-            onMapCreated: (map) async {
-              // No pan/zoom gestures on this read-only preview — matches the old liteModeEnabled intent.
-              await map.gestures.updateSettings(mb.GesturesSettings(
-                rotateEnabled: false, scrollEnabled: false, pinchToZoomEnabled: false,
-                doubleTapToZoomInEnabled: false, quickZoomEnabled: false, pitchEnabled: false,
+          child: maplibre.MapLibreMap(
+            styleString: MapStyle.standard,
+            initialCameraPosition: maplibre.CameraPosition(target: userPoint, zoom: 13),
+            // No pan/zoom gestures on this read-only preview — matches the old liteModeEnabled intent.
+            rotateGesturesEnabled: false,
+            scrollGesturesEnabled: false,
+            zoomGesturesEnabled: false,
+            doubleClickZoomEnabled: false,
+            tiltGesturesEnabled: false,
+            onStyleLoadedCallback: () async {
+              final map = controller;
+              if (map == null) return;
+              // Real road (OSRM); the straight line is only the offline fallback.
+              final road = await DirectionsService().getDrivingRoute(origin: userLatLng, destination: startLatLng);
+              final line = (road != null && road.length > 1)
+                  ? road.map((p) => maplibre.LatLng(p.latitude, p.longitude)).toList()
+                  : [userPoint, startPoint];
+              await map.addLine(maplibre.LineOptions(
+                geometry:  line,
+                lineColor: _hex(AppColors.success),
+                lineWidth: 4,
               ));
-              final points = await map.annotations.createPointAnnotationManager();
-              await points.create(mb.PointAnnotationOptions(
-                geometry:  userPoint,
-                iconImage: 'marker-15',
-                iconColor: const Color(0xFF3B82F6).toARGB32(),
-                iconSize:  1.4,
+              await map.addCircle(maplibre.CircleOptions(
+                geometry: userPoint,
+                circleRadius: 7,
+                circleColor: _hex(const Color(0xFF3B82F6)),
+                circleStrokeWidth: 2,
+                circleStrokeColor: '#FFFFFF',
               ));
-              await points.create(mb.PointAnnotationOptions(
-                geometry:  startPoint,
-                iconImage: 'marker-15',
-                iconColor: AppColors.success.toARGB32(),
-                iconSize:  1.4,
+              await map.addCircle(maplibre.CircleOptions(
+                geometry: startPoint,
+                circleRadius: 7,
+                circleColor: _hex(AppColors.success),
+                circleStrokeWidth: 2,
+                circleStrokeColor: '#FFFFFF',
               ));
-              final lines = await map.annotations.createPolylineAnnotationManager();
-              await lines.create(mb.PolylineAnnotationOptions(
-                geometry:  mb.LineString(coordinates: [userPoint.coordinates, startPoint.coordinates]),
-                lineColor: AppColors.success.toARGB32(),
-                lineWidth: 3,
-              ));
-              await Future.delayed(const Duration(milliseconds: 200));
-              final camera = await map.cameraForCoordinates(
-                [userPoint, startPoint],
-                mb.MbxEdgeInsets(top: 40, left: 40, bottom: 40, right: 40),
-                null,
-                null,
-              );
-              await map.flyTo(camera, mb.MapAnimationOptions(duration: 400));
+              await flyToBounds(map, line);
             },
+            onMapCreated: (c) => controller = c,
           ),
         ),
       ),
@@ -839,18 +851,22 @@ class _RouteCard extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 16.w),
               child: Row(
                 children: [
-                  _MetricChip(
-                    icon:  Icons.payments_rounded,
-                    color: AppColors.accent,
-                    label: option.totalFareLabel,
-                    sub:   'Total Fare',
+                  Expanded(
+                    child: _MetricChip(
+                      icon:  Icons.payments_rounded,
+                      color: AppColors.accent,
+                      label: option.totalFareLabel,
+                      sub:   'Total Fare',
+                    ),
                   ),
                   SizedBox(width: 10.w),
-                  _MetricChip(
-                    icon:  Icons.schedule_rounded,
-                    color: AppColors.info,
-                    label: option.totalDurationLabel,
-                    sub:   'Travel Time',
+                  Expanded(
+                    child: _MetricChip(
+                      icon:  Icons.schedule_rounded,
+                      color: AppColors.info,
+                      label: option.totalDurationLabel,
+                      sub:   'Travel Time',
+                    ),
                   ),
                 ],
               ),
@@ -1052,13 +1068,17 @@ class _TransportSteps extends StatelessWidget {
       }
     }
 
-    return Row(
+    // Icons on one line; the fare breakdown on its own line below. A 5-leg route's icons plus
+    // "₱55 + ₱0 + ₱55 + ₱50 + ₱50" can't share one row at phone width — that was the overflow.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ...children,
-        const Spacer(),
-        // Fare breakdown tooltip
+        Row(children: children),
+        SizedBox(height: 6.h),
         Text(
           segments.map((s) => s.fareLabel).join(' + '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize:  10.5.sp,
             color:     AppColors.textSecondary,
@@ -1114,27 +1134,32 @@ class _MetricChip extends StatelessWidget {
         border:       Border.all(color: color.withValues(alpha: 0.18)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: color, size: 14.sp),
           SizedBox(width: 6.w),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize:   14.sp,
-                  fontWeight: FontWeight.w800,
-                  color:      color,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize:   14.sp,
+                    fontWeight: FontWeight.w800,
+                    color:      color,
+                  ),
                 ),
-              ),
-              Text(
-                sub,
-                style: TextStyle(
-                    fontSize: 9.sp, color: AppColors.textSecondary),
-              ),
-            ],
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 9.sp, color: AppColors.textSecondary),
+                ),
+              ],
+            ),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import { StakeholderFormModal } from '../components/stakeholders/StakeholderForm
 import { AssignDestinationModal } from '../components/stakeholders/AssignDestinationModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { User } from '../types';
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
 
 /** Name to display, from the backend-provided assignment fields (never inferred from a populated ref). */
 function destinationLabel(s: User): string | null {
@@ -25,6 +26,8 @@ export const StakeholdersPage: React.FC = () => {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<User | null>(null);
+
+  const { confirm, dialog } = useConfirmDialog();
 
   const fetchStakeholders = useCallback(async () => {
     try {
@@ -76,6 +79,7 @@ export const StakeholdersPage: React.FC = () => {
 
   return (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {dialog}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
@@ -202,10 +206,13 @@ export const StakeholdersPage: React.FC = () => {
                         {hasAssignment ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (window.confirm(`Revoke the destination assignment from ${s.fullName}? Their pending submissions stay in the review queue.`)) {
-                                runAction(() => stakeholderApi.revokeDestination(s._id));
-                              }
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Revoke Assignment',
+                                message: `Revoke the destination assignment from ${s.fullName}? Their pending submissions stay in the review queue.`,
+                                danger: true,
+                              });
+                              if (ok) runAction(() => stakeholderApi.revokeDestination(s._id));
                             }}
                             style={{ padding: '0.4rem 0.7rem', borderRadius: '6px', border: '1px solid #CBD5E1', backgroundColor: '#FFFFFF', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}
                           >
@@ -231,10 +238,13 @@ export const StakeholdersPage: React.FC = () => {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (window.confirm(`Suspend ${s.fullName}'s account? They will be signed out of API access immediately.`)) {
-                                runAction(() => stakeholderApi.suspendStakeholder(s._id));
-                              }
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Suspend Account',
+                                message: `Suspend ${s.fullName}'s account? They will be signed out of API access immediately.`,
+                                danger: true,
+                              });
+                              if (ok) runAction(() => stakeholderApi.suspendStakeholder(s._id));
                             }}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.4rem 0.7rem', borderRadius: '6px', border: '1px solid #EF4444', backgroundColor: '#FEF2F2', fontSize: '0.78rem', fontWeight: 600, color: '#991B1B', cursor: 'pointer' }}
                           >

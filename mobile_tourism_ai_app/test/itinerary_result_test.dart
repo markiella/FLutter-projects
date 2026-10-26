@@ -234,8 +234,10 @@ void main() {
       expect(find.textContaining('Almeria → Kawayan → Sambawan Island'), findsWidgets);
       expect(find.text('6:00 AM'), findsOneWidget);
       expect(find.textContaining('Book charter early'), findsOneWidget);
-      expect(find.text('Score 40'), findsOneWidget); // second ranked option, backend score
-      expect(find.text('₱700'), findsOneWidget);
+      // Second ranked option, backend score. Lazily-built list items below the (taller) estimate
+      // note may be off-screen in the test viewport, so look past the visible area.
+      expect(find.text('Score 40', skipOffstage: false), findsOneWidget);
+      expect(find.text('₱700', skipOffstage: false), findsOneWidget);
 
       // The old hardcoded sample itinerary must be gone.
       for (final s in [

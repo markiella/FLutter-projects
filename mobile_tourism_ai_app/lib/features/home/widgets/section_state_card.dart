@@ -9,11 +9,10 @@ import '../../../l10n/app_localizations.dart';
 /// Shared loading / empty / error card for Home sections.
 /// Height is content-driven so large font settings never clip.
 ///
-/// Loading and error both play the same `map_loading` Lottie animation (there is no dedicated
-/// "error" animation asset in assets/animations, and the project's own standing rule is never to
-/// fabricate a missing asset) — a genuine empty-content notice ("no advisories yet", "no moments
-/// yet") still uses its own plain category icon, so that meaning isn't lost under one shared
-/// animation.
+/// Animations: loading plays `map_loading`; an error or a genuine "nothing here yet" empty state
+/// plays `no result found`. [lottieAsset] overrides that for a section that wants its own
+/// animation (Local Services uses `Service.json`). [keepIcon] opts a prompt-style card (e.g.
+/// "choose a starting point" — not really a "no results" situation) back to its plain icon.
 class SectionStateCard extends StatelessWidget {
   const SectionStateCard({
     super.key,
@@ -22,6 +21,8 @@ class SectionStateCard extends StatelessWidget {
     this.onRetry,
     this.isLoading = false,
     this.isError = false,
+    this.lottieAsset,
+    this.keepIcon = false,
   }) : assert(icon != null || isLoading || isError,
             'icon is required unless isLoading or isError is true');
 
@@ -30,6 +31,8 @@ class SectionStateCard extends StatelessWidget {
   final VoidCallback? onRetry;
   final bool          isLoading;
   final bool          isError;
+  final String?       lottieAsset;
+  final bool          keepIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -47,12 +50,12 @@ class SectionStateCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            if (isLoading || isError)
-              SizedBox(
-                width:  56.r,
-                height: 56.r,
-                child: Lottie.asset(AppAssets.mapLottie, fit: BoxFit.contain),
-              )
+            if (isLoading)
+              _lottie(lottieAsset ?? AppAssets.mapLottie, 56.r, Icons.hourglass_empty_rounded)
+            else if (lottieAsset != null)
+              _lottie(lottieAsset!, 84.r, icon ?? Icons.info_outline_rounded)
+            else if (isError || (icon != null && !keepIcon))
+              _lottie(AppAssets.noResultLottie, 84.r, icon ?? Icons.search_off_rounded)
             else
               Icon(icon, size: 28.sp, color: AppColors.textSecondary),
             SizedBox(height: 8.h),
@@ -79,4 +82,15 @@ class SectionStateCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Lottie with a plain-icon fallback so a missing/corrupt asset never leaves a blank gap.
+  Widget _lottie(String asset, double size, IconData fallback) => SizedBox(
+        width:  size,
+        height: size,
+        child: Lottie.asset(
+          asset,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => Icon(fallback, size: 28.sp, color: AppColors.textSecondary),
+        ),
+      );
 }

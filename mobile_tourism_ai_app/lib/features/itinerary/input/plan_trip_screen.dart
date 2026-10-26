@@ -4,22 +4,29 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_strings.dart';
 import '../../../core/recent_searches/recent_search_store.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
+import '../../../core/services/offline_network.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../core/transitions/transport_mode.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../widgets/getting_to_biliran_banner.dart';
+import '../../../widgets/pick_tiles.dart';
 import '../../destinations/repositories/destination_repository.dart';
 import '../../home/widgets/section_state_card.dart';
+import '../../routes/models/starting_point_suggestion.dart';
+import '../../routes/services/offline_starting_point_suggester.dart';
 import '../../routes/services/route_api_service.dart';
 import '../../routes/services/starting_point_resolver.dart';
 import '../first_mile/getting_to_start_screen.dart';
+import 'starting_point_map_sheet.dart';
 
 /// Entry screen for finding a route: pick how you're traveling, where to, and (for Commute) where
 /// from, when, and what to optimize for — then either see the real best-match recommended route,
@@ -41,7 +48,11 @@ class PlanTripScreen extends StatefulWidget {
     this.navClearance = 0,
     this.initialDestination,
     this.initialMode,
+    this.initialOrigin,
   });
+
+  /// A starting point to begin from (e.g. where the "Getting to Biliran" guide arrives); counts as picked by the user.
+  final String? initialOrigin;
 
   /// Bottom padding that clears the floating navigation bar.
   final double navClearance;
@@ -62,7 +73,6 @@ class PlanTripScreen extends StatefulWidget {
 class _PlanTripScreenState extends State<PlanTripScreen> {
   late TransportMode     _mode;
   DestinationItem?       _destination;
-  int                    _travelers = 2;
   DateTime               _travelDate = DateTime.now();
 
   /// Starting point. Resolved from the device's live GPS fix when possible; the manual chip
@@ -72,6 +82,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   List<String>? _origins;
   bool          _originsLoading = false;
   Object?       _originsError;
+
+  /// Starting point name → its type (Main Terminal / Sub Terminal / Port / Waiting Shed), used to
+  /// pick each manual-origin tile's icon. Best-effort: a tile without a known type just gets a
+  /// generic pin icon.
+  Map<String, String?> _originTypes = {};
 
   /// Set only when `_origin` was auto-resolved from the device's live GPS fix, not picked
   /// manually — drives the "Resolved from your location" banner. Cleared the moment the tourist
@@ -83,6 +98,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   /// manual choice whenever nothing qualified for auto-suggest (nearest > 3km, or offline with
   /// no cached list at all).
   List<NearestStartingPointResult> _candidates = [];
+
+  /// The backend's answer from the Starting-Point Suggestion Algorithm (thesis Algorithm 1) —
+  /// null until a destination is chosen, or when the server can't be reached (then the offline
+  /// straight-line [_candidates] list above applies). Every status has its own message.
+  StartingPointSuggestion? _suggestion;
+
+  /// The 4 alternatives to [_gpsResolved] from [_suggestion], nearest first.
+  List<NearestStartingPointResult> _alternatives = [];
+
+  /// True once the tourist picked a starting point themselves — a later re-run of the algorithm
+  /// (new date, new destination) must not silently replace their choice.
+  bool _originPickedByUser = false;
 
   /// The tourist's own live position at the moment [_gpsResolved] was resolved — needed
   /// separately for F8 (distance/time FROM here TO the starting point); [_gpsResolved]'s own
@@ -110,6 +137,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   @override
   void initState() {
     super.initState();
+    final origin = widget.initialOrigin;
+    if (origin != null && origin.isNotEmpty) {
+      _origin = origin;
+      _originPickedByUser = true;
+    }
     _mode        = widget.initialMode ?? TransportMode.commute;
     _destination = widget.initialDestination;
     _loadOrigins();
@@ -134,15 +166,22 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     setState(() => _resolvingLocation = true);
     try {
       final locationResult = await _locationService.getCurrentPosition();
-      if (!locationResult.isSuccess || locationResult.position == null) return;
+      if (!locationResult.isSuccess || locationResult.position == null) {
+        // No GPS: the server answers NO_POSITION with the available starting points to pick from.
+        await _runSuggestion();
+        return;
+      }
       final pos = locationResult.position!;
       if (!mounted) return;
+      setState(() => _userPosition = pos);
+      // Preferred path: the backend runs the algorithm (reachability first, then the position).
+      if (await _runSuggestion()) return;
+      // No destination yet, or the server can't be reached: the straight-line fallback.
       final resolution = await _resolver.resolve(latitude: pos.latitude, longitude: pos.longitude);
       if (!mounted) return;
       setState(() {
         _candidates   = resolution.candidates;
-        _userPosition = pos;
-        if (resolution.autoSuggested != null) {
+        if (resolution.autoSuggested != null && !_originPickedByUser) {
           _gpsResolved = resolution.autoSuggested;
           _origin      = resolution.autoSuggested!.name;
         }
@@ -154,12 +193,90 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
+  /// Asks the backend for the suggested starting point + 4 alternatives for the chosen destination.
+  /// Returns true when the server answered (with any status), false when it could not be asked —
+  /// no destination yet, not Commute mode, or offline — so the caller keeps the fallback list.
+  Future<bool> _runSuggestion() async {
+    final backendId = _destination?.backendId;
+    if (_mode != TransportMode.commute || backendId == null) return false;
+    final pos = _userPosition;
+    try {
+      final result = await _routeApi.suggestStartingPoint(
+        destinationId:  backendId,
+        latitude:       pos?.latitude,
+        longitude:      pos?.longitude,
+        accuracyMeters: pos?.accuracy,
+        fixTime:        pos?.timestamp,
+        travelDate:     _travelDate,
+      );
+      if (!mounted) return true;
+      setState(() => _applySuggestion(result));
+      return true;
+    } catch (_) {
+      return _runOfflineSuggestion();
+    }
+  }
+
+  /// The server couldn't be reached: the same algorithm on the phone, over the bundled road
+  /// network and the admin parameters saved on the last online run. Only for destinations in that
+  /// network — false otherwise, so the caller keeps the straight-line fallback list.
+  Future<bool> _runOfflineSuggestion() async {
+    final dest = _destination;
+    if (dest == null) return false;
+    try {
+      final network = await OfflineNetwork.load();
+      final params = await _routeApi.cachedAlgorithmParameters();
+      final pos = _userPosition;
+      final result = OfflineStartingPointSuggester(network, parameters: params).suggest(
+        destinationName: dest.title,
+        destinationPosition: (dest.lat == 0 && dest.lng == 0) ? null : LatLng(dest.lat, dest.lng),
+        position: pos == null ? null : LatLng(pos.latitude, pos.longitude),
+        accuracyMeters: pos?.accuracy,
+        fixTime: pos?.timestamp,
+      );
+      if (result == null) return false;
+      if (!mounted) return true;
+      setState(() => _applySuggestion(result));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _applySuggestion(StartingPointSuggestion s) {
+    _suggestion   = s;
+    _alternatives = [];
+    _candidates   = [];
+    if (s.status == SuggestionStatus.ok && s.suggested != null) {
+      _alternatives = [for (final a in s.alternatives) a.toResult()];
+      if (!_originPickedByUser) {
+        _gpsResolved = s.suggested!.toResult();
+        _origin      = _gpsResolved!.name;
+      }
+      return;
+    }
+    if (s.status == SuggestionStatus.noPosition) {
+      _candidates = [for (final p in s.availablePoints) p.toResult()];
+    }
+    if (!_originPickedByUser) {
+      _gpsResolved = null;
+      _origin      = null;
+    }
+  }
+
   Future<void> _loadOrigins() async {
     setState(() { _originsLoading = true; _originsError = null; });
     try {
       final o = await _routeApi.getAvailableOrigins();
+      var types = <String, String?>{};
+      try {
+        final withCoords = await _routeApi.getAllActiveStartingPointsWithCoords();
+        types = {for (final p in withCoords) p.name: p.type};
+      } catch (_) {
+        // Icons are a nicety — tiles fall back to a generic pin without type info.
+      }
       if (!mounted) return;
-      setState(() { _origins = o; _originsLoading = false; });
+      setState(() { _origins = o; _originTypes = types; _originsLoading = false; });
     } catch (e) {
       if (!mounted) return;
       setState(() { _originsError = e; _originsLoading = false; });
@@ -167,7 +284,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   void _onDestinationSelected(DestinationItem? d) {
-    setState(() => _destination = d);
+    setState(() {
+      _destination = d;
+      _suggestion  = null;
+    });
+    _runSuggestion();
   }
 
   void _selectOrigin(String? o) {
@@ -175,6 +296,44 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _origin = o;
       // A manual pick overrides/clears any GPS auto-resolution.
       if (o != _gpsResolved?.name) _gpsResolved = null;
+      _originPickedByUser = o != null;
+      // "Change": offer the suggested point and its 4 alternatives again to pick from.
+      final s = _suggestion;
+      if (o == null && s != null && s.status == SuggestionStatus.ok && s.suggested != null) {
+        _candidates = [s.suggested!.toResult(), ..._alternatives];
+      }
+    });
+  }
+
+  /// "View on map": every starting point as a pin, the system's short list highlighted; a tapped pin is chosen.
+  Future<void> _openStartingPointMap() async {
+    List<NearestStartingPointResult> all;
+    try {
+      all = await _routeApi.getAllActiveStartingPointsWithCoords();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final s = _suggestion;
+    final dest = _destination;
+    final chosen = await Navigator.of(context).push<NearestStartingPointResult>(MaterialPageRoute(
+      builder: (_) => StartingPointMapScreen(
+        points: all,
+        shortlist: [if (s?.suggested != null) s!.suggested!.toResult(), ..._alternatives],
+        destination: dest != null && (dest.lat != 0 || dest.lng != 0)
+            ? maplibre.LatLng(dest.lat, dest.lng)
+            : null,
+        destinationName: dest?.title,
+      ),
+    ));
+    if (chosen != null && mounted) _chooseCandidate(chosen);
+  }
+
+  void _chooseCandidate(NearestStartingPointResult c) {
+    setState(() {
+      _gpsResolved        = c;
+      _origin             = c.name;
+      _originPickedByUser = true;
     });
   }
 
@@ -187,7 +346,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
     );
-    if (picked != null && mounted) setState(() => _travelDate = picked);
+    if (picked != null && mounted) {
+      setState(() => _travelDate = picked);
+      _runSuggestion(); // boat schedules depend on the day of travel
+    }
   }
 
   bool get _canProceed => _mode == TransportMode.commute
@@ -301,10 +463,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     SizedBox(height: 14.h),
                   ],
 
-                  // ── Number of travelers ────────────────────────────────
-                  _SectionCard(animIndex: 5, child: _buildTravelers()),
-
-                  SizedBox(height: 20.h),
+                  SizedBox(height: 6.h),
 
                   // ── Proceed button (inline, not bottomSheet) ─────────────
                   _buildProceedButton(context),
@@ -339,19 +498,33 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   Widget _buildRecentSearches(List<RecentSearch> searches) {
+    final repo = context.read<TouristDestinationRepository>();
     return _FormSection(
       icon: Icons.history_rounded,
       iconColor: AppColors.textSecondary,
       label: 'Recent searches',
-      child: Wrap(
-        spacing: 8.w, runSpacing: 8.h,
-        children: [
-          for (final s in searches)
-            ActionChip(
-              label: Text('${s.originName} → ${s.destinationName}'),
-              onPressed: () => _runRecentSearch(s),
-            ),
-        ],
+      child: SizedBox(
+        height: 118.h,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: searches.length,
+          separatorBuilder: (_, _) => SizedBox(width: 10.w),
+          itemBuilder: (_, i) {
+            final s = searches[i];
+            final dest = repo.findByName(s.destinationName);
+            return SizedBox(
+              width: 150.w,
+              child: PickImageTile(
+                imagePath: dest?.imageAsset,
+                title:     s.destinationName,
+                subtitle:  'from ${s.originName}',
+                badge:     dest?.category,
+                onTap:     () => _runRecentSearch(s),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -440,16 +613,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       content = SectionStateCard(
           icon: Icons.location_off_outlined, message: l10n.noDestinationsAvailable);
     } else {
-      content = Wrap(
-        spacing: 8.w, runSpacing: 8.h,
-        children: repo.destinations.map((d) {
-          final selected = d.id == _destination?.id;
-          return ChoiceChip(
-            label:    Text(d.title),
-            selected: selected,
-            onSelected: (sel) => _onDestinationSelected(sel ? d : null),
-          );
-        }).toList(),
+      content = PickGrid<DestinationItem>(
+        items:       repo.destinations,
+        selected:    _destination,
+        keyOf:       (d) => d.id,
+        labelOf:     (d) => '${d.title} ${d.category} ${d.municipality}',
+        sheetTitle:  'Where do you want to go?',
+        onSelected:  (d) => _onDestinationSelected(d.id == _destination?.id ? null : d),
+        tileBuilder: (d, selected, onTap) => PickImageTile(
+          imagePath: d.imageAsset,
+          title:     d.title,
+          badge:     d.category,
+          selected:  selected,
+          onTap:     onTap,
+        ),
       );
     }
 
@@ -509,7 +686,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   Widget _buildOriginContent(AppLocalizations l10n) {
+    final here = _userPosition;
     final children = <Widget>[
+      // Still outside Biliran: the way to get here matters more than a starting point 100 km away.
+      if (here != null)
+        GettingToBiliranBanner(
+          position: LatLng(here.latitude, here.longitude),
+          padding: EdgeInsets.only(bottom: 10.h),
+        ),
       if (_resolvingLocation && _origin == null) ...[
         Row(
           children: [
@@ -525,6 +709,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ),
         SizedBox(height: 10.h),
       ],
+      ..._buildSuggestionNotices(),
       if (_gpsResolved != null && _origin == _gpsResolved!.name) ...[
         Container(
           padding: EdgeInsets.all(10.r),
@@ -545,14 +730,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                       TextSpan(
                         style: TextStyle(fontSize: 12.sp, color: AppColors.textPrimary),
                         children: [
-                          const TextSpan(text: 'Resolved from your location: '),
+                          TextSpan(text: _suggestion != null ? 'Suggested starting point: ' : 'Resolved from your location: '),
                           TextSpan(
                             text: _gpsResolved!.name,
                             style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.success),
                           ),
                           TextSpan(
                             text: ' · ${_gpsResolved!.distanceKm.toStringAsFixed(1)} km away'
-                                '${_gpsResolved!.isApprox ? ' (approx.)' : ''}',
+                                '${_gpsResolved!.isApprox ? ' (straight-line distance)' : ''}',
                           ),
                         ],
                       ),
@@ -594,11 +779,31 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ),
         SizedBox(height: 10.h),
       ],
-      // Algorithm 1 (F6): nothing was within the 3km auto-suggest threshold — offer the same
-      // top-5 candidates the resolver computed, instead of only the full (unsorted) municipality
-      // list below.
+      // The 4 alternatives from the algorithm — the tourist decides, the app only suggests.
+      if (_gpsResolved != null && _alternatives.isNotEmpty) ...[
+        _buildCandidateList(
+          title: 'Other starting points near you:',
+          items: _alternatives,
+        ),
+        SizedBox(height: 10.h),
+      ],
+      // No suggestion could be made (no GPS, or offline): the straight-line candidates, or the
+      // available starting points sorted by name.
       if (_gpsResolved == null && _candidates.isNotEmpty) ...[
-        _buildCandidateList(),
+        _buildCandidateList(
+          title: _suggestion?.status == SuggestionStatus.noPosition
+              ? 'Choose a starting point:'
+              : 'Pick a starting point:',
+          items: _candidates,
+          showDistance: _suggestion?.status != SuggestionStatus.noPosition,
+        ),
+        SizedBox(height: 10.h),
+      ],
+      if (_suggestion?.estimateNote != null) ...[
+        Text(
+          _suggestion!.estimateNote!,
+          style: TextStyle(fontSize: 10.5.sp, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
+        ),
         SizedBox(height: 10.h),
       ],
       _buildOriginChips(l10n),
@@ -606,7 +811,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
-  Widget _buildCandidateList() {
+  Widget _buildCandidateList({
+    required String title,
+    required List<NearestStartingPointResult> items,
+    bool showDistance = true,
+  }) {
     return Container(
       padding: EdgeInsets.all(10.r),
       decoration: BoxDecoration(
@@ -618,21 +827,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Nothing is close by — pick the nearest starting point:',
+            title,
             style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
           ),
           SizedBox(height: 8.h),
-          for (final c in _candidates)
+          for (final c in items)
             Padding(
-              padding: EdgeInsets.only(bottom: c == _candidates.last ? 0 : 6.h),
+              padding: EdgeInsets.only(bottom: c == items.last ? 0 : 6.h),
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8.r),
-                  onTap: () => setState(() {
-                    _gpsResolved = c;
-                    _origin      = c.name;
-                  }),
+                  onTap: () => _chooseCandidate(c),
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 6.w),
                     child: Row(
@@ -640,12 +846,22 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                         Icon(Icons.place_outlined, size: 15.sp, color: AppColors.primary),
                         SizedBox(width: 8.w),
                         Expanded(
-                          child: Text(c.name, style: TextStyle(fontSize: 12.5.sp, fontWeight: FontWeight.w600)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(c.name, style: TextStyle(fontSize: 12.5.sp, fontWeight: FontWeight.w600)),
+                              Text(
+                                [c.type, c.municipality].whereType<String>().where((t) => t.isNotEmpty).join(' · '),
+                                style: TextStyle(fontSize: 10.5.sp, color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(
-                          '${c.distanceKm.toStringAsFixed(1)} km${c.isApprox ? ' (approx.)' : ''}',
-                          style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary),
-                        ),
+                        if (showDistance)
+                          Text(
+                            '${c.distanceKm.toStringAsFixed(1)} km${c.isApprox ? ' (straight-line)' : ''}',
+                            style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary),
+                          ),
                       ],
                     ),
                   ),
@@ -655,6 +871,92 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ],
       ),
     );
+  }
+
+  /// One message card per algorithm outcome, with the wording the spec requires: no supported
+  /// route, route blocked (with each closed leg and why), no position, refresh location, and the
+  /// far / roadside-waiting / closed-leg notices that come with an otherwise successful suggestion.
+  List<Widget> _buildSuggestionNotices() {
+    final s = _suggestion;
+    if (s == null) return const [];
+    Widget card({
+      required IconData icon,
+      required Color color,
+      required List<String> lines,
+      List<String> tips = const [],
+      Widget? action,
+    }) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: 10.h),
+        child: Container(
+          padding: EdgeInsets.all(10.r),
+          decoration: BoxDecoration(
+            color:        color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12.r),
+            border:       Border.all(color: color.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: 16.sp),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final line in lines)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 3.h),
+                        child: Text(line, style: TextStyle(fontSize: 11.5.sp, color: AppColors.textPrimary)),
+                      ),
+                    for (final tip in tips)
+                      Padding(
+                        padding: EdgeInsets.only(left: 6.w, bottom: 2.h),
+                        child: Text('• $tip', style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary)),
+                      ),
+                    ?action,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    switch (s.status) {
+      case SuggestionStatus.noSupportedRoute:
+        return [card(icon: Icons.route_outlined, color: AppColors.warning, lines: [s.message ?? ''])];
+      case SuggestionStatus.routeBlocked:
+        return [card(icon: Icons.block_rounded, color: AppColors.danger, lines: [s.message ?? '', ...s.details])];
+      case SuggestionStatus.noPosition:
+        return [card(icon: Icons.location_off_rounded, color: AppColors.warning, lines: [s.message ?? ''])];
+      case SuggestionStatus.refreshLocation:
+        return [
+          card(
+            icon: Icons.gps_not_fixed_rounded,
+            color: AppColors.warning,
+            lines: [s.message ?? ''],
+            action: TextButton.icon(
+              onPressed: _resolvingLocation ? null : _resolveOriginFromGps,
+              icon: Icon(Icons.refresh_rounded, size: 15.sp),
+              label: Text('Refresh location', style: TextStyle(fontSize: 11.5.sp, fontWeight: FontWeight.w700)),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, alignment: Alignment.centerLeft),
+            ),
+          ),
+        ];
+      case SuggestionStatus.ok:
+        final lines = [...s.messages, ...s.skippedDetails];
+        if (lines.isEmpty) return const [];
+        return [
+          card(
+            icon: Icons.info_outline_rounded,
+            color: AppColors.warning,
+            lines: lines,
+            tips: s.isFar ? (s.suggested?.roadsideTips ?? const []) : const [],
+          ),
+        ];
+    }
   }
 
   Widget _buildOriginChips(AppLocalizations l10n) {
@@ -671,22 +973,38 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700),
       );
     }
+    // With a system suggestion only its short list is offered (the card + alternatives above); every other
+    // starting point is one tap away on the map. Without one, the full list stays so the tourist can still choose.
+    if (_suggestion?.status == SuggestionStatus.ok && _suggestion?.suggested != null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          onPressed: _openStartingPointMap,
+          icon: Icon(Icons.map_rounded, size: 16.sp),
+          label: Text('View on map', style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700)),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.routeStartingFrom,
             style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700)),
         SizedBox(height: 6.h),
-        Wrap(
-          spacing: 8.w, runSpacing: 4.h,
-          children: [
-            for (final o in {..._origins!, ?_origin})
-              ChoiceChip(
-                label:    Text(o),
-                selected: o == _origin,
-                onSelected: (sel) => _selectOrigin(sel ? o : null),
-              ),
-          ],
+        PickGrid<String>(
+          items:       {..._origins!, ?_origin}.toList(),
+          selected:    _origin,
+          keyOf:       (o) => o,
+          labelOf:     (o) => '$o ${_originTypes[o] ?? ''}',
+          sheetTitle:  l10n.routeStartingFrom,
+          mainAxisExtent: 112.h,
+          onSelected:  (o) => _selectOrigin(o == _origin ? null : o),
+          tileBuilder: (o, selected, onTap) => PickOriginTile(
+            name:     o,
+            type:     _originTypes[o],
+            selected: selected,
+            onTap:    onTap,
+          ),
         ),
       ],
     );
@@ -724,45 +1042,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  // ── Section: number of travelers ──────────────────────────────────────────
-  Widget _buildTravelers() {
-    return _FormSection(
-      icon: Icons.group_rounded,
-      iconColor: AppColors.accentSoft,
-      label: AppStrings.travelersLabel,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            '$_travelers ${_travelers == 1 ? "traveler" : "travelers"}',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-          ),
-          Row(
-            children: [
-              _StepperButton(
-                icon: Icons.remove,
-                onTap: () {
-                  if (_travelers > 1) setState(() => _travelers--);
-                },
-              ),
-              SizedBox(width: 12.w),
-              _StepperButton(
-                icon: Icons.add,
-                onTap: () {
-                  if (_travelers < 20) setState(() => _travelers++);
-                },
-                isPrimary: true,
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -946,41 +1225,6 @@ class _ModeButton extends StatelessWidget {
                   ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Small circular +/- button for steppers.
-class _StepperButton extends StatelessWidget {
-  const _StepperButton({
-    required this.icon,
-    required this.onTap,
-    this.isPrimary = false,
-  });
-  final IconData     icon;
-  final VoidCallback onTap;
-  final bool         isPrimary;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36.r,
-        height: 36.r,
-        decoration: BoxDecoration(
-          color: isPrimary ? AppColors.primary : AppColors.backgroundStart,
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(
-            color: isPrimary ? AppColors.primary : AppColors.divider,
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: 18.sp,
-          color: isPrimary ? Colors.white : AppColors.textPrimary,
         ),
       ),
     );

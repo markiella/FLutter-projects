@@ -149,9 +149,10 @@ exports.getNearestCandidates = async (req, res, next) => {
 
 exports.getAllStartingPointsAdmin = async (req, res, next) => {
   try {
-    const { status } = req.query;
+    const { status, type } = req.query;
     const query = {};
     if (status) query.status = status;
+    if (type) query.type = type;
 
     const points = await StartingPoint.find(query).sort({ municipality: 1 });
     res.status(200).json({ success: true, count: points.length, data: points });
@@ -184,7 +185,7 @@ exports.createStartingPoint = async (req, res, next) => {
     if (error.code === 11000) {
       return res.status(400).json({
         success: false,
-        message: 'A starting point with that name or municipality already exists',
+        message: 'A starting point with that name already exists',
       });
     }
     next(error);
@@ -226,7 +227,7 @@ exports.updateStartingPoint = async (req, res, next) => {
     if (error.code === 11000) {
       return res.status(400).json({
         success: false,
-        message: 'A starting point with that name or municipality already exists',
+        message: 'A starting point with that name already exists',
       });
     }
     next(error);
