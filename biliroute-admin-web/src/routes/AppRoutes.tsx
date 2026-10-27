@@ -25,6 +25,7 @@ import { DestinationReviewPage } from '../pages/DestinationReviewPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { SupportContentPage } from '../pages/SupportContentPage';
 import { IssueReportsPage } from '../pages/IssueReportsPage';
+import { DataHealthPage } from '../pages/DataHealthPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export const AppRoutes: React.FC = () => {
@@ -59,6 +60,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="support-content" element={<SupportContentPage />} />
         <Route path="issue-reports" element={<IssueReportsPage />} />
         <Route path="recommendation-settings" element={<RecommendationSettingsPage />} />
+        <Route path="data-health" element={<DataHealthPage />} />
         <Route path="audit-logs" element={<AuditLogsPage />} />
         <Route path="stakeholders" element={<StakeholdersPage />} />
         <Route path="destination-review" element={<DestinationReviewPage />} />

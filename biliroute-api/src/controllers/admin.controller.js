@@ -232,6 +232,15 @@ exports.getAdminAnalytics = async (req, res, next) => {
   }
 };
 
+/** Where the system still holds placeholders, drafts or gaps that tourists would see (read-only). */
+exports.getDataHealth = async (req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await require('../services/dataHealth.service').dataHealth() });
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.getAlgorithmParameters = async (req, res, next) => {
   try {
     res.status(200).json({ success: true, data: await getAlgorithmParameters() });

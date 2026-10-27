@@ -13,6 +13,7 @@ router.use(protect, restrictTo('admin'));
 router.get('/stats', adminController.getAdminStats);
 router.get('/analytics', adminController.getAdminAnalytics);
 router.get('/audit-logs', adminController.getAuditLogs);
+router.get('/data-health', adminController.getDataHealth);
 
 router.get('/recommendation-settings', adminController.getRecommendationSettings);
 router.patch('/recommendation-settings/:profileKey', adminController.updateRecommendationSettings);

@@ -25,6 +25,7 @@ import {
   Flag,
   Anchor,
   Waypoints,
+  HeartPulse,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../api/client';
@@ -55,6 +56,7 @@ const navItems: NavItem[] = [
   { path: '/support-content', label: 'Support Content', icon: <LifeBuoy size={20} /> },
   { path: '/issue-reports', label: 'Issue Reports', icon: <Flag size={20} /> },
   { path: '/recommendation-settings', label: 'Recommendation Weights', icon: <Sliders size={20} /> },
+  { path: '/data-health', label: 'Data Health', icon: <HeartPulse size={20} /> },
   { path: '/audit-logs', label: 'Audit Logs', icon: <FileText size={20} /> },
 ];
 
