@@ -1879,6 +1879,22 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       final seaInfo = await DestinationApiService().getSeaCrossingInfo(backendId);
       if (!seaInfo.requiresSeaCrossing) return null;
 
+      // Personal transport: no published route is needed. Drive to the port, then follow the boat leg's lane and
+      // land on the island, never a straight line from where the tourist stands.
+      if (_mapMode == TransportMode.personal && seaInfo.legs.isNotEmpty) {
+        final plan = await RoutePathBuilder(directions: _directionsService, startingPoints: _startingPoints).buildPersonalCrossing(
+          start: startPt,
+          crossing: [for (final l in seaInfo.legs) (from: l.fromName, to: l.toName)],
+          destinationName: dest.name,
+          destinationPosition: dest.position,
+          isActive: () => mounted,
+        );
+        if (plan != null) {
+          _personalRoute = null;
+          return plan;
+        }
+      }
+
       final nearest = await RouteApiService().getReachableStartingPoints(
         latitude: startPt.latitude,
         longitude: startPt.longitude,

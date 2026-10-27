@@ -230,6 +230,65 @@ class RoutePathBuilder {
     }
   }
 
+  /// Personal transport to a destination across the sea: drive on the real streets to the port the first boat leaves
+  /// from, then follow each boat leg's traced lane (a straight line only for a crossing nobody has traced), landing on
+  /// the destination. [crossing] is the destination's own sea-crossing legs (from → to station names), so it needs no
+  /// published route from the tourist's nearest starting point. Null when a port cannot be placed on the map.
+  Future<RoutePlan?> buildPersonalCrossing({
+    required LatLng start,
+    required List<({String from, String to})> crossing,
+    required String destinationName,
+    required LatLng destinationPosition,
+    bool Function()? isActive,
+  }) async {
+    bool alive() => isActive?.call() ?? true;
+    if (crossing.isEmpty) return null;
+    try {
+      final points = <LatLng>[start];
+      final segs = <RouteSegment>[];
+
+      void addLeg(List<LatLng> leg, bool sea) {
+        if (leg.isEmpty) return;
+        final from = points.length - 1;
+        final last = points.last;
+        final dup = leg.first.latitude == last.latitude && leg.first.longitude == last.longitude;
+        points.addAll(dup ? leg.skip(1) : leg);
+        final to = points.length - 1;
+        if (to <= from) return;
+        if (segs.isNotEmpty && segs.last.isSea == sea) {
+          segs[segs.length - 1] = RouteSegment(segs.last.start, to, sea);
+        } else {
+          segs.add(RouteSegment(from, to, sea));
+        }
+      }
+
+      Future<List<LatLng>> road(LatLng a, LatLng b) async {
+        final r = await directions.getDrivingRoute(origin: a, destination: b);
+        return r != null && r.length > 1 ? r : [a, b];
+      }
+
+      for (final leg in crossing) {
+        final from = _resolvePosition(leg.from, destinationName, destinationPosition);
+        final to = _resolvePosition(leg.to, destinationName, destinationPosition);
+        if (from == null || to == null) return null;
+        // The car goes to the pier first (OSRM); between two boat legs it drives on if they meet at different places.
+        final here = points.last;
+        if (here.latitude != from.latitude || here.longitude != from.longitude) {
+          addLeg(await road(here, from), false);
+          if (!alive()) return null;
+        }
+        final lane = await _tracedLane(leg.from, leg.to);
+        addLeg(lane ?? [points.last, to], true);
+      }
+      if (!segs.any((g) => g.isSea)) return null;
+      addLeg([points.last, destinationPosition], true);
+      return RoutePlan(points, segs);
+    } catch (e, st) {
+      debugPrint('[RoutePathBuilder] personal crossing failed: $e\n$st');
+      return null;
+    }
+  }
+
   List<SeaLeg>? _seaLegs;
 
   /// The admin-traced lane for the boat leg [from] → [to] from `GET /routes/sea-legs` (saved on the
