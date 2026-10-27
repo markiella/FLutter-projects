@@ -77,7 +77,7 @@ describe('Assignment integrity when a destination is deleted', () => {
     const withDest = await createUser({ role: 'stakeholder', fullName: 'A With' });
     withDest.assignedDestinationId = real._id;
     await withDest.save();
-    const none = await createUser({ role: 'stakeholder', fullName: 'B None' });
+    await createUser({ role: 'stakeholder', fullName: 'B None' });
     // Simulate legacy/dangling data: an id that points at nothing.
     const ghost = await createUser({ role: 'stakeholder', fullName: 'C Ghost' });
     await User.updateOne({ _id: ghost._id }, { $set: { assignedDestinationId: new mongoose.Types.ObjectId() } });

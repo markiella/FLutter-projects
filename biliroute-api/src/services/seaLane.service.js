@@ -77,7 +77,7 @@ async function saveLane({ fromName, toName, coordinates, mirrorReverse = false, 
   const clearing = coordinates === null;
 
   let lane = null;
-  let previous = await SeaLane.findOne({ fromName: from, toName: to }).lean();
+  const previous = await SeaLane.findOne({ fromName: from, toName: to }).lean();
   if (clearing) {
     if (previous) await SeaLane.deleteOne({ _id: previous._id });
   } else {

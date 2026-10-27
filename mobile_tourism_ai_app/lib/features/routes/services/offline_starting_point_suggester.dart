@@ -29,15 +29,30 @@ class OfflineStartingPointSuggester {
 
   static const offlineMessage =
       'You are offline: distances are measured along the saved road map, and advisories may be outdated.';
-  static const estimateNote =
+  // The texts the tourist sees. These are the starting values; the admin's edited versions (saved with the algorithm
+  // parameters) replace them through [applyTexts].
+  static String estimateNote =
       'Travel times and fares are average estimates, not guarantees; they vary with traffic, weather, sea conditions, waiting time and negotiation.';
-  static const _roadsideMessage =
+  static String roadsideMessage =
       'You can also walk to the nearest point on the main highway (Biliran Circumferential Road) and wait for a passing bus, van, multicab, tricycle, or habal-habal going toward your destination.';
-  static const roadsideTips = [
+  static List<String> roadsideTips = [
     'Wait on a well-lit part of the road, near houses or residences.',
     'Choose a fairly straight stretch where drivers can see you early.',
     'Avoid waiting on curves or narrow parts of the road.',
   ];
+
+  /// Takes the texts out of the public algorithm parameters; a missing or blank text keeps the current one.
+  static void applyTexts(Map<String, dynamic> parameters) {
+    String? text(String key) {
+      final v = (parameters[key] as String?)?.trim();
+      return v != null && v.isNotEmpty ? v : null;
+    }
+
+    estimateNote = text('estimateNote') ?? estimateNote;
+    roadsideMessage = text('roadsideMessage') ?? roadsideMessage;
+    final tips = parameters['roadsideTips'];
+    if (tips is List) roadsideTips = [for (final t in tips) if (t is String && t.trim().isNotEmpty) t.trim()];
+  }
 
   /// Null when [destinationName] is not in the bundled network (island destinations, Eat/Stay…) —
   /// the caller then keeps its existing fallback.
@@ -85,7 +100,7 @@ class OfflineStartingPointSuggester {
     final ageSeconds =
         fixTime == null ? 0 : (now ?? DateTime.now()).difference(fixTime).inMilliseconds / 1000;
     if ((accuracyMeters ?? 0) > _maxAccuracyM || ageSeconds > _maxFixAgeSeconds) {
-      return const StartingPointSuggestion(
+      return StartingPointSuggestion(
         status: SuggestionStatus.refreshLocation,
         message: 'Your location is not precise or recent enough. Refresh your location or set it manually. '
             '$offlineMessage',
@@ -119,7 +134,7 @@ class OfflineStartingPointSuggester {
     final messages = [
       if (far) ...[
         '${n.point.name} is ${(n.straightM / 1000).toStringAsFixed(1)} km away; motorized access is advised.',
-        _roadsideMessage,
+        roadsideMessage,
       ],
       offlineMessage,
     ];
@@ -146,7 +161,7 @@ class OfflineStartingPointSuggester {
           option('sikad-sikad', _speed('sikadSikad', 10)),
           option('motorcycle', _speed('motorcycle', 40)),
         ],
-        roadsideTips: far ? roadsideTips : const [],
+        roadsideTips: far ? List.of(roadsideTips) : const [],
       ),
       alternatives: [for (final c in top.skip(1)) _shape(c.point, rankM(c), c.transfers)],
       estimateNote: estimateNote,

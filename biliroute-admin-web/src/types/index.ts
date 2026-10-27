@@ -669,6 +669,11 @@ export interface AlgorithmParameters {
   maxFixAgeSeconds: number;
   speeds: AlgorithmSpeeds;
   osrm: AlgorithmOsrm;
+  /** Advice shown when the suggested starting point is farther than T, and its safety tips. */
+  roadsideMessage: string;
+  roadsideTips: string[];
+  /** Note shown under every suggestion. */
+  estimateNote: string;
   updatedAt: string;
 }
 

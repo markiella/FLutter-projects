@@ -227,6 +227,9 @@ describe('Road network: parts stored once (legs, junctions) with admin CRUD, imp
 
     test('reports destinations the logic cannot reach, with the distance to the road', async () => {
       await api.post('/import', {});
+      // S19 (Maripipi Port to Ol-og) starts at the Maripipi Port pin, so that starting point must exist for the check.
+      const s19 = kit.legs.features.find((f) => f.properties.legId === 'S19').geometry.coordinates[0];
+      await StartingPoint.create({ name: 'Maripipi Port', municipality: 'Maripipi', type: 'Port', geoJson: { type: 'Point', coordinates: s19 } });
       const road = onRoad();
       await createDestination({ name: 'Roadside Cafe', geoJson: { type: 'Point', coordinates: northOf(road, 80) } });
       await createDestination({ name: 'Hill Lodge', geoJson: { type: 'Point', coordinates: northOf(road, 1500) } });

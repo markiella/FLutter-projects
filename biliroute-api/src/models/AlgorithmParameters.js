@@ -5,6 +5,20 @@ const mongoose = require('mongoose');
 // numbers can change, as the paper requires. Defaults are the paper's values.
 const positive = { type: Number, required: true, min: 0.1 };
 
+// Texts the tourist sees with a suggestion. The admin can edit them (Recommendations → Algorithm parameters); these are
+// only the starting values, used until the admin changes them.
+const DEFAULT_TEXTS = {
+  roadsideMessage:
+    'You can also walk to the nearest point on the main highway (Biliran Circumferential Road) and wait for a passing bus, van, multicab, tricycle, or habal-habal going toward your destination.',
+  roadsideTips: [
+    'Wait on a well-lit part of the road, near houses or residences.',
+    'Choose a fairly straight stretch where drivers can see you early.',
+    'Avoid waiting on curves or narrow parts of the road.',
+  ],
+  estimateNote:
+    'Travel times and fares are average estimates, not guarantees; they vary with traffic, weather, sea conditions, waiting time and negotiation.',
+};
+
 const speedsSchema = new mongoose.Schema({
   bus: { ...positive, default: 45 },
   van: { ...positive, default: 55 },
@@ -58,6 +72,10 @@ const algorithmParametersSchema = new mongoose.Schema({
   maxAccuracyM: { ...positive, default: 30 },
   // τ — maximum age of a GPS fix (seconds)
   maxFixAgeSeconds: { ...positive, default: 8 },
+  // The advice shown when the suggested starting point is farther than T, and the note under every suggestion.
+  roadsideMessage: { type: String, default: DEFAULT_TEXTS.roadsideMessage, trim: true, maxlength: 500 },
+  roadsideTips: { type: [String], default: () => [...DEFAULT_TEXTS.roadsideTips] },
+  estimateNote: { type: String, default: DEFAULT_TEXTS.estimateNote, trim: true, maxlength: 500 },
   speeds: { type: speedsSchema, default: () => ({}) },
   osrm: { type: osrmSchema, default: () => ({}) },
   lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -65,4 +83,6 @@ const algorithmParametersSchema = new mongoose.Schema({
   timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' },
 });
 
-module.exports = mongoose.model('AlgorithmParameters', algorithmParametersSchema);
+const AlgorithmParameters = mongoose.model('AlgorithmParameters', algorithmParametersSchema);
+module.exports = AlgorithmParameters;
+module.exports.DEFAULT_TEXTS = DEFAULT_TEXTS;

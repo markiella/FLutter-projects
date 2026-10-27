@@ -174,7 +174,7 @@ const seedData = async () => {
     console.log('  ✅ Sambawan Island seeded (Published & Field-Verified).');
 
     // Agta Beach — Draft / Pending
-    const agtaDoc = await Destination.findOneAndUpdate(
+    await Destination.findOneAndUpdate(
       { slug: 'agta-beach' },
       {
         slug: 'agta-beach',
@@ -194,7 +194,7 @@ const seedData = async () => {
     );
 
     // Tinago Falls — Draft / Pending
-    const tinagoDoc = await Destination.findOneAndUpdate(
+    await Destination.findOneAndUpdate(
       { slug: 'tinago-falls' },
       {
         slug: 'tinago-falls',

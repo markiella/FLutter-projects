@@ -6,6 +6,7 @@ require('../models/TransportSchedule');
 const { originFilterForPoint, haversineKm } = require('./startingPoint.service');
 const { manilaWeekday, manilaMonth } = require('./recommendation.service');
 const { getAlgorithmParameters } = require('./algorithmParameters.service');
+const { DEFAULT_TEXTS } = require('../models/AlgorithmParameters');
 const { loadLegSchedules, findLegSchedule, timetableClosure } = require('./legSchedule.service');
 const osrm = require('./osrm.service');
 const { composeRoutes, prepareComposer, preferComposed } = require('./routeComposer.service');
@@ -17,15 +18,8 @@ const { composeRoutes, prepareComposer, preferComposed } = require('./routeCompo
  * OSRM servers) is read from the admin-editable AlgorithmParameters document — nothing is hard-coded.
  */
 
-const ESTIMATE_NOTE =
-  'Travel times and fares are average estimates, not guarantees; they vary with traffic, weather, sea conditions, waiting time and negotiation.';
-const ROADSIDE_MESSAGE =
-  'You can also walk to the nearest point on the main highway (Biliran Circumferential Road) and wait for a passing bus, van, multicab, tricycle, or habal-habal going toward your destination.';
-const ROADSIDE_TIPS = [
-  'Wait on a well-lit part of the road, near houses or residences.',
-  'Choose a fairly straight stretch where drivers can see you early.',
-  'Avoid waiting on curves or narrow parts of the road.',
-];
+// The starting values of the texts below; the admin's edited versions (AlgorithmParameters) are what tourists get.
+const ESTIMATE_NOTE = DEFAULT_TEXTS.estimateNote;
 
 const isBoat = (mode) => /boat|ferry/i.test(mode || '');
 
@@ -132,6 +126,9 @@ const pointInfo = (p) => ({
 async function suggestStartingPoints(input, { now = new Date() } = {}) {
   const { destinationId, lat, lng, accuracy, timestamp, manualLocation = false } = input;
   const params = await getAlgorithmParameters();
+  const estimateNote = params.estimateNote || ESTIMATE_NOTE;
+  const roadsideMessage = params.roadsideMessage || DEFAULT_TEXTS.roadsideMessage;
+  const roadsideTips = Array.isArray(params.roadsideTips) ? [...params.roadsideTips] : DEFAULT_TEXTS.roadsideTips;
 
   const dest = await Destination.findById(destinationId).select('name').lean().catch(() => null);
   const destName = dest ? dest.name : null;
@@ -145,7 +142,7 @@ async function suggestStartingPoints(input, { now = new Date() } = {}) {
       maxFixAgeSeconds: params.maxFixAgeSeconds,
       speeds: params.speeds.toObject ? params.speeds.toObject() : params.speeds,
     },
-    estimateNote: ESTIMATE_NOTE,
+    estimateNote,
     flags: [],
     suggested: null,
     alternatives: [],
@@ -283,7 +280,7 @@ async function suggestStartingPoints(input, { now = new Date() } = {}) {
   if (N.straightM > params.farThresholdM) {
     flags.push('FAR', 'ROADSIDE_WAITING');
     messages.push(`${N.point.name} is ${(N.straightM / 1000).toFixed(1)} km away; motorized access is advised.`);
-    messages.push(ROADSIDE_MESSAGE);
+    messages.push(roadsideMessage);
   }
   // A nearer (straight-line) reachable point that was skipped because every route from it is closed.
   const skippedPoints = reachable
@@ -329,7 +326,7 @@ async function suggestStartingPoints(input, { now = new Date() } = {}) {
       ...shape(N),
       route: summarizeRoute(bestRoute(N.openRoutes)),
       accessOptions,
-      roadsideTips: flags.includes('ROADSIDE_WAITING') ? ROADSIDE_TIPS : [],
+      roadsideTips: flags.includes('ROADSIDE_WAITING') ? roadsideTips : [],
     },
     alternatives: candidates.slice(1).map(shape),
     skippedPoints,

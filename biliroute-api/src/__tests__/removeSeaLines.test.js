@@ -1,4 +1,9 @@
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+// The backup this test creates and deletes is a temporary file, never backups/sea-lines-removed.json (defect D-01).
+process.env.SEA_LINES_BACKUP = path.join(os.tmpdir(), `sea-lines-removed.test-${process.pid}.json`);
 const mongoose = require('mongoose');
 const db = require('./helpers/db');
 const { createDestination } = require('./helpers/factories');

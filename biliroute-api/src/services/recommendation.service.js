@@ -19,7 +19,7 @@ require('../models/TransportSchedule');
 const asDocument = (route) => ({
   ...route,
   toObject() {
-    const { toObject, ...rest } = this;
+    const { toObject: _toObject, ...rest } = this;
     return { ...rest };
   },
 });

@@ -24,9 +24,15 @@ class ApiConfig {
   // router.
   static String? customLanIp = 'localhost';
 
+  /// Build-time address of the API, for a hosted server, e.g.
+  /// `flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1`. When set it wins over everything
+  /// below; when empty the development addresses below are used.
+  static const String _definedBaseUrl = String.fromEnvironment('API_BASE_URL');
+
 
   /// Dynamically computes the appropriate API base URL based on execution platform
   static String get baseUrl {
+    if (_definedBaseUrl.isNotEmpty) return _definedBaseUrl;
     if (customLanIp != null && customLanIp!.isNotEmpty) {
       return 'http://$customLanIp:$port/api/$apiVersion';
     }

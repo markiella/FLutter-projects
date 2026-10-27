@@ -1,5 +1,6 @@
 const StartingPoint = require('../models/StartingPoint');
 const Route = require('../models/Route');
+const { getAlgorithmParameters } = require('./algorithmParameters.service');
 
 const EARTH_RADIUS_KM = 6371;
 
@@ -55,7 +56,9 @@ function haversineKm([lng1, lat1], [lng2, lat2]) {
  * maxDistanceKm, or null if nothing qualifies (never silently snaps to something far away or
  * unreachable — matches the Consolidated Spec §9 rule).
  */
-async function findNearestStartingPoint(lat, lng, maxDistanceKm = 3, destinationId = null) {
+async function findNearestStartingPoint(lat, lng, maxDistanceKm, destinationId = null) {
+  // No cut-off given: the admin's Map starting-point radius (mapStopRadiusM) decides.
+  if (maxDistanceKm === undefined || maxDistanceKm === null) maxDistanceKm = (await getAlgorithmParameters()).mapStopRadiusM / 1000;
   let candidates = await StartingPoint.find({ status: 'active', geoJson: { $ne: null } });
   if (candidates.length === 0) return null;
 
@@ -99,7 +102,8 @@ async function findNearestStartingPoint(lat, lng, maxDistanceKm = 3, destination
  * other, and a reachable-but-farther option is still useful information here (unlike
  * `findNearestStartingPoint`, whose job is a tight "this is right next to you" suggestion).
  */
-async function findReachableStartingPoints(lat, lng, destinationId, { limit = 5 } = {}) {
+async function findReachableStartingPoints(lat, lng, destinationId, { limit } = {}) {
+  if (!limit) limit = (await getAlgorithmParameters()).candidateCount; // k, set by the admin
   const candidates = await StartingPoint.find({ status: 'active', geoJson: { $ne: null } });
   if (candidates.length === 0) return [];
 
@@ -130,7 +134,8 @@ async function findReachableStartingPoints(lat, lng, destinationId, { limit = 5 
  * either keeps in this order (offline) or reorders using real Mapbox walking distance (online)
  * before applying the 3km auto-suggest threshold itself.
  */
-async function findNearestCandidates(lat, lng, { limit = 5 } = {}) {
+async function findNearestCandidates(lat, lng, { limit } = {}) {
+  if (!limit) limit = (await getAlgorithmParameters()).candidateCount; // k, set by the admin
   const candidates = await StartingPoint.find({ status: 'active', geoJson: { $ne: null } });
   if (candidates.length === 0) return [];
 

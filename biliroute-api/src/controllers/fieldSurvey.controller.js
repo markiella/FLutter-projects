@@ -69,7 +69,7 @@ exports.getFieldSurveyById = async (req, res, next) => {
 exports.approveFieldSurvey = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { reviewNotes, createDestinationIfMissing = false } = req.body;
+    const { reviewNotes } = req.body;
 
     const survey = await FieldSurvey.findById(id);
     if (!survey) {

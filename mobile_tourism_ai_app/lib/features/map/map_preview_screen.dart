@@ -420,17 +420,17 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   String? _afterArrivalAt;
 
   /// Where a journey into Biliran ends: the first published guide that names an arrival starting point (the
-  /// phone keeps a copy, so this works offline); the Bus/Van Terminal in Naval when none does.
-  Future<String> _gatewayArrival() async {
+  /// phone keeps a copy, so this works offline). Null when no guide names one: nothing is assumed.
+  Future<String?> _gatewayArrival() async {
     try {
       final loaded = await SupportRepository().gateways();
       for (final g in loaded.data) {
         if (g.arrivalStartingPoint.trim().isNotEmpty) return g.arrivalStartingPoint.trim();
       }
     } catch (_) {
-      // no guide available: the default below
+      // no guide available
     }
-    return 'Bus/Van Terminal';
+    return null;
   }
 
   /// The starting-point pins in range of the commuter, for the Map's pin filter (null = show all).
@@ -2018,6 +2018,17 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     return RoutePlan(pts, [RouteSegment(0, pts.length - 1, false, unverified: real == null)]);
   }
 
+  void _announceNoArrivalPoint() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: const Text("You're not in Biliran yet. Open the Getting to Biliran guide to plan your way here."),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(label: 'How to get here', onPressed: () => context.push(AppRouter.gettingToBiliran)),
+      ));
+  }
+
   void _announceAfterArrival(String destinationName) {
     final at = _afterArrivalAt;
     if (!mounted || at == null) return;
@@ -2096,6 +2107,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       if (network.isOutsideBiliran(startPt)) {
         final arrival = await _gatewayArrival();
         if (!mounted) return null;
+        if (arrival == null) {
+          _announceNoArrivalPoint();
+          return null;
+        }
         final path = network.pathBetween(arrival, dest.name, toPosition: dest.position);
         if (path != null) {
           _afterArrivalAt = arrival;

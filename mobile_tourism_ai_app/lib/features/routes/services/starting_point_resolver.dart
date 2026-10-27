@@ -7,8 +7,8 @@ import '../../../core/services/directions_service.dart';
 import 'route_api_service.dart';
 import 'starting_points_cache.dart';
 
-/// Algorithm 1 (F6) in full: top-5 Haversine candidates, online Mapbox walking-distance
-/// refinement, 3km auto-suggest threshold. See the `BiliRoute F1-F18 Implementation Summary`
+/// The last-resort fallback of Algorithm 1: the k nearest Haversine candidates, online OSRM walking-distance
+/// refinement, and the admin's Map starting-point radius as the auto-suggest threshold. See the `BiliRoute F1-F18 Implementation Summary`
 /// doc / methodology chapter for the exact flow this follows.
 class StartingPointResolution {
   const StartingPointResolution({required this.candidates, this.autoSuggested});
@@ -35,18 +35,23 @@ class StartingPointResolver {
   final DirectionsService _directions;
   final StartingPointsCache _cache;
 
-  static const _autoSuggestThresholdKm = 3.0;
-  static const _candidateCount = 5;
+  /// Used only until the app has fetched the admin's parameters once: k (candidateCount) and the radius within
+  /// which the nearest point is suggested without asking (mapStopRadiusM, the admin's Map starting-point radius).
+  static const _defaultCandidateCount = 5;
+  static const _defaultAutoSuggestMeters = 3000.0;
 
   Future<StartingPointResolution> resolve({required double latitude, required double longitude}) async {
     List<NearestStartingPointResult> candidates;
     var online = true;
+    final params = await _routeApi.cachedAlgorithmParameters();
+    final candidateCount = ((params?['candidateCount'] as num?)?.toInt() ?? _defaultCandidateCount).clamp(1, 25);
+    final autoSuggestKm = ((params?['mapStopRadiusM'] as num?)?.toDouble() ?? _defaultAutoSuggestMeters) / 1000;
 
     try {
       // Online path: the backend does the Haversine sort + top-5 slice server-side. A successful
       // call here also means we have a live connection, so this is also the moment to refresh
       // the offline cache for next time.
-      candidates = await _routeApi.getNearestCandidates(latitude: latitude, longitude: longitude, limit: _candidateCount);
+      candidates = await _routeApi.getNearestCandidates(latitude: latitude, longitude: longitude, limit: candidateCount);
       if (candidates.isEmpty) {
         online = false; // treat "nothing came back" the same as unreachable — fall through to cache
       } else {
@@ -58,7 +63,7 @@ class StartingPointResolver {
     }
 
     if (!online || candidates.isEmpty) {
-      candidates = await _haversineFromCache(latitude, longitude);
+      candidates = await _haversineFromCache(latitude, longitude, candidateCount);
       candidates = candidates.map((c) => c.copyWith(isApprox: true)).toList();
     } else if (online) {
       candidates = await _refineWithWalkingDistance(latitude, longitude, candidates);
@@ -69,12 +74,12 @@ class StartingPointResolver {
     }
 
     final best = candidates.first;
-    final autoSuggested = best.distanceKm <= _autoSuggestThresholdKm ? best : null;
+    final autoSuggested = best.distanceKm <= autoSuggestKm ? best : null;
     return StartingPointResolution(candidates: candidates, autoSuggested: autoSuggested);
   }
 
-  /// Re-orders [candidates] by real Mapbox walking distance. Falls back to the original
-  /// Haversine order (marked `isApprox`) if the Mapbox calls fail — e.g. no token configured, or
+  /// Re-orders [candidates] by real OSRM walking distance. Falls back to the original
+  /// Haversine order (marked `isApprox`) if the routing calls fail — e.g. no token configured, or
   /// a network blip right after the candidates call itself succeeded.
   Future<List<NearestStartingPointResult>> _refineWithWalkingDistance(
     double latitude,
@@ -112,7 +117,7 @@ class StartingPointResolver {
     }
   }
 
-  Future<List<NearestStartingPointResult>> _haversineFromCache(double latitude, double longitude) async {
+  Future<List<NearestStartingPointResult>> _haversineFromCache(double latitude, double longitude, int count) async {
     final cached = await _cache.load();
     if (cached.isEmpty) return [];
     final withDistances = cached.map((p) {
@@ -120,6 +125,6 @@ class StartingPointResolver {
       return p.copyWith(distanceKm: meters / 1000);
     }).toList();
     withDistances.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
-    return withDistances.take(_candidateCount).toList();
+    return withDistances.take(count).toList();
   }
 }

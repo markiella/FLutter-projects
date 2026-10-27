@@ -347,7 +347,7 @@ class OfflineNetwork {
       mode: 'Walking',
       points: [from, to],
       distanceMeters: meters,
-      minutes: meters / 1000 / 4.8 * 60,
+      minutes: meters / 1000 / walkingKmh * 60,
     );
   }
 

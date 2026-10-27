@@ -276,7 +276,48 @@ describe('Algorithm parameters', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ farThresholdM: 800, walkingRangeM: 800, candidateCount: 5, maxAccuracyM: 30, maxFixAgeSeconds: 8 });
     expect(res.body.data.speeds).toMatchObject({ bus: 45, van: 55, multicab: 30, tricycle: 25, habalHabal: 40, walking: 4.8, sikadSikad: 10, motorcycle: 40 });
-    expect(res.body.data.osrm).toBeUndefined();
+    // The app calls the routing servers itself, so their addresses are public; the timeout and anything else are not.
+    expect(res.body.data.osrm).toEqual({
+      walkingBaseUrl: expect.any(String), walkingProfile: 'foot', drivingBaseUrl: expect.any(String), drivingProfile: 'driving',
+    });
+  });
+
+  test('the roadside advice, its tips and the estimate note are editable by an admin and reach the tourist', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const dest = await createDestination();
+    await addPoint('Distant Terminal', 0.02, 0);
+    await addRoute(dest, 'Distant Terminal');
+
+    const before = (await suggest({ destinationId: dest._id, ...HERE })).body.data;
+    expect(before.estimateNote).toMatch(/average estimates/);
+    expect(before.suggested.roadsideTips).toHaveLength(3);
+
+    const patch = await request(app)
+      .patch('/api/v1/admin/algorithm-parameters')
+      .set('Authorization', `Bearer ${tokenFor(admin)}`)
+      .send({ roadsideMessage: 'Wait at the highway.', roadsideTips: ['Stay visible.', 'Stay safe.'], estimateNote: 'Prices change.' });
+    expect(patch.status).toBe(200);
+
+    const after = (await suggest({ destinationId: dest._id, ...HERE })).body.data;
+    expect(after.messages).toContain('Wait at the highway.');
+    expect(after.suggested.roadsideTips).toEqual(['Stay visible.', 'Stay safe.']);
+    expect(after.estimateNote).toBe('Prices change.');
+    expect((await request(app).get('/api/v1/recommendations/parameters')).body.data.roadsideTips).toEqual(['Stay visible.', 'Stay safe.']);
+
+    for (const bad of [{ roadsideMessage: '   ' }, { roadsideTips: 'nope' }, { estimateNote: 'x'.repeat(501) }]) {
+      const res = await request(app).patch('/api/v1/admin/algorithm-parameters').set('Authorization', `Bearer ${tokenFor(admin)}`).send(bad);
+      expect(res.status).toBe(400);
+    }
+  });
+
+  test('the nearest-candidates list and the nearest-point cut-off follow k and the Map radius, not fixed numbers', async () => {
+    const { findNearestCandidates, findNearestStartingPoint } = require('../services/startingPoint.service');
+    const admin = await createUser({ role: 'admin' });
+    for (let i = 1; i <= 6; i++) await addPoint(`N${i}`, 0.001 * i, 0);
+    expect(await findNearestCandidates(HERE.lat, HERE.lng)).toHaveLength(5);
+    await request(app).patch('/api/v1/admin/algorithm-parameters').set('Authorization', `Bearer ${tokenFor(admin)}`).send({ candidateCount: 3, mapStopRadiusM: 50 });
+    expect(await findNearestCandidates(HERE.lat, HERE.lng)).toHaveLength(3);
+    expect(await findNearestStartingPoint(HERE.lat, HERE.lng)).toBeNull(); // nothing within 50 m
   });
 
   test('an admin can change a parameter and the algorithm uses it without a code change', async () => {

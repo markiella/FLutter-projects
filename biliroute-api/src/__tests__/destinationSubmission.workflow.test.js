@@ -33,7 +33,7 @@ describe('Destination submission — full lifecycle', () => {
   });
 
   test('submit edit -> pending; public destination content unchanged while pending', async () => {
-    const { stakeholder, token, dest } = await assignedStakeholder({ name: 'Old Name', publicationStatus: 'published' });
+    const { token, dest } = await assignedStakeholder({ name: 'Old Name', publicationStatus: 'published' });
 
     const res = await request(app)
       .post('/api/v1/stakeholder/submissions')
@@ -65,7 +65,7 @@ describe('Destination submission — full lifecycle', () => {
   });
 
   test('approve edit updates live destination fields; publicationStatus unchanged when already published', async () => {
-    const { admin, token: adminToken } = await createAdmin();
+    const { token: adminToken } = await createAdmin();
     const { token, dest } = await assignedStakeholder({ name: 'Old Name', publicationStatus: 'published' });
 
     const submit = await request(app)

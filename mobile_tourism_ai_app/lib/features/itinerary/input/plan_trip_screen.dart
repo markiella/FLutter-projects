@@ -116,9 +116,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   /// lat/lng are the starting point's coordinates, not the tourist's.
   Position? _userPosition;
 
-  /// First-mile guidance (Phase 3): a UI judgment call, not real routing data — under 500m reads
-  /// as walkable, farther suggests riding a trike/habal-habal. Thresholds are deliberately rough.
-  bool get _firstMileIsWalk => (_gpsResolved?.distanceKm ?? 0) < 0.5;
+  /// First-mile guidance: within the admin's walking range W it reads as walkable, farther it suggests riding a
+  /// trike/habal-habal. W comes from the algorithm parameters (the starting value is used until they are fetched).
+  bool get _firstMileIsWalk => (_gpsResolved?.distanceKm ?? 0) * 1000 <= OfflineNetwork.walkingRangeMeters;
 
   String get _firstMileHint {
     final gps = _gpsResolved;

@@ -19,7 +19,8 @@ const dotenv = require('dotenv');
 const { EJSON } = require('bson');
 const NetworkSettings = require('../models/NetworkSettings');
 
-const FILE = path.join(__dirname, '..', '..', 'backups', 'sea-lines-removed.json');
+// SEA_LINES_BACKUP lets the tests use a temporary file instead of the real backup.
+const FILE = process.env.SEA_LINES_BACKUP || path.join(__dirname, '..', '..', 'backups', 'sea-lines-removed.json');
 const BOAT = /boat|ferry/i;
 
 async function collect(db) {

@@ -53,6 +53,7 @@ export const AlgorithmParametersEditor: React.FC = () => {
   const [data, setData] = useState<AlgorithmParameters | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [osrm, setOsrm] = useState({ walkingBaseUrl: '', drivingBaseUrl: '' });
+  const [texts, setTexts] = useState({ roadsideMessage: '', roadsideTips: '', estimateNote: '' });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -91,6 +92,7 @@ export const AlgorithmParametersEditor: React.FC = () => {
       SPEEDS.forEach((s) => { v[`speed.${s.key}`] = String(d.speeds[s.key]); });
       setValues(v);
       setOsrm({ walkingBaseUrl: d.osrm.walkingBaseUrl, drivingBaseUrl: d.osrm.drivingBaseUrl });
+      setTexts({ roadsideMessage: d.roadsideMessage, roadsideTips: d.roadsideTips.join('\n'), estimateNote: d.estimateNote });
     } catch (err: unknown) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : 'Failed to load algorithm parameters.' });
     }
@@ -105,6 +107,10 @@ export const AlgorithmParametersEditor: React.FC = () => {
     const keys = [...PARAMS.map((p) => p.key as string), ...SPEEDS.map((s) => `speed.${s.key}`)];
     if (keys.some((k) => !Number.isFinite(num(k)) || num(k) <= 0)) {
       setMessage({ ok: false, text: 'Every value must be a positive number.' });
+      return;
+    }
+    if (!texts.roadsideMessage.trim() || !texts.estimateNote.trim()) {
+      setMessage({ ok: false, text: 'The roadside advice and the estimate note cannot be empty.' });
       return;
     }
     setSaving(true);
@@ -126,6 +132,9 @@ export const AlgorithmParametersEditor: React.FC = () => {
         maxFixAgeSeconds: num('maxFixAgeSeconds'),
         speeds,
         osrm,
+        roadsideMessage: texts.roadsideMessage.trim(),
+        roadsideTips: texts.roadsideTips.split('\n').map((t) => t.trim()).filter(Boolean),
+        estimateNote: texts.estimateNote.trim(),
       });
       await load();
       setMessage({ ok: true, text: 'Saved. The algorithm uses these values immediately.' });
@@ -204,8 +213,26 @@ export const AlgorithmParametersEditor: React.FC = () => {
           </div>
         </div>
         <span style={hintStyle}>
-          Default: the free public OpenStreetMap servers. Replace with a self-hosted OSRM here later. If a server fails the app falls back to straight-line distance.
+          Default: the free public OpenStreetMap servers. The tourist app uses these same addresses (it downloads them with the other parameters), so a self-hosted OSRM can be switched in here without a new app release. Use plain web addresses without passwords or keys. If a server fails the app falls back to straight-line distance.
         </span>
+      </div>
+
+      <div>
+        <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 0.5rem' }}>Texts shown to tourists</h3>
+        <div style={{ display: 'grid', gap: '1rem' }}>
+          <div>
+            <label style={labelStyle} htmlFor="roadside-message">Roadside advice (shown when the starting point is farther than T)</label>
+            <textarea id="roadside-message" rows={3} maxLength={500} style={{ ...inputStyle, resize: 'vertical' }} value={texts.roadsideMessage} onChange={(e) => setTexts((t) => ({ ...t, roadsideMessage: e.target.value }))} />
+          </div>
+          <div>
+            <label style={labelStyle} htmlFor="roadside-tips">Roadside safety tips (one per line, up to 10)</label>
+            <textarea id="roadside-tips" rows={4} style={{ ...inputStyle, resize: 'vertical' }} value={texts.roadsideTips} onChange={(e) => setTexts((t) => ({ ...t, roadsideTips: e.target.value }))} />
+          </div>
+          <div>
+            <label style={labelStyle} htmlFor="estimate-note">Estimate note (under every suggestion)</label>
+            <textarea id="estimate-note" rows={2} maxLength={500} style={{ ...inputStyle, resize: 'vertical' }} value={texts.estimateNote} onChange={(e) => setTexts((t) => ({ ...t, estimateNote: e.target.value }))} />
+          </div>
+        </div>
       </div>
 
       {message && (

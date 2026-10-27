@@ -2,8 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// DirectionsService
-/// Fetches a REAL, road-following driving route between two points from OSRM's free public
-/// demo server (`router.project-osrm.org`) — the instructor-specified routing engine, and the
+/// Fetches a REAL, road-following driving route between two points from the OSRM server the admin set
+/// (starting value: the free public demo server `router.project-osrm.org`) — the instructor-specified routing engine, and the
 /// only source of actual road geometry this app has (neither `google_maps_flutter` nor the
 /// BiliRoute backend compute or store routable road geometry; the backend's `Route` documents
 /// are pre-authored fare/time summaries, not geometry). No API key/token needed.
@@ -20,8 +20,36 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 class DirectionsService {
   DirectionsService({Dio? dio}) : _dio = dio ?? Dio();
 
-  static const _osrmBaseUrl = 'https://router.project-osrm.org/route/v1';
-  static const _walkingBaseUrl = 'https://routing.openstreetmap.de/routed-foot/route/v1';
+  /// The routing servers the app asks. These are the starting values; the admin's "Driving server" and "Walking
+  /// server" (Recommendations → Algorithm parameters) replace them once the app has fetched the parameters, so a
+  /// self-hosted OSRM needs no app release. [applyServers] is the only writer.
+  static String drivingBaseUrl = 'https://router.project-osrm.org';
+  static String drivingProfile = 'driving';
+  static String walkingBaseUrl = 'https://routing.openstreetmap.de/routed-foot';
+  static String walkingProfile = 'foot';
+
+  /// Takes the `osrm` block of the public parameters; ignores anything that is not a web address.
+  static void applyServers(Map<dynamic, dynamic> osrm) {
+    String? url(String key) {
+      final v = (osrm[key] as String?)?.trim().replaceAll(RegExp(r'/+$'), '');
+      return v != null && (v.startsWith('http://') || v.startsWith('https://')) ? v : null;
+    }
+
+    String? word(String key) {
+      final v = (osrm[key] as String?)?.trim();
+      return v != null && v.isNotEmpty ? v : null;
+    }
+
+    drivingBaseUrl = url('drivingBaseUrl') ?? drivingBaseUrl;
+    walkingBaseUrl = url('walkingBaseUrl') ?? walkingBaseUrl;
+    drivingProfile = word('drivingProfile') ?? drivingProfile;
+    walkingProfile = word('walkingProfile') ?? walkingProfile;
+  }
+
+  static String _routeUrl(bool walking, String coordsPath) => walking
+      ? '$walkingBaseUrl/route/v1/$walkingProfile/$coordsPath'
+      : '$drivingBaseUrl/route/v1/$drivingProfile/$coordsPath';
+
   static const _userAgent = 'BiliRoute-Thesis/1.0 (biliroute-api)'; // OSRM's fair-use ask
 
   final Dio _dio;
@@ -41,7 +69,7 @@ class DirectionsService {
       final coordsPath =
           '${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}';
       final response = await _dio.get(
-        '$_osrmBaseUrl/driving/$coordsPath',
+        _routeUrl(false, coordsPath),
         queryParameters: {
           'geometries': 'geojson', // plain [lng, lat] pairs — no polyline decoding needed
           'overview':   'full',    // the complete route shape, not a simplified one
@@ -87,7 +115,7 @@ class DirectionsService {
       final coordsPath =
           '${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}';
       final response = await _dio.get(
-        walking ? '$_walkingBaseUrl/foot/$coordsPath' : '$_osrmBaseUrl/driving/$coordsPath',
+        _routeUrl(walking, coordsPath),
         queryParameters: {'geometries': 'geojson', 'overview': 'full'},
         options: Options(
           headers: {'User-Agent': _userAgent},
@@ -138,7 +166,7 @@ class DirectionsService {
       final coordsPath =
           '${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}';
       final response = await _dio.get(
-        walking ? '$_walkingBaseUrl/foot/$coordsPath' : '$_osrmBaseUrl/$profile/$coordsPath',
+        _routeUrl(walking, coordsPath),
         queryParameters: {
           'overview': 'false', // only need distance/duration, not the geometry
         },

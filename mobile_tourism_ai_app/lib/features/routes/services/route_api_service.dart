@@ -4,7 +4,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/services/directions_service.dart';
 import '../../../core/services/offline_network.dart';
+import 'offline_starting_point_suggester.dart';
 import '../../../data/transport/route_option.dart';
 import '../models/starting_point_suggestion.dart';
 
@@ -292,6 +294,11 @@ class RouteApiService {
     OfflineNetwork.mapStopRadiusMeters = positive('mapStopRadiusM') ?? OfflineNetwork.mapStopRadiusMeters;
     OfflineNetwork.walkingRangeMeters = positive('walkingRangeM') ?? OfflineNetwork.walkingRangeMeters;
     OfflineNetwork.walkingKmh = ((parameters['speeds'] as Map?)?['walking'] as num?)?.toDouble() ?? OfflineNetwork.walkingKmh;
+
+    // The routing servers and the advice texts are the admin's too.
+    final osrm = parameters['osrm'];
+    if (osrm is Map) DirectionsService.applyServers(osrm);
+    OfflineStartingPointSuggester.applyTexts(parameters);
   }
 
   /// Keeps the phone's copy of the road network current: asks the server whether it has changed since the

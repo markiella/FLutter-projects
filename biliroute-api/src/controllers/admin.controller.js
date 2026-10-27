@@ -281,6 +281,24 @@ exports.updateAlgorithmParameters = async (req, res, next) => {
         if (body.osrm[f] !== undefined) doc.osrm[f] = f === 'timeoutMs' ? Number(body.osrm[f]) : String(body.osrm[f]).trim();
       }
     }
+    for (const f of ['roadsideMessage', 'estimateNote']) {
+      if (body[f] === undefined) continue;
+      const text = String(body[f]).trim();
+      if (!text || text.length > 500) {
+        return res.status(400).json({ success: false, message: `${f} must be 1 to 500 characters` });
+      }
+      doc[f] = text;
+    }
+    if (body.roadsideTips !== undefined) {
+      if (!Array.isArray(body.roadsideTips) || body.roadsideTips.length > 10) {
+        return res.status(400).json({ success: false, message: 'roadsideTips must be a list of at most 10 tips' });
+      }
+      const tips = body.roadsideTips.map((t) => String(t).trim()).filter(Boolean);
+      if (tips.some((t) => t.length > 200)) {
+        return res.status(400).json({ success: false, message: 'each roadside tip must be at most 200 characters' });
+      }
+      doc.roadsideTips = tips;
+    }
     doc.lastModifiedBy = req.userId;
     await doc.save();
     // The network the app downloads depends on the switch: a new version makes phones fetch it again.

@@ -16,6 +16,9 @@ export interface UpdateAlgorithmParametersPayload {
   maxFixAgeSeconds?: number;
   speeds?: Partial<AlgorithmSpeeds>;
   osrm?: Partial<AlgorithmOsrm>;
+  roadsideMessage?: string;
+  roadsideTips?: string[];
+  estimateNote?: string;
 }
 
 export const algorithmParametersApi = {

@@ -90,7 +90,8 @@ exports.suggestStartingPoint = async (req, res, next) => {
   }
 };
 
-/** Public: the tourist-facing thresholds and access speeds (never the OSRM server settings). */
+/** Public: the tourist-facing thresholds, access speeds, texts, and the routing servers' base addresses the app calls
+ *  itself (so a self-hosted server needs no app release). Never put credentials in those addresses. */
 exports.getPublicParameters = async (req, res, next) => {
   try {
     const p = await getAlgorithmParameters();
@@ -109,6 +110,15 @@ exports.getPublicParameters = async (req, res, next) => {
         maxAccuracyM: p.maxAccuracyM,
         maxFixAgeSeconds: p.maxFixAgeSeconds,
         speeds: p.speeds,
+        roadsideMessage: p.roadsideMessage,
+        roadsideTips: p.roadsideTips,
+        estimateNote: p.estimateNote,
+        osrm: {
+          walkingBaseUrl: p.osrm.walkingBaseUrl,
+          walkingProfile: p.osrm.walkingProfile,
+          drivingBaseUrl: p.osrm.drivingBaseUrl,
+          drivingProfile: p.osrm.drivingProfile,
+        },
       },
     });
   } catch (error) {

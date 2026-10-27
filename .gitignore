@@ -48,3 +48,6 @@ Thumbs.db
 
 # Phase 4 live-answer snapshots (regenerate with src/scripts/snapshotAnswers.js)
 biliroute-api/backups/answers-*.json
+
+# test coverage output
+coverage*/

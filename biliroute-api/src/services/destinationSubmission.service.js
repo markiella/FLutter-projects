@@ -160,7 +160,6 @@ const slugAt = (base, index) => (index === 0 ? base : `${base}-${index + 1}`);
 async function pickSlug(name, startIndex, session) {
   const base = slugBase(name);
   let index = startIndex;
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const slug = slugAt(base, index);
     const exists = await Destination.findOne({ slug }).session(session || null);
