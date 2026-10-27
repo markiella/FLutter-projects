@@ -129,7 +129,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
-              // ── Offline-data notice (backend unreachable → sample destinations) ─
+              // ── Offline-data notice (backend unreachable → last saved copy, or nothing) ─
               if (destinationRepo.isUsingFallback)
                 SliverToBoxAdapter(
                   child: SectionStateCard(
@@ -492,8 +492,9 @@ class _ContinueExploringSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final saved = context.watch<SavedDestinationsNotifier>();
-    if (saved.savedIds.isEmpty)
+    if (saved.savedIds.isEmpty) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
 
     final savedDests = destinations.where((d) => saved.isSaved(d.id)).toList();
 

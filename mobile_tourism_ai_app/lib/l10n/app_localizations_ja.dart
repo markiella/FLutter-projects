@@ -491,7 +491,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get offlineDataNotice => 'サーバーに接続できません。オフラインのサンプル観光地を表示しています。';
+  String get offlineDataNotice => 'サーバーに接続できません。最後に保存したデータを表示しています。';
 
   @override
   String get noDestinationsAvailable => '公開されている観光地はありません。';

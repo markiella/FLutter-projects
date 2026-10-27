@@ -8,7 +8,7 @@ import 'package:mobile_tourism_ai_app/features/support/screens/getting_to_bilira
 
 Widget _wrap(Widget child) => ScreenUtilInit(
       designSize: const Size(390, 844),
-      builder: (_, __) => MaterialApp(
+      builder: (_, _) => MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: child,

@@ -514,7 +514,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get offlineDataNotice =>
-      'No se puede conectar al servidor. Mostrando destinos de muestra sin conexión.';
+      'No se puede conectar al servidor. Mostrando la última copia guardada.';
 
   @override
   String get noDestinationsAvailable =>

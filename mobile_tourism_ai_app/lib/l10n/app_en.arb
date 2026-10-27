@@ -459,7 +459,7 @@
   "@routeTransfers": {"description": "routeTransfers", "placeholders": {"count": {"type": "int"}}},
   "routeScore": "Score {score}",
   "@routeScore": {"description": "routeScore", "placeholders": {"score": {"type": "String"}}},
-  "offlineDataNotice": "Can't reach the server. Showing offline sample destinations.",
+  "offlineDataNotice": "Can't reach the server. Showing your last saved copy.",
   "@offlineDataNotice": {"description": "offlineDataNotice"},
   "noDestinationsAvailable": "No published destinations are available.",
   "@noDestinationsAvailable": {"description": "noDestinationsAvailable"},

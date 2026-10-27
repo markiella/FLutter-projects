@@ -1057,7 +1057,7 @@ abstract class AppLocalizations {
   /// offlineDataNotice
   ///
   /// In en, this message translates to:
-  /// **'Can\'t reach the server. Showing offline sample destinations.'**
+  /// **'Can\'t reach the server. Showing your last saved copy.'**
   String get offlineDataNotice;
 
   /// noDestinationsAvailable

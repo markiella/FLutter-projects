@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/services/offline_network.dart';
 import '../../../data/models/destination_model.dart';
-import '../../../data/transport/biliran_route_options.dart';
 import '../../../data/transport/route_option.dart';
 import '../../../data/transport/transport_provider_model.dart';
 import '../../../data/transport/transport_schedule_model.dart';
@@ -12,7 +11,8 @@ import '../services/transport_schedule_api_service.dart';
 
 /// TouristRouteRepository
 /// Central state manager for route recommendations, transport providers, and schedules.
-/// Implements API-first fetching with safe fallback to BiliranRouteOptions on network failure.
+/// Fetches from the API only; when the server cannot be reached the list is empty and [isUsingFallback] is true
+/// (the screens then offer a retry, and the on-phone road network answers where it can).
 class TouristRouteRepository extends ChangeNotifier {
   final RouteApiService _routeApiService;
   final TransportProviderApiService _providerApiService;
@@ -45,7 +45,7 @@ class TouristRouteRepository extends ChangeNotifier {
 
   // ─── Route Operations ──────────────────────────────────────────────────────
 
-  /// Fetch routes for a destination from API with static fallback
+  /// Fetch routes for a destination from the API
   Future<List<RouteOption>> fetchRoutesForDestination({
     required DestinationItem destination,
     String? originName,
@@ -69,15 +69,15 @@ class TouristRouteRepository extends ChangeNotifier {
             : KitChainSteps.applyAll(remoteRoutes, network, origin: originName, destination: destination.title);
         _isUsingFallback = false;
       } else {
-        // Fallback to static route options if API returns empty during migration
-        _routeOptions = BiliranRouteOptions.forDestination(destination.title);
-        _isUsingFallback = true;
+        // The server answered: no route exists for this pair. Nothing is made up in its place.
+        _routeOptions = [];
+        _isUsingFallback = false;
       }
     } catch (e) {
-      // API call failed (offline / backend down) — safe fallback to static options
-      _routeOptions = BiliranRouteOptions.forDestination(destination.title);
+      // The server could not be reached: no routes, and the screen shows its retry state.
+      _routeOptions = [];
       _isUsingFallback = true;
-      _errorMessage = 'Using cached offline route options ($e)';
+      _errorMessage = 'Could not load routes ($e)';
     } finally {
       _setLoading(false);
     }

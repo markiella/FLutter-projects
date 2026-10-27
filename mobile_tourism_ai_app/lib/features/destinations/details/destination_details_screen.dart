@@ -414,9 +414,7 @@ class _HeroHeaderDelegate extends SliverPersistentHeaderDelegate {
                             const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 14),
                             SizedBox(width: 3.w),
                             Text(
-                              item.ratingCount > 0
-                                  ? '${item.rating.toStringAsFixed(1)} (${item.ratingCount})'
-                                  : item.rating.toStringAsFixed(1),
+                              item.ratingLabel,
                               style: TextStyle(color: Colors.white, fontSize: 12.sp, fontWeight: FontWeight.w700),
                             ),
                           ],

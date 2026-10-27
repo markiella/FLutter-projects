@@ -183,7 +183,7 @@
   "routeDirect": "Directo",
   "routeTransfers": "{count, plural, =1{1 transbordo} other{{count} transbordos}}",
   "routeScore": "Puntuación {score}",
-  "offlineDataNotice": "No se puede conectar al servidor. Mostrando destinos de muestra sin conexión.",
+  "offlineDataNotice": "No se puede conectar al servidor. Mostrando la última copia guardada.",
   "noDestinationsAvailable": "No hay destinos publicados disponibles.",
   "popularDestinationsSubtitle": "Destinos publicados, los mejor valorados primero",
   "clearFilter": "Borrar",

@@ -12,7 +12,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +20,6 @@ import 'package:mobile_tourism_ai_app/core/router/app_router.dart';
 import 'package:mobile_tourism_ai_app/core/transitions/transition_data.dart';
 import 'package:mobile_tourism_ai_app/data/models/destination_model.dart';
 import 'package:mobile_tourism_ai_app/data/transport/route_option.dart';
-import 'package:mobile_tourism_ai_app/data/transport/transport_route.dart';
 import 'package:mobile_tourism_ai_app/features/auth/repositories/auth_repository.dart';
 import 'package:mobile_tourism_ai_app/features/destinations/repositories/destination_repository.dart';
 import 'package:mobile_tourism_ai_app/features/itinerary/result/itinerary_result_screen.dart';
@@ -150,12 +148,6 @@ Future<void> _pump(
   router.push(AppRouter.itineraryResult,
       extra: TransitionPayload(destinationName: _dest.title, heroTag: 't', originName: origin));
   for (var i = 0; i < 12; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
-
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }

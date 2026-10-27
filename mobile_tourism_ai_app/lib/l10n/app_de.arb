@@ -163,7 +163,7 @@
   "routeDirect": "Direkt",
   "routeTransfers": "{count, plural, =1{1 Umstieg} other{{count} Umstiege}}",
   "routeScore": "Wertung {score}",
-  "offlineDataNotice": "Server nicht erreichbar. Offline-Beispielziele werden angezeigt.",
+  "offlineDataNotice": "Server nicht erreichbar. Zuletzt gespeicherte Daten werden angezeigt.",
   "noDestinationsAvailable": "Keine veröffentlichten Ziele verfügbar.",
   "popularDestinationsSubtitle": "Veröffentlichte Ziele, beste Bewertung zuerst",
   "clearFilter": "Zurücksetzen",

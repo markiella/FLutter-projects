@@ -140,7 +140,7 @@ class _AiRecommendationsSectionState extends State<AiRecommendationsSection> {
           icon: Icons.alt_route_rounded, message: l10n.routeOriginsEmpty);
     }
 
-    // Offline sample destinations do not exist in the backend — never query them.
+    // While the server cannot be reached the list is only the saved copy: do not query routes from it.
     final dests = destRepo.isUsingFallback
         ? <DestinationItem>[]
         : ([...destRepo.destinations.where((d) => d.backendId != null)]..sort((a, b) => b.rating.compareTo(a.rating)))

@@ -511,7 +511,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineDataNotice =>
-      'Can\'t reach the server. Showing offline sample destinations.';
+      'Can\'t reach the server. Showing your last saved copy.';
 
   @override
   String get noDestinationsAvailable =>

@@ -149,7 +149,7 @@ class DestinationCard extends StatelessWidget {
                               color: AppColors.warning, size: 12.sp),
                           SizedBox(width: 2.w),
                           Text(
-                            rating.toStringAsFixed(1),
+                            rating > 0 ? rating.toStringAsFixed(1) : 'New',
                             style: TextStyle(
                               color:      Colors.white,
                               fontSize:   11.sp,

@@ -455,9 +455,7 @@ class _DestinationListTile extends StatelessWidget {
                             color: AppColors.warning, size: 12.sp),
                         SizedBox(width: 2.w),
                         Text(
-                          item.ratingCount > 0
-                              ? '${item.rating.toStringAsFixed(1)} (${item.ratingCount})'
-                              : item.rating.toStringAsFixed(1),
+                          item.ratingLabel,
                           style: TextStyle(
                             fontSize:   10.5.sp,
                             fontWeight: FontWeight.w700,

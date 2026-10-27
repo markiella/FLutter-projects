@@ -163,7 +163,7 @@
   "routeDirect": "Direct",
   "routeTransfers": "{count, plural, =1{1 correspondance} other{{count} correspondances}}",
   "routeScore": "Score {score}",
-  "offlineDataNotice": "Serveur inaccessible. Affichage de destinations d'exemple hors ligne.",
+  "offlineDataNotice": "Serveur inaccessible. Affichage de la dernière copie enregistrée.",
   "noDestinationsAvailable": "Aucune destination publiée n'est disponible.",
   "popularDestinationsSubtitle": "Destinations publiées, les mieux notées d'abord",
   "clearFilter": "Effacer",

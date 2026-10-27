@@ -511,7 +511,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get offlineDataNotice =>
-      'Server nicht erreichbar. Offline-Beispielziele werden angezeigt.';
+      'Server nicht erreichbar. Zuletzt gespeicherte Daten werden angezeigt.';
 
   @override
   String get noDestinationsAvailable =>

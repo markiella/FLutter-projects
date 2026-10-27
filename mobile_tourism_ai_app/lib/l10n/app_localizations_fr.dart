@@ -510,7 +510,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get offlineDataNotice =>
-      'Serveur inaccessible. Affichage de destinations d\'exemple hors ligne.';
+      'Serveur inaccessible. Affichage de la dernière copie enregistrée.';
 
   @override
   String get noDestinationsAvailable =>

@@ -491,7 +491,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get offlineDataNotice => '서버에 연결할 수 없습니다. 오프라인 샘플 여행지를 표시합니다.';
+  String get offlineDataNotice => '서버에 연결할 수 없습니다. 마지막으로 저장된 데이터를 표시합니다.';
 
   @override
   String get noDestinationsAvailable => '게시된 여행지가 없습니다.';

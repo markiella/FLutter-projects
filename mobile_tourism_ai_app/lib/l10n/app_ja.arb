@@ -163,7 +163,7 @@
   "routeDirect": "直通",
   "routeTransfers": "乗り換え{count}回",
   "routeScore": "スコア {score}",
-  "offlineDataNotice": "サーバーに接続できません。オフラインのサンプル観光地を表示しています。",
+  "offlineDataNotice": "サーバーに接続できません。最後に保存したデータを表示しています。",
   "noDestinationsAvailable": "公開されている観光地はありません。",
   "popularDestinationsSubtitle": "公開中の観光地（評価の高い順）",
   "clearFilter": "クリア",

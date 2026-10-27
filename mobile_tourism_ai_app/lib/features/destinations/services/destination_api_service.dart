@@ -1,12 +1,27 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/services/json_list_cache.dart';
 import '../../../data/models/destination_model.dart';
 
 /// DestinationApiService
 /// Interacts with Node.js Express destination endpoints (`/api/v1/destinations/*`).
 class DestinationApiService {
   final ApiClient _apiClient;
+  final JsonListCache _cache;
 
-  DestinationApiService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
+  DestinationApiService({ApiClient? apiClient, JsonListCache? cache})
+      : _apiClient = apiClient ?? ApiClient(),
+        _cache = cache ?? JsonListCache();
+
+  /// The saved copy is kept per listing type ('Go' when none is given, like the backend).
+  static String _cacheKey(String? listingType) =>
+      'destinations_${(listingType == null || listingType.isEmpty) ? 'Go' : listingType}';
+
+  /// The last published list this phone received for [listingType], or an empty list when none was saved.
+  /// What the app shows when the server cannot be reached; it is real server data, never a built-in sample.
+  Future<List<DestinationItem>> getCachedDestinations({String? listingType}) async {
+    final saved = await _cache.load(_cacheKey(listingType));
+    return saved.map(DestinationItem.fromJson).toList();
+  }
 
   /// GET /api/v1/destinations
   /// Returns all published destinations from MongoDB. `listingType` defaults to 'Go' on the
@@ -24,6 +39,10 @@ class DestinationApiService {
     );
 
     if (response is List) {
+      // Only the unfiltered list is saved, so the saved copy is always the whole published list.
+      if (queryParams.keys.every((k) => k == 'listingType')) {
+        await _cache.save(_cacheKey(listingType), response);
+      }
       return response
           .map((item) => DestinationItem.fromJson(item as Map<String, dynamic>))
           .toList();
