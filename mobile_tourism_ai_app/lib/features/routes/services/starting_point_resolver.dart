@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 
 import '../../../core/services/directions_service.dart';
 import 'route_api_service.dart';

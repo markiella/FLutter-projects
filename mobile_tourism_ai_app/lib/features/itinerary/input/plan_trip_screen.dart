@@ -3,7 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:provider/provider.dart';
 
@@ -149,7 +149,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   /// Algorithm 1 (F6) in full: resolves the device's live GPS position to the top-5 nearest
-  /// active starting points by Haversine distance, refines that order using real Mapbox walking
+  /// active starting points by Haversine distance, refines that order using real OSRM walking
   /// distance when online (falls back to the Haversine order, labelled "approx.", when offline
   /// or if the refinement fails), then auto-suggests the nearest only if it's within 3km —
   /// otherwise the tourist picks from the 5 candidates themselves (see `_buildOriginContent`).
@@ -361,7 +361,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (dest == null) return;
 
     if (_mode == TransportMode.personal) {
-      // Skip the Commute route flow entirely — go straight to live navigation (the real Mapbox
+      // Skip the Commute route flow entirely — go straight to live navigation (the real OSRM
       // driving route from wherever the tourist is right now to this destination).
       context.push(AppRouter.mapPreview, extra: dest.id);
       return;

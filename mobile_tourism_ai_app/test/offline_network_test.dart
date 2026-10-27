@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:mobile_tourism_ai_app/core/services/offline_network.dart';
 import 'package:mobile_tourism_ai_app/core/services/route_path_builder.dart';
 

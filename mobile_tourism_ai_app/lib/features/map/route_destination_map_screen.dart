@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 // Only used here for the plain LatLng value type carried through `mapBuilder` (and asserted on by
 // existing tests) — the actual map rendering below is MapLibre, not Google Maps.
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 
 import '../../core/network/map_camera_utils.dart';

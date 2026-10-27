@@ -6,7 +6,7 @@ const { createUser, tokenFor } = require('./helpers/factories');
 jest.mock('../services/imageUpload.service', () => ({
   isConfigured: jest.fn(),
   uploadImage: jest.fn(),
-  FOLDERS: new Set(['destinations', 'events', 'general']),
+  FOLDERS: new Set(['destinations', 'events', 'profiles', 'general']),
 }));
 const imageUpload = require('../services/imageUpload.service');
 
@@ -69,5 +69,48 @@ describe('Admin image upload', () => {
     const res = await post(adminToken).attach('image', PNG, { filename: 'a.png', contentType: 'image/png' });
     expect(res.status).toBe(503);
     expect(res.body.message).toMatch(/CLOUDINARY_CLOUD_NAME/);
+  });
+});
+
+describe('Profile photo upload (any signed-in user)', () => {
+  const postProfile = (token) => request(app).post('/api/v1/uploads/profile-image').set('Authorization', `Bearer ${token}`);
+  const User = require('../models/User');
+
+  test('a tourist uploads a profile photo; it is stored and saved on their own profile', async () => {
+    const tourist = await createUser({ role: 'tourist' });
+    imageUpload.uploadImage.mockResolvedValue({ url: 'https://res.cloudinary.com/demo/image/upload/biliroute/profiles/me.png', publicId: 'biliroute/profiles/me' });
+    const res = await postProfile(tokenFor(tourist)).field('kind', 'avatar').attach('image', PNG, { filename: 'me.png', contentType: 'image/png' });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ kind: 'avatar', url: expect.stringContaining('/profiles/me.png') });
+    expect(imageUpload.uploadImage.mock.calls[0][1]).toBe('profiles');
+    expect((await User.findById(tourist._id)).avatarUrl).toMatch(/profiles\/me\.png$/);
+  });
+
+  test('"cover" saves the cover picture, and one user cannot change another user\'s photo', async () => {
+    const a = await createUser({ role: 'tourist' });
+    const b = await createUser({ role: 'tourist' });
+    imageUpload.uploadImage.mockResolvedValue({ url: 'https://res.cloudinary.com/demo/image/upload/biliroute/profiles/cover.png' });
+    await postProfile(tokenFor(a)).field('kind', 'cover').attach('image', PNG, { filename: 'c.png', contentType: 'image/png' });
+    expect((await User.findById(a._id)).coverUrl).toMatch(/cover\.png$/);
+    expect((await User.findById(a._id)).avatarUrl).toBe('');
+    expect((await User.findById(b._id)).coverUrl).toBe('');
+  });
+
+  test('needs a signed-in user, a real image, and a configured Cloudinary', async () => {
+    expect((await request(app).post('/api/v1/uploads/profile-image').attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })).status).toBe(401);
+    const token = tokenFor(await createUser({ role: 'tourist' }));
+    expect((await postProfile(token).attach('image', Buffer.from('nope'), { filename: 'a.txt', contentType: 'text/plain' })).status).toBe(400);
+    expect((await postProfile(token).field('kind', 'avatar')).status).toBe(400);
+    imageUpload.isConfigured.mockReturnValue(false);
+    expect((await postProfile(token).attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })).status).toBe(503);
+  });
+
+  test('the profile update takes the app\'s field names and the new emergency contact', async () => {
+    const tourist = await createUser({ role: 'tourist' });
+    const res = await request(app).patch('/api/v1/auth/me').set('Authorization', `Bearer ${tokenFor(tourist)}`)
+      .send({ profilePic: 'https://x/y.png', coverPic: 'default_blue', location: 'Naval', emergencyContact: 'Ana 0917 000 0000' });
+    expect(res.status).toBe(200);
+    const saved = await User.findById(tourist._id);
+    expect(saved).toMatchObject({ avatarUrl: 'https://x/y.png', coverUrl: 'default_blue', hometown: 'Naval', emergencyContact: 'Ana 0917 000 0000' });
   });
 });

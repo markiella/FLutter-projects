@@ -176,7 +176,7 @@ class TransportRoute {
   final List<String>? scheduleOperatingDays;
 
   /// Hand-traced real path for this leg, as raw `[longitude, latitude]` pairs (GeoJSON
-  /// coordinate order) — overrides a live Mapbox Directions call for roads/trails the admin
+  /// coordinate order) — overrides a live OSRM route request for roads/trails the admin
   /// marked as not well-covered by that routing engine. Null = no override, compute live as
   /// usual. Kept as raw coordinate pairs (not a map-SDK-specific LatLng type) so this model has
   /// no dependency on any particular map package.

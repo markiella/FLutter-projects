@@ -1,9 +1,9 @@
 const mongoose = require('mongoose');
 
-// A hand-traced real path for a step — for roads/trails Mapbox's own driving-directions engine
+// A hand-traced real path for a step — for roads/trails the OSRM driving engine
 // doesn't route well (informal roads, hiking access, habal-habal-only tracks not well-covered in
 // OpenStreetMap data for this area). Optional: when absent, the client falls back to a live
-// Mapbox Directions call for that leg, same as before this field existed.
+// OSRM route request for that leg, same as before this field existed.
 // CRITICAL: GeoJSON coordinate order is [longitude, latitude] — same convention as every other
 // geoJson field in this project (see geoJsonPointSchema below).
 const geoJsonLineStringSchema = new mongoose.Schema({
@@ -60,7 +60,7 @@ const routeStepSchema = new mongoose.Schema({
   scheduleId: { type: mongoose.Schema.Types.ObjectId, ref: 'TransportSchedule', default: null },
 
   // Optional hand-traced real path for this leg — see geoJsonLineStringSchema's doc comment.
-  // Null means "no override" — the client computes a live Mapbox Directions route as usual.
+  // Null means "no override" — the client computes a live OSRM route as usual.
   customPolyline: { type: geoJsonLineStringSchema, default: null },
 
   // Drafted path not yet confirmed on the ground — the app shows "Path not yet verified" on the leg.

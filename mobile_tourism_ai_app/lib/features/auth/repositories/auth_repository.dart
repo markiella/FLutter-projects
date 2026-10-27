@@ -328,6 +328,13 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
+  /// Sends a photo picked on this phone to the server and returns its permanent address ([kind]: 'avatar' or 'cover').
+  /// With the offline mock session there is no server, so the local path is kept. Throws when the upload fails.
+  Future<String> uploadProfileImage(String filePath, String kind) async {
+    if (useMockAuth) return filePath;
+    return _apiService.uploadProfileImage(filePath: filePath, kind: kind);
+  }
+
   /// Update user profile
   Future<bool> updateProfile({
     String? fullName,

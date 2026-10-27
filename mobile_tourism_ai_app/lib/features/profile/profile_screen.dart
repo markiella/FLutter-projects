@@ -631,6 +631,13 @@ class _HelpAboutCardState extends State<_HelpAboutCard> {
     return _SettingsCard(
       items: [
         _SettingsItem(
+          icon: Icons.flight_land_rounded,
+          label: 'Getting to Biliran',
+          value: 'How to reach the island from Leyte, Cebu or Manila',
+          trailing: _SettingsTrailing.arrow,
+          onTap: () => context.push(AppRouter.gettingToBiliran),
+        ),
+        _SettingsItem(
           icon: Icons.help_outline_rounded,
           label: 'Help & FAQ',
           trailing: _SettingsTrailing.arrow,

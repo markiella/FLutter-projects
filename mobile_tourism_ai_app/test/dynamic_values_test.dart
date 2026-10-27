@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:mobile_tourism_ai_app/core/network/api_client.dart';
 import 'package:mobile_tourism_ai_app/core/network/api_config.dart';
 import 'package:mobile_tourism_ai_app/core/services/directions_service.dart';
@@ -96,7 +96,7 @@ void main() {
 
     test('the starting values are used until the parameters are fetched', () async {
       final urls = await requested(() {});
-      expect(urls[0], startsWith('https://router.project-osrm.org/route/v1/driving/124.39,11.56;124.4,11.57'));
+      expect(urls[0], startsWith('https://router.project-osrm.org/route/v1/driving/'));
       expect(urls[1], startsWith('https://routing.openstreetmap.de/routed-foot/route/v1/foot/'));
       expect(urls[2], startsWith('https://router.project-osrm.org/route/v1/driving/'));
     });

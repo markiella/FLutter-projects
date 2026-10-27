@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile;
+
 import '../../../core/network/api_client.dart';
 import '../models/auth_response.dart';
 
@@ -90,6 +92,23 @@ class AuthApiService {
   Future<AuthResponse> getMe() async {
     final response = await _apiClient.get('/auth/me');
     return AuthResponse.fromJson(response as Map<String, dynamic>);
+  }
+
+  /// POST /api/v1/uploads/profile-image — sends the picked photo to the server ([kind]: 'avatar' or 'cover'). The server
+  /// stores it and answers with its address, which it also saves on the user's profile. Returns that address.
+  Future<String> uploadProfileImage({required String filePath, required String kind}) async {
+    final name = filePath.split(RegExp(r'[\\/]')).last;
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    final mime = switch (ext) { 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif', _ => 'image/jpeg' };
+    final form = FormData.fromMap({
+      'kind': kind,
+      'image': await MultipartFile.fromFile(filePath, filename: name, contentType: DioMediaType.parse(mime)),
+    });
+    final response = await _apiClient.post('/uploads/profile-image', data: form);
+    final data = response is Map && response['data'] is Map ? response['data'] as Map : response;
+    final url = data is Map ? data['url'] as String? : null;
+    if (url == null || url.isEmpty) throw Exception('The server did not return the photo address.');
+    return url;
   }
 
   /// PATCH /api/v1/auth/me

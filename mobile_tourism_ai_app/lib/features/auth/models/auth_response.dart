@@ -48,6 +48,12 @@ class AuthResponse {
     final rawSaved = userData['savedDestinations'] as List<dynamic>?;
     final parsedSaved = rawSaved?.map((e) => e.toString()).toList() ?? [];
 
+    // The server calls them avatarUrl, coverUrl and hometown (empty text means "none"); older names are kept as fallbacks.
+    String? text(String key) {
+      final v = userData[key];
+      return v is String && v.isNotEmpty ? v : null;
+    }
+
     final rawPref = userData['preferences'] is Map<String, dynamic>
         ? userData['preferences'] as Map<String, dynamic>
         : null;
@@ -62,12 +68,12 @@ class AuthResponse {
       emailVerified: userData['emailVerified'] as bool? ?? false,
       savedDestinations: parsedSaved,
       preferenceProfile: parsedPrefProfile,
-      profilePic: userData['profilePic'] as String? ?? rawPref?['profilePic'] as String?,
-      coverPic: userData['coverPic'] as String? ?? rawPref?['coverPic'] as String?,
+      profilePic: text('avatarUrl') ?? text('profilePic') ?? rawPref?['profilePic'] as String?,
+      coverPic: text('coverUrl') ?? text('coverPic') ?? rawPref?['coverPic'] as String?,
       phoneNumber: userData['phoneNumber'] as String? ?? rawPref?['phoneNumber'] as String?,
-      bio: userData['bio'] as String? ?? rawPref?['bio'] as String?,
-      location: userData['location'] as String? ?? rawPref?['location'] as String?,
-      emergencyContact: userData['emergencyContact'] as String? ?? rawPref?['emergencyContact'] as String?,
+      bio: text('bio') ?? rawPref?['bio'] as String?,
+      location: text('hometown') ?? text('location') ?? rawPref?['location'] as String?,
+      emergencyContact: text('emergencyContact') ?? rawPref?['emergencyContact'] as String?,
       simulatedOtp: dataObj['simulatedOtp'] as String? ?? json['simulatedOtp'] as String?,
       message: message ?? json['message'] as String?,
     );

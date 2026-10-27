@@ -46,6 +46,7 @@ const userSchema = new mongoose.Schema({
   coverUrl: { type: String, default: '' },
   bio: { type: String, default: '' },
   hometown: { type: String, default: '' },
+  emergencyContact: { type: String, default: '', trim: true, maxlength: 120 },
   phoneNumber: { type: String, default: '' },
   // OTP is stored as a bcrypt hash, never plaintext
   otpHash: { type: String, select: false, default: null },

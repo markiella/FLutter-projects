@@ -32,4 +32,14 @@ const passwordResetLimiter = rateLimit({
   message: { success: false, message: 'Too many password-reset attempts from this network. Try again in 15 minutes.' },
 });
 
-module.exports = { loginLimiter, passwordResetLimiter };
+/** Profile photo uploads: a person changes their photo rarely; this stops one address filling the image storage. */
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip,
+  message: { success: false, message: 'Too many photo uploads from this network. Try again in an hour.' },
+});
+
+module.exports = { loginLimiter, passwordResetLimiter, uploadLimiter };

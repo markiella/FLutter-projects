@@ -106,7 +106,7 @@ exports.getReachableStartingPoints = async (req, res, next) => {
 
 /**
  * Algorithm 1 (F6): the top-5 nearest active starting points by straight-line distance alone —
- * the raw candidate set the client reorders using real Mapbox walking distance when online, or
+ * the raw candidate set the client reorders using real OSRM walking distance when online, or
  * keeps as-is (labelled "approx.") when offline. Never applies the 3km auto-suggest threshold
  * itself — that decision happens after the client has whatever ordering it's going to use.
  */

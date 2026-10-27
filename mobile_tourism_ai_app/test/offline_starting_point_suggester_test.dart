@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:mobile_tourism_ai_app/core/services/offline_network.dart';
 import 'package:mobile_tourism_ai_app/features/routes/models/starting_point_suggestion.dart';
 import 'package:mobile_tourism_ai_app/features/routes/services/offline_starting_point_suggester.dart';

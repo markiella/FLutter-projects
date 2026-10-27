@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,7 +125,7 @@ Future<void> _pump(
         return RouteDestinationMapScreen(
           args: lastMapArgs,
           mapBuilder: (c, target, title) =>
-              Text('MAP ${target.latitude},${target.longitude} $title'),
+              Text('MAP ${target.latitude.toStringAsFixed(1)},${target.longitude.toStringAsFixed(1)} $title'),
         );
       },
     ),

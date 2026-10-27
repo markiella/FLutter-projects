@@ -426,14 +426,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSubmitting = true);
 
     final authRepo = context.read<AuthRepository>();
+
+    // A picture chosen from this phone's gallery is a file on the phone; it is uploaded first so the profile keeps
+    // the server's address of it, not a path that only exists here. Preset avatars and the default cover stay as they are.
+    bool onThisPhone(String? p) =>
+        p != null && !kIsWeb && !p.startsWith('http') && !p.startsWith('blob:') && !p.startsWith('avatar_') &&
+        !p.startsWith('assets/') && p != 'default_blue' && File(p).existsSync();
+    var profilePicToSave = _profilePicPath;
+    var coverPicToSave = _coverPicPath;
+    try {
+      if (onThisPhone(profilePicToSave)) profilePicToSave = await authRepo.uploadProfileImage(profilePicToSave!, 'avatar');
+      if (onThisPhone(coverPicToSave)) coverPicToSave = await authRepo.uploadProfileImage(coverPicToSave!, 'cover');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      AppToast.error(context, 'Could not upload your photo. Check your connection and try again.');
+      return;
+    }
+
     final success = await authRepo.updateProfile(
       fullName: trimmedName,
       bio: trimmedBio,
       phoneNumber: trimmedPhone,
       location: trimmedLocation,
       emergencyContact: trimmedEmergency,
-      profilePic: _profilePicPath,
-      coverPic: _coverPicPath,
+      profilePic: profilePicToSave,
+      coverPic: coverPicToSave,
       preferences: {'preferenceProfile': _selectedPreference},
     );
 

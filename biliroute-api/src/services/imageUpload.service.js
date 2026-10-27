@@ -1,6 +1,6 @@
 const { v2: cloudinary } = require('cloudinary');
 
-const FOLDERS = new Set(['destinations', 'events', 'general']);
+const FOLDERS = new Set(['destinations', 'events', 'profiles', 'general']);
 
 /** True when the three Cloudinary keys are set in .env. */
 function isConfigured() {
@@ -19,7 +19,7 @@ function configure() {
 /**
  * Uploads an image held in memory to Cloudinary and returns its permanent https URL.
  * @param {Buffer} buffer the file bytes
- * @param {string} folder one of destinations | events | general (anything else becomes general)
+ * @param {string} folder one of destinations | events | profiles | general (anything else becomes general)
  */
 function uploadImage(buffer, folder = 'general') {
   configure();

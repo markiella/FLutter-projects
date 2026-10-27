@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 
 /// DirectionsService
 /// Fetches a REAL, road-following driving route between two points from the OSRM server the admin set
 /// (starting value: the free public demo server `router.project-osrm.org`) — the instructor-specified routing engine, and the
-/// only source of actual road geometry this app has (neither `google_maps_flutter` nor the
+/// only source of actual road geometry this app has (neither the map library nor the
 /// BiliRoute backend compute or store routable road geometry; the backend's `Route` documents
 /// are pre-authored fare/time summaries, not geometry). No API key/token needed.
 ///

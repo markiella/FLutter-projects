@@ -131,7 +131,7 @@ async function findReachableStartingPoints(lat, lng, destinationId, { limit } = 
 /**
  * Algorithm 1 (F6), step 1-3: the top [limit] active starting points by straight-line (Haversine)
  * distance alone — no destination filter, no cutoff. This is the candidate set the client then
- * either keeps in this order (offline) or reorders using real Mapbox walking distance (online)
+ * either keeps in this order (offline) or reorders using real OSRM walking distance (online)
  * before applying the 3km auto-suggest threshold itself.
  */
 async function findNearestCandidates(lat, lng, { limit } = {}) {

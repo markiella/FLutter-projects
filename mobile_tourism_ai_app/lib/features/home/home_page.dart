@@ -129,6 +129,33 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
+              // ── Getting to Biliran: always one tap away, not only when the phone is outside Biliran ─
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
+                  child: InkWell(
+                    onTap: () => context.push(AppRouter.gettingToBiliran),
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.h),
+                      child: Row(
+                        children: [
+                          Icon(Icons.flight_land_rounded, size: 18.sp, color: AppColors.primary),
+                          SizedBox(width: 8.w),
+                          Expanded(
+                            child: Text(
+                              'Coming from outside Biliran? See how to get here',
+                              style: TextStyle(fontSize: 12.5.sp, fontWeight: FontWeight.w600, color: AppColors.primary),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, size: 18.sp, color: AppColors.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
               // ── Offline-data notice (backend unreachable → last saved copy, or nothing) ─
               if (destinationRepo.isUsingFallback)
                 SliverToBoxAdapter(

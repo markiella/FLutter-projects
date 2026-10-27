@@ -13,7 +13,7 @@ import 'package:go_router/go_router.dart';
 // Only used here for the plain LatLng value type still threaded through this screen's own
 // route-geometry math (bearing, bounds-fitting) — the actual map rendering below is MapLibre,
 // not Google Maps.
-import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:geolocator/geolocator.dart';
 import 'package:lottie/lottie.dart';
@@ -303,7 +303,7 @@ class MapPreviewScreen extends StatefulWidget {
 
   /// When set, the matching destination is auto-selected the first time it appears in the loaded
   /// destination list — the same effect as the tourist tapping its marker, including the real
-  /// Mapbox driving route + flythrough. Used by Personal Transpo (PlanTripScreen) to jump straight
+  /// OSRM driving route + flythrough. Used by Personal Transpo (PlanTripScreen) to jump straight
   /// into navigation for a destination chosen before the map even loaded, instead of requiring a
   /// manual tap once here.
   final String? initialDestinationId;

@@ -291,7 +291,11 @@ exports.getMe = async (req, res, next) => {
 
 exports.updateMe = async (req, res, next) => {
   try {
-    const { fullName, preferences, savedDestinations, avatarUrl, coverUrl, bio, hometown, phoneNumber } = req.body;
+    // The tourist app has called these profilePic, coverPic and location; both names are accepted.
+    const { fullName, preferences, savedDestinations, bio, phoneNumber, emergencyContact } = req.body;
+    const avatarUrl = req.body.avatarUrl !== undefined ? req.body.avatarUrl : req.body.profilePic;
+    const coverUrl = req.body.coverUrl !== undefined ? req.body.coverUrl : req.body.coverPic;
+    const hometown = req.body.hometown !== undefined ? req.body.hometown : req.body.location;
     const user = req.user;
 
     if (fullName !== undefined) user.fullName = fullName;
@@ -300,6 +304,7 @@ exports.updateMe = async (req, res, next) => {
     if (bio !== undefined) user.bio = bio;
     if (hometown !== undefined) user.hometown = hometown;
     if (phoneNumber !== undefined) user.phoneNumber = phoneNumber;
+    if (emergencyContact !== undefined) user.emergencyContact = emergencyContact;
     if (preferences) user.preferences = { ...user.preferences.toObject(), ...preferences };
     if (savedDestinations !== undefined) user.savedDestinations = savedDestinations;
 
