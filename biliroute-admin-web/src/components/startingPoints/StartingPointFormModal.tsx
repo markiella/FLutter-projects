@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { X, MapPinned, AlertCircle } from 'lucide-react';
 import type { StartingPoint, StartingPointType } from '../../types';
 import { BILIRAN_MUNICIPALITIES } from '../../constants/municipalities';
+import { ISLANDS, type Island } from '../../constants/islands';
+import type { StartingPointPayload } from '../../api/startingPointAdmin.api';
 
 const TYPES: StartingPointType[] = ['Main Terminal', 'Sub Terminal', 'Waiting Shed', 'Port'];
 
@@ -10,7 +12,7 @@ interface StartingPointFormModalProps {
   point?: StartingPoint | null;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: { name: string; municipality: string; type: StartingPointType | null; description: string; geoJson: { type: 'Point'; coordinates: [number, number] } | null }) => Promise<void>;
+  onSubmit: (data: StartingPointPayload) => Promise<void>;
 }
 
 export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
@@ -24,6 +26,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
   const [name, setName] = useState<string>('');
   const [municipality, setMunicipality] = useState<string>('');
   const [type, setType] = useState<StartingPointType | ''>('');
+  const [island, setIsland] = useState<Island | ''>('');
   const [description, setDescription] = useState<string>('');
   const [latitude, setLatitude] = useState<string>('');
   const [longitude, setLongitude] = useState<string>('');
@@ -36,6 +39,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
       setName(point.name || '');
       setMunicipality(point.municipality || '');
       setType(point.type || '');
+      setIsland(point.island || '');
       setDescription(point.description || '');
       if (point.geoJson?.coordinates) {
         setLongitude(point.geoJson.coordinates[0].toString());
@@ -48,6 +52,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
       setName('');
       setMunicipality('');
       setType('');
+      setIsland('');
       setDescription('');
       setLatitude('');
       setLongitude('');
@@ -77,7 +82,7 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
 
     try {
       setSubmitting(true);
-      await onSubmit({ name: name.trim(), municipality: municipality.trim(), type: type || null, description: description.trim(), geoJson });
+      await onSubmit({ name: name.trim(), municipality: municipality.trim(), type: type || null, description: description.trim(), geoJson, ...(island ? { island } : {}) });
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save starting point.');
@@ -159,6 +164,22 @@ export const StartingPointFormModal: React.FC<StartingPointFormModalProps> = ({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Island</label>
+            <select
+              value={island} onChange={(e) => setIsland(e.target.value as Island | '')}
+              style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
+            >
+              <option value="">— not set (worked out from the map position) —</option>
+              {ISLANDS.map((i) => (
+                <option key={i} value={i}>{i}</option>
+              ))}
+            </select>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0' }}>
+              A boat is suggested only when the tourist and the destination are on different islands.
+            </p>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>

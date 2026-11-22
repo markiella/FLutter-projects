@@ -1,10 +1,12 @@
 import apiClient from './client';
 import type { ApiResponse, StartingPoint, StartingPointType } from '../types';
+import type { Island } from '../constants/islands';
 
 export interface StartingPointPayload {
   name?: string;
   municipality?: string;
   type?: StartingPointType | null;
+  island?: Island;
   geoJson?: { type: 'Point'; coordinates: [number, number] } | null;
   description?: string;
 }

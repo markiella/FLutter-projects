@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Plus, RefreshCw, Edit2, Power, AlertCircle, MapPinned, MapPinOff } from 'lucide-react';
-import { startingPointAdminApi } from '../api/startingPointAdmin.api';
+import { startingPointAdminApi, type StartingPointPayload } from '../api/startingPointAdmin.api';
 import { StartingPointFormModal } from '../components/startingPoints/StartingPointFormModal';
 import { Pagination, DEFAULT_PAGE_SIZE } from '../components/common/Pagination';
 import type { StartingPoint, StartingPointType } from '../types';
@@ -67,7 +67,7 @@ export const StartingPointsPage: React.FC = () => {
     [filteredPoints, page],
   );
 
-  const handleFormSubmit = async (data: { name: string; municipality: string; type: StartingPointType | null; description: string; geoJson: { type: 'Point'; coordinates: [number, number] } | null }) => {
+  const handleFormSubmit = async (data: StartingPointPayload) => {
     if (editingPoint) {
       await startingPointAdminApi.updateStartingPoint(editingPoint._id, data);
     } else {

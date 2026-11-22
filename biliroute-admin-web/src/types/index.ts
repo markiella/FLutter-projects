@@ -1,3 +1,4 @@
+import type { Island } from '../constants/islands';
 // BiliRoute Admin Web Portal - Shared TypeScript Definitions
 // Strictly mapped from Node.js + Express backend models (biliroute-api)
 
@@ -48,6 +49,7 @@ export interface StartingPoint {
   _id: string;
   name: string; // must match the Route.originName strings it resolves to
   municipality: string;
+  island?: Island | null;
   type?: StartingPointType | null;
   geoJson: GeoJsonPoint | null;
   description: string;
@@ -134,6 +136,7 @@ export interface Destination {
   description: string;
   location: LocationInfo;
   geoJson: GeoJsonPoint;
+  island?: Island | null;
   fees: DestinationFees;
   travelInfo: TravelInfo;
   content: DestinationContent;

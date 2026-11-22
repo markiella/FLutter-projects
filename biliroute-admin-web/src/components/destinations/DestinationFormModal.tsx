@@ -1,4 +1,5 @@
 import ImageUploadButton from '../common/ImageUploadButton';
+import { ISLANDS, type Island } from '../../constants/islands';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, MapPin, AlertCircle } from 'lucide-react';
@@ -37,6 +38,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
 
   // Location & Coordinates
   const [municipality, setMunicipality] = useState<string>('');
+  const [island, setIsland] = useState<Island | ''>('');
   const [barangay, setBarangay] = useState<string>('');
   const [province, setProvince] = useState<string>('Biliran Province');
   const [region, setRegion] = useState<string>('Eastern Visayas (Region VIII)');
@@ -86,6 +88,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
       setDescription(destination.description || '');
 
       setMunicipality(destination.location?.municipality || '');
+      setIsland(destination.island || '');
       setBarangay(destination.location?.barangay || '');
       setProvince(destination.location?.province || 'Biliran Province');
       setRegion(destination.location?.region || 'Eastern Visayas (Region VIII)');
@@ -296,6 +299,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
         type: 'Point',
         coordinates: [lngNum, latNum],
       },
+      ...(island ? { island } : {}),
       fees: {
         entrance: Number(entranceFee) || 0,
         environmental: Number(environmentalFee) || 0,
@@ -577,6 +581,23 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                     style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem' }}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Island</label>
+                <select
+                  value={island}
+                  onChange={(e) => setIsland(e.target.value as Island | '')}
+                  style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
+                >
+                  <option value="">— not set (worked out from the map position) —</option>
+                  {ISLANDS.map((i) => (
+                    <option key={i} value={i}>{i}</option>
+                  ))}
+                </select>
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0' }}>
+                  A boat is suggested only when the tourist and the destination are on different islands. Higatangan belongs to Naval and Sambawan to Maripipi, but they are their own islands.
+                </p>
               </div>
 
               <div>
