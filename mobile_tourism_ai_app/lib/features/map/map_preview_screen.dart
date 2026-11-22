@@ -372,6 +372,23 @@ class MapRoutesTestHook {
   void clear() {
     if (_state.mounted && _state._selectedDestination != null) _state._clearSelection();
   }
+
+  /// Pans and zooms so the tourist and destination [id] are both on screen (the map's own camera move), as a tourist
+  /// does before tapping a pin. Returns false when [id] is not on the map.
+  Future<bool> showOnScreen(String id) async {
+    final s = _state;
+    _Destination? dest;
+    for (final d in [...s._activeDestinations, ...s._listingDestinations.values]) {
+      if (d.id == id) {
+        dest = d;
+        break;
+      }
+    }
+    if (dest == null || !s.mounted) return false;
+    final pos = s._userPosition;
+    await s._flyToBounds([dest.position, if (pos != null) LatLng(pos.latitude, pos.longitude)], padding: 120);
+    return true;
+  }
 }
 
 class MapPreviewScreen extends StatefulWidget {
