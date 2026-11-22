@@ -322,11 +322,6 @@ class MapRoutesTestHook {
   bool get drawing => _state._routeDrawingInProgress;
   bool get routeDrawn => _state._routeDrawnForSelection;
 
-  /// Every destination pin has its icon built (the pins load one by one after each destination refresh).
-  bool get markersReady =>
-      _state._activeDestinations.isNotEmpty &&
-      _state._activeDestinations.every((d) => _state._normalIcons.containsKey(d.id));
-
   /// How the drawn route was chosen (stored route id and label, network path, port route…), for the report.
   String? get routeSource => _state._debugRouteSource;
 
@@ -373,21 +368,26 @@ class MapRoutesTestHook {
     if (_state.mounted && _state._selectedDestination != null) _state._clearSelection();
   }
 
-  /// Pans and zooms so the tourist and destination [id] are both on screen (the map's own camera move), as a tourist
-  /// does before tapping a pin. Returns false when [id] is not on the map.
-  Future<bool> showOnScreen(String id) async {
-    final s = _state;
-    _Destination? dest;
-    for (final d in [...s._activeDestinations, ...s._listingDestinations.values]) {
-      if (d.id == id) {
-        dest = d;
-        break;
-      }
-    }
-    if (dest == null || !s.mounted) return false;
-    final pos = s._userPosition;
-    await s._flyToBounds([dest.position, if (pos != null) LatLng(pos.latitude, pos.longitude)], padding: 120);
-    return true;
+  /// The selected destination's id, or null.
+  String? get selectedId => _state._selectedDestination?.id;
+
+  /// The destination card is on screen.
+  bool get cardVisible =>
+      _state._selectedDestination != null && _state._destinationCardVisible && !_state._pinOffScreen;
+
+  /// Moves the camera far from Biliran's routes (the map's own camera move, like a tourist swiping away).
+  Future<void> panAway() => _state._flyTo(target: const LatLng(11.80, 124.55), zoom: 13);
+
+  /// Whether the visible map area contains the drawn route's first and last points.
+  Future<bool> showsWholeRoute() async {
+    final map = _state._mapController;
+    final plan = _state._activePlan;
+    if (map == null || plan == null || plan.points.isEmpty) return false;
+    final r = await map.getVisibleRegion();
+    bool inView(LatLng p) =>
+        p.latitude >= r.southwest.latitude && p.latitude <= r.northeast.latitude &&
+        p.longitude >= r.southwest.longitude && p.longitude <= r.northeast.longitude;
+    return inView(plan.points.first) && inView(plan.points.last);
   }
 }
 
