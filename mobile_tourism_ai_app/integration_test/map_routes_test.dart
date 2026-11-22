@@ -320,7 +320,9 @@ void main() {
             tester,
             () {
               final h = MapPreviewScreen.debugHook;
-              return h != null && h.mapReady && h.selectableIds.contains(c.destination.id) && (c.locationOff || h.hasPosition);
+              // Waits for every pin icon too: selecting while pins are still loading crashes the screen (see the report).
+              return h != null && h.mapReady && h.markersReady && h.selectableIds.contains(c.destination.id) &&
+                  (c.locationOff || h.hasPosition);
             },
             const Duration(seconds: 60),
           );
@@ -365,7 +367,6 @@ void main() {
         final line = 'E2E|${c.name}|${mode.name}|${outcome!.status}|${outcome.detail}|$source';
         results.add(line);
         debugPrint(line);
-        MapPreviewScreen.debugHook?.clear();
       }
     }
     LocationService.testSource = null;
