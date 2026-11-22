@@ -10,7 +10,8 @@ param(
   [string]$ApiHealth = 'http://127.0.0.1:5000/api/v1/health'
 )
 
-$ErrorActionPreference = 'Stop'
+# Native tools (adb, flutter) write warnings to stderr; that must not stop the run. Failures are checked explicitly.
+$ErrorActionPreference = 'Continue'
 $package = 'com.example.mobile_tourism_ai_app'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -26,8 +27,12 @@ Write-Host "Phone: $Device"
 
 # 2. Tunnel to the API, and location permission
 & adb -s $Device reverse tcp:5000 tcp:5000 | Out-Null
-& adb -s $Device shell pm grant $package android.permission.ACCESS_FINE_LOCATION 2>$null
-& adb -s $Device shell pm grant $package android.permission.ACCESS_COARSE_LOCATION 2>$null
+# Best effort: flutter drive uninstalls the app after a run, so it may not be installed yet. The tests use a fake
+# location and do not need the permission; it is granted here when the app is present.
+foreach ($perm in 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION') {
+  $out = & adb -s $Device shell pm grant $package "android.permission.$perm" 2>&1
+  if ($LASTEXITCODE -ne 0) { Write-Host "Location permission not granted ($out) - the app is not installed yet; flutter drive installs it." }
+}
 
 # 3. API
 try {
