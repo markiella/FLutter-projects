@@ -1938,11 +1938,9 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       _normalIcons[dest.id]   = icon;
       _selectedIcons[dest.id] = selectedIcon;
       if (!mounted) return;
-      final markerData = _MarkerData(
-        id:        dest.id,
-        position:  dest.position,
-        iconBytes: icon,
-      );
+      // A destination selected while the pins were still loading: this pin gets its selected or dimmed look now.
+      final markerData = _markerFor(dest, _selectedDestination?.id);
+      if (markerData == null) continue;
       setState(() {
         _markers.add(markerData);
       });
@@ -2443,25 +2441,31 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
 
   // ── Destination selection ────────────────────────────────────────────────────
 
-  /// Rebuilds the marker set with [dest.id] shown in selected state.
+  /// The pin for [dest] in the current selection state ([selectedId] selected, the others dimmed), or null while its
+  /// icon is still being built — the loading loop in [_runMapAnimations] adds it, in the same state, once it is.
+  _MarkerData? _markerFor(_Destination dest, String? selectedId) {
+    final isSelected = dest.id == selectedId;
+    final icon = isSelected ? (_selectedIcons[dest.id] ?? _normalIcons[dest.id]) : _normalIcons[dest.id];
+    if (icon == null) return null;
+    return _MarkerData(
+      id:        dest.id,
+      position:  dest.position,
+      iconBytes: icon,
+      // Dim non-selected markers when one is active
+      alpha:     selectedId != null && !isSelected ? 0.38 : 1.0,
+      zIndex:    isSelected ? 1 : 0,
+    );
+  }
+
+  /// Rebuilds the marker set with [dest.id] shown in selected state. Pins whose icons are still loading are skipped
+  /// (B-38); they appear in the right state when they are built.
   void _applySelectedMarkerState(String? selectedId) {
     if (_normalIcons.isEmpty) return;
-    final hasSelection = selectedId != null;
     setState(() {
       _markers.clear();
       for (final dest in _activeDestinations) {
-        final isSelected = dest.id == selectedId;
-        // Dim non-selected markers when one is active
-        final alpha = hasSelection && !isSelected ? 0.38 : 1.0;
-        _markers.add(_MarkerData(
-          id:        dest.id,
-          position:  dest.position,
-          iconBytes: isSelected
-              ? (_selectedIcons[dest.id] ?? _normalIcons[dest.id]!)
-              : _normalIcons[dest.id]!,
-          alpha:     alpha,
-          zIndex:    isSelected ? 1 : 0,
-        ));
+        final marker = _markerFor(dest, selectedId);
+        if (marker != null) _markers.add(marker);
       }
     });
     _syncMarkers();
