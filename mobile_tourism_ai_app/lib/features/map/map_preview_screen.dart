@@ -472,6 +472,9 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   // as soon as its screen anchor resolves, independent of whether a route is ever drawn.
   bool _destinationCardVisible = false;
 
+  /// The selected pin is outside the screen: the card is hidden, but the selection and its route stay (B-37).
+  bool _pinOffScreen = false;
+
   // Route-preview state for the selected destination — drawing the animated polyline + cinematic
   // flythrough (`_drawRouteToDestination`) is comparatively slow (a route fetch plus ~1.2s of
   // frame-by-frame reveal), so it's no longer run automatically on every marker tap. The tourist
@@ -2483,6 +2486,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       _boardingChoice         = null;
       _activePlan             = null;
       _destinationCardVisible = false;
+      _pinOffScreen           = false;
       _cardAnchor             = null;
       _routeDrawnForSelection = false;
       _routeDrawingInProgress = false;
@@ -2649,6 +2653,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     setState(() {
       _selectedDestination    = null;
       _destinationCardVisible = false;
+      _pinOffScreen           = false;
       _cardAnchor             = null;
       _pendingRoutePayload    = null;
       _polylines.clear();
@@ -2686,6 +2691,9 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   /// to `onCameraChangeListener`) to keep it tracking the marker through every subsequent
   /// pan/zoom/rotate/tilt. Token-guarded: the underlying async platform calls can resolve out of
   /// order, so a stale result must never overwrite a newer one.
+  /// Hysteresis band (logical px) for hiding/showing the card when its pin crosses the screen edge.
+  static const double _cardEdgeBand = 24;
+
   Future<void> _refreshCardAnchor() async {
     final dest = _selectedDestination;
     final map  = _mapController;
@@ -2710,17 +2718,23 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       final anchorX = px.x.toDouble() / dpr;
       final anchorY = px.y.toDouble() / dpr;
 
-      // The marker panned off-screen (or near enough that a card pointing at it would be
-      // meaningless) — auto-close rather than leaving a dangling, disconnected card.
+      // The pin is outside the screen: hide the card only. The selection and its route stay — they never depend on
+      // where the card could be drawn (B-37). A 24-px band around the edge keeps the card from blinking on and
+      // off while the camera moves: it hides only once the pin is that far outside, and comes back only once the pin
+      // is that far inside.
       final screenSize = MediaQuery.sizeOf(context);
-      const offscreenMargin = 40.0;
-      if (anchorX < -offscreenMargin || anchorX > screenSize.width + offscreenMargin ||
-          anchorY < -offscreenMargin || anchorY > screenSize.height + offscreenMargin) {
-        _clearSelection();
+      final w = screenSize.width, h = screenSize.height;
+      final outside = anchorX < -_cardEdgeBand || anchorX > w + _cardEdgeBand ||
+          anchorY < -_cardEdgeBand || anchorY > h + _cardEdgeBand;
+      final inside = anchorX >= _cardEdgeBand && anchorX <= w - _cardEdgeBand &&
+          anchorY >= _cardEdgeBand && anchorY <= h - _cardEdgeBand;
+      if (outside) {
+        if (!_pinOffScreen) setState(() { _pinOffScreen = true; _cardAnchor = null; });
         return;
       }
+      if (_pinOffScreen && !inside) return; // still near the edge: stays hidden until clearly back on screen
 
-      setState(() => _cardAnchor = Offset(anchorX, anchorY));
+      setState(() { _pinOffScreen = false; _cardAnchor = Offset(anchorX, anchorY); });
     } catch (_) {
       // Leave the previous anchor in place — a single failed resolve shouldn't yank the card
       // to the fixed-position fallback mid-gesture.
@@ -3014,7 +3028,14 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   Widget build(BuildContext context) {
     final canPop = context.canPop();
 
-    return Scaffold(
+    return PopScope(
+      // Back with a destination selected (card shown or hidden) deselects it and removes its route; the next back
+      // leaves the map.
+      canPop: _selectedDestination == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedDestination != null) _clearSelection();
+      },
+      child: Scaffold(
       body: RepaintBoundary(
         key: _mapCaptureKey,
         child: Stack(
@@ -3140,11 +3161,12 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           //        marker is. Waits for `_destinationCardVisible` (set once the route draw
           //        finishes — see `_selectDestination`) instead of showing the instant a
           //        destination is picked.
-          if (_selectedDestination != null && _destinationCardVisible)
+          if (_selectedDestination != null && _destinationCardVisible && !_pinOffScreen)
             ..._buildDestinationCardWidgets(context),
         ],
         ),
       ),
+    ),
     );
   }
 }
