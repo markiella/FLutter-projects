@@ -25,6 +25,11 @@ if (-not $Device) { $Device = $devices[0] }
 if ($devices -notcontains $Device) { Write-Host "Phone $Device is not connected. Connected: $($devices -join ', ')" -ForegroundColor Red; exit 2 }
 Write-Host "Phone: $Device"
 
+# A run that was stopped can leave the app half-started and stale port forwards behind; the next launch then hangs on
+# a black screen. Start clean.
+& adb -s $Device shell am force-stop $package 2>&1 | Out-Null
+& adb -s $Device forward --remove-all 2>&1 | Out-Null
+
 # 2. Tunnel to the API, and location permission
 & adb -s $Device reverse tcp:5000 tcp:5000 | Out-Null
 # Best effort: flutter drive uninstalls the app after a run, so it may not be installed yet. The tests use a fake
