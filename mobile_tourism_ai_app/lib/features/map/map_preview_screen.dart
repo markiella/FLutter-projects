@@ -1876,13 +1876,17 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     final backendId = dest.backendId;
     if (backendId == null) return null;
     try {
-      final seaInfo = await DestinationApiService().getSeaCrossingInfo(backendId);
-      if (!seaInfo.requiresSeaCrossing) return null;
+      // The server compares the tourist's island with the destination's: a boat only between two islands.
+      final seaInfo = await DestinationApiService()
+          .getSeaCrossingInfo(backendId, latitude: startPt.latitude, longitude: startPt.longitude);
+      final needsBoat = seaInfo.requiresSeaCrossing;
+      if (!needsBoat) return null;
 
       // Road to the port, then the boat leg's lane, landing on the island: never a straight line from where the
-      // tourist stands. Built from the destination's own sea-crossing legs, so no published route is needed.
+      // tourist stands. Built from the boat legs the server picked for the tourist's island, so no published route
+      // from the nearest starting point is needed. Only ever used when [needsBoat].
       Future<RoutePlan?> viaPort() async {
-        if (seaInfo.legs.isEmpty) return null;
+        if (!needsBoat || seaInfo.legs.isEmpty) return null;
         return RoutePathBuilder(directions: _directionsService, startingPoints: _startingPoints).buildPersonalCrossing(
           start: startPt,
           crossing: [for (final l in seaInfo.legs) (from: l.fromName, to: l.toName)],
@@ -1947,8 +1951,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         destinationPosition: dest.position,
         isActive: () => mounted,
       );
-      if (plan == null || !plan.hasSea) return viaPort(); // backend said "sea crossing", but no sea step resolved
-      // A line that leaves the tourist straight across the water means no road leg was drawn: use the port instead.
+      // A land-only route: no boat on this trip, so the normal road route is drawn (the caller's land path).
+      if (plan == null || !plan.hasSea) return null;
+      // The chosen route has a boat step, but its line leaves the tourist straight across the water (no road leg was
+      // drawn): road to the port instead.
       if (plan.segs.first.isSea) return await viaPort() ?? plan;
       return plan;
     } catch (e, st) {
@@ -2432,7 +2438,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   Future<void> _maybeShowSeaCrossingInfo(_Destination dest) async {
     if (dest.backendId == null) return;
     try {
-      final seaInfo = await DestinationApiService().getSeaCrossingInfo(dest.backendId!);
+      // Without a GPS fix no position is sent: the server then decides from the destination alone.
+      final pos = _userPosition;
+      final seaInfo = await DestinationApiService()
+          .getSeaCrossingInfo(dest.backendId!, latitude: pos?.latitude, longitude: pos?.longitude);
       if (!seaInfo.requiresSeaCrossing || !mounted) return;
       final advisories = await AdvisoryApiService().getActiveAdvisories(destinationId: dest.backendId);
       if (!mounted || _selectedDestination?.id != dest.id) return;

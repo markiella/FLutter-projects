@@ -95,11 +95,14 @@ class DestinationApiService {
   }
 
   /// GET /api/v1/destinations/:id/sea-crossing
-  /// F11 (Personal Transportation): detects whether this destination needs a sea crossing, from
-  /// real Commute route data — see the backend's doc comment on `getSeaCrossingInfo` for why
-  /// there's no dedicated port/sea-crossing field this reads directly.
-  Future<SeaCrossingInfo> getSeaCrossingInfo(String destinationId) async {
-    final response = await _apiClient.get('/destinations/$destinationId/sea-crossing');
+  /// Whether the tourist needs a boat to reach this destination: only when they are on different islands. Pass the
+  /// tourist's position when it is known; without it (no GPS) the server decides from the destination alone and never
+  /// guesses the tourist's island.
+  Future<SeaCrossingInfo> getSeaCrossingInfo(String destinationId, {double? latitude, double? longitude}) async {
+    final response = await _apiClient.get(
+      '/destinations/$destinationId/sea-crossing',
+      queryParameters: latitude != null && longitude != null ? {'lat': latitude, 'lng': longitude} : null,
+    );
     if (response is Map<String, dynamic>) {
       return SeaCrossingInfo.fromJson(response);
     }
@@ -154,9 +157,18 @@ class SeaCrossingLeg {
 }
 
 class SeaCrossingInfo {
-  const SeaCrossingInfo({required this.requiresSeaCrossing, required this.portName, required this.legs});
+  const SeaCrossingInfo({
+    required this.requiresSeaCrossing,
+    required this.portName,
+    required this.legs,
+    this.touristIsland,
+    this.destinationIsland,
+  });
 
+  /// True only when the tourist and the destination are on different islands (the server's `needsBoat`).
   final bool requiresSeaCrossing;
+  final String? touristIsland;
+  final String? destinationIsland;
   final String? portName;
   final List<SeaCrossingLeg> legs;
 
@@ -164,7 +176,9 @@ class SeaCrossingInfo {
     final data = json['data'] is Map<String, dynamic> ? json['data'] as Map<String, dynamic> : json;
     final legsJson = data['legs'] as List?;
     return SeaCrossingInfo(
-      requiresSeaCrossing: data['requiresSeaCrossing'] as bool? ?? false,
+      requiresSeaCrossing: data['needsBoat'] as bool? ?? data['requiresSeaCrossing'] as bool? ?? false,
+      touristIsland: data['touristIsland'] as String?,
+      destinationIsland: data['destinationIsland'] as String?,
       portName: data['portName'] as String?,
       legs: legsJson?.whereType<Map<String, dynamic>>().map(SeaCrossingLeg.fromJson).toList() ?? const [],
     );
