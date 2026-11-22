@@ -80,6 +80,11 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # On-device end-to-end tests (integration_test/), run by scripts/run_e2e.ps1.
+  integration_test:
+    sdk: flutter
+  flutter_driver:
+    sdk: flutter
   flutter_launcher_icons: ^0.14.4
 
   # The "flutter_lints" package below contains a set of recommended lints to

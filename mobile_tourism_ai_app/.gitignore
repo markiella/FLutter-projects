@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# On-device test output (scripts/run_e2e.ps1)
+integration_test/screenshots/
