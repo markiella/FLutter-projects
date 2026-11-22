@@ -322,6 +322,11 @@ class MapRoutesTestHook {
   bool get drawing => _state._routeDrawingInProgress;
   bool get routeDrawn => _state._routeDrawnForSelection;
 
+  /// Every destination pin has its icon built (the pins load one by one after each destination refresh).
+  bool get markersReady =>
+      _state._activeDestinations.isNotEmpty &&
+      _state._activeDestinations.every((d) => _state._normalIcons.containsKey(d.id));
+
   /// How the drawn route was chosen (stored route id and label, network path, port route…), for the report.
   String? get routeSource => _state._debugRouteSource;
 
