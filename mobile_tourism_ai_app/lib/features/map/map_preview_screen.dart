@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
@@ -297,9 +297,85 @@ class _PolylineData {
 ///   • Hidden Gem badges for discoverable spots
 ///
 /// PROTOTYPE: All data is static mock. No live APIs required.
+/// One drawn stretch of the route, as on-device tests see it.
+@visibleForTesting
+class DrawnRouteSegment {
+  const DrawnRouteSegment({required this.type, required this.approximate, required this.points});
+
+  /// road, sea, walk, pakyaw or approach.
+  final String type;
+
+  /// Drawn dashed as not verified on the ground.
+  final bool approximate;
+  final List<LatLng> points;
+}
+
+/// On-device test hook (integration_test). Created only in debug builds — never in release — and only drives the
+/// screen through its real handlers: the Commute/Personal switch, the pin tap and the "Show route" button.
+@visibleForTesting
+class MapRoutesTestHook {
+  MapRoutesTestHook._(this._state);
+  final _MapPreviewScreenState _state;
+
+  bool get mapReady => _state._mapReady;
+  bool get hasPosition => _state._userPosition != null;
+  bool get drawing => _state._routeDrawingInProgress;
+  bool get routeDrawn => _state._routeDrawnForSelection;
+
+  /// How the drawn route was chosen (stored route id and label, network path, port route…), for the report.
+  String? get routeSource => _state._debugRouteSource;
+
+  /// Ids of every destination and Eat/Stay listing the map can select.
+  Set<String> get selectableIds => {
+        ..._state._activeDestinations.map((d) => d.id),
+        ..._state._listingDestinations.values.map((d) => d.id),
+      };
+
+  /// The route on screen, or null when none is drawn.
+  List<DrawnRouteSegment>? get route {
+    final plan = _state._activePlan;
+    if (plan == null || !_state._routeDrawnForSelection) return null;
+    return [
+      for (final g in plan.segs)
+        DrawnRouteSegment(
+          type: g.kind.name,
+          approximate: g.unverified,
+          points: plan.points.sublist(g.start, g.end + 1),
+        ),
+    ];
+  }
+
+  /// Selects destination [id] in [mode] and shows its route, exactly as a tourist would.
+  Future<bool> select(String id, TransportMode mode) async {
+    final s = _state;
+    _Destination? dest;
+    for (final d in [...s._activeDestinations, ...s._listingDestinations.values]) {
+      if (d.id == id) {
+        dest = d;
+        break;
+      }
+    }
+    if (dest == null || !s.mounted) return false;
+    if (s._selectedDestination != null) s._clearSelection();
+    if (s._mapMode != mode) await s._setMapMode(mode); // the card's Commute | Personal switch
+    await s._selectDestination(dest); // the pin tap
+    if (!s.mounted) return false;
+    if (!s._routeDrawnForSelection) await s._drawRouteForSelected(); // the "Show route" button
+    return true;
+  }
+
+  void clear() {
+    if (_state.mounted && _state._selectedDestination != null) _state._clearSelection();
+  }
+}
+
 class MapPreviewScreen extends StatefulWidget {
   const MapPreviewScreen({super.key, this.navClearance = 0, this.initialDestinationId});
   final double navClearance;
+
+  /// Set while the map is open, in debug builds only (see [MapRoutesTestHook]).
+  @visibleForTesting
+  static MapRoutesTestHook? debugHook;
 
   /// When set, the matching destination is auto-selected the first time it appears in the loaded
   /// destination list — the same effect as the tourist tapping its marker, including the real
@@ -380,6 +456,9 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   // opts into it from the card ("Show Route on Map"); these flags track that per-selection state.
   bool _routeDrawnForSelection    = false;
   bool _routeDrawingInProgress    = false;
+
+  /// How the drawn route was chosen; read only by [MapRoutesTestHook].
+  String? _debugRouteSource;
 
   // Screen-space position of the selected destination's marker (via `pixelForCoordinate`), used to
   // float the card directly above the actual pin — like a map callout. Kept live: refreshed on
@@ -504,6 +583,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   @override
   void initState() {
     super.initState();
+    if (kDebugMode) MapPreviewScreen.debugHook = MapRoutesTestHook._(this);
     _iconPixelRatio = WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
     _loadMapMode();
 
@@ -953,6 +1033,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
 
   @override
   void dispose() {
+    if (kDebugMode && MapPreviewScreen.debugHook?._state == this) MapPreviewScreen.debugHook = null;
     _positionStreamSub?.cancel();
     _mapController?.dispose();
     _panelController.dispose();
@@ -1887,13 +1968,17 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       // from the nearest starting point is needed. Only ever used when [needsBoat].
       Future<RoutePlan?> viaPort() async {
         if (!needsBoat || seaInfo.legs.isEmpty) return null;
-        return RoutePathBuilder(directions: _directionsService, startingPoints: _startingPoints).buildPersonalCrossing(
+        final plan = await RoutePathBuilder(directions: _directionsService, startingPoints: _startingPoints).buildPersonalCrossing(
           start: startPt,
           crossing: [for (final l in seaInfo.legs) (from: l.fromName, to: l.toName)],
           destinationName: dest.name,
           destinationPosition: dest.position,
           isActive: () => mounted,
         );
+        if (plan != null) {
+          _debugRouteSource = 'port route: ${seaInfo.legs.map((l) => '${l.fromName} > ${l.toName}').join(', ')}';
+        }
+        return plan;
       }
 
       // Personal transport has no boat timetable to follow: always this.
@@ -1939,6 +2024,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         });
       if (candidates.isEmpty) return viaPort();
       final steps = candidates.first.segments;
+      _debugRouteSource = 'stored route ${candidates.first.id} (${candidates.first.label.name}) from ${origin.name}';
 
       // Built leg by leg in the admin's step order (shared with the result screen's "View map"):
       // traced legs as traced, other road legs via OSRM, untraced sea legs as a straight line.
@@ -2040,6 +2126,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         .plan(start: startPt, destinationName: dest.name, destination: dest.position);
     if (!mounted) return null;
     _personalRoute = route;
+    _debugRouteSource = route == null ? 'personal: no route' : 'personal: drive${route.approximate ? ' (offline network, approximate)' : ' (OSRM)'}';
     if (route != null) return route.plan;
     // Nothing known at all: the street router's line straight to the pin, or a straight line.
     final real = await _directionsService.getDrivingRoute(origin: startPt, destination: dest.position);
@@ -2112,6 +2199,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   /// re-draw as the tourist's GPS moves). Returns null only when the screen was disposed
   /// mid-await.
   Future<RoutePlan?> _computeRouteToDestination(_Destination dest, LatLng startPt) async {
+    _debugRouteSource = null;
     final seaPlan = await _resolveSeaRoutePoints(dest, startPt);
     if (!mounted) return null;
     if (seaPlan != null) return seaPlan;
@@ -2159,6 +2247,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         );
         if (!mounted) return null;
         _walkingRoute = route;
+        _debugRouteSource = 'walk to the destination';
         return route.plan;
       }
       final trips = network.tripsFromPosition(startPt, dest.name, toPosition: dest.position);
@@ -2168,6 +2257,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           ? (trips.roadside ?? trips.viaStartingPoint)
           : (trips.viaStartingPoint ?? trips.roadside);
       if (path != null) {
+        _debugRouteSource = 'network path, boarding ${choice?.name ?? 'default'} at ${path.junctionName ?? trips.viaStartingPoint?.boardingPlace ?? '-'}';
         var plan = RoutePlan.fromNetwork(
           path,
           canSwitchBoarding: trips.viaStartingPoint != null && trips.roadside != null,

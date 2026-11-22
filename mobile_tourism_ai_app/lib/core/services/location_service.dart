@@ -26,22 +26,58 @@ class LocationResult {
   bool get isSuccess => status == LocationResultStatus.success && position != null;
 }
 
+/// Where positions and permissions come from. The app always uses [GeolocatorLocationSource]; tests on a device can
+/// put a fake one in [LocationService.testSource] to give the app a fixed position, or none.
+abstract class LocationSource {
+  Future<bool> isLocationServiceEnabled();
+  Future<LocationPermission> checkPermission();
+  Future<LocationPermission> requestPermission();
+  Future<Position> getCurrentPosition({required LocationSettings locationSettings});
+  Future<Position?> getLastKnownPosition();
+  Stream<Position> getPositionStream({required LocationSettings locationSettings});
+}
+
+/// The device's real GPS, through the geolocator plugin.
+class GeolocatorLocationSource implements LocationSource {
+  const GeolocatorLocationSource();
+  @override
+  Future<bool> isLocationServiceEnabled() => Geolocator.isLocationServiceEnabled();
+  @override
+  Future<LocationPermission> checkPermission() => Geolocator.checkPermission();
+  @override
+  Future<LocationPermission> requestPermission() => Geolocator.requestPermission();
+  @override
+  Future<Position> getCurrentPosition({required LocationSettings locationSettings}) =>
+      Geolocator.getCurrentPosition(locationSettings: locationSettings);
+  @override
+  Future<Position?> getLastKnownPosition() => Geolocator.getLastKnownPosition();
+  @override
+  Stream<Position> getPositionStream({required LocationSettings locationSettings}) =>
+      Geolocator.getPositionStream(locationSettings: locationSettings);
+}
+
 /// LocationService
 /// Dedicated helper service for BiliRoute location & GPS permissions management.
 class LocationService {
+  /// Set only by on-device tests (integration_test). Null in the app: the real GPS is used.
+  @visibleForTesting
+  static LocationSource? testSource;
+
+  LocationSource get _source => testSource ?? const GeolocatorLocationSource();
+
   /// Checks whether location service is enabled on the device
   Future<bool> isLocationServiceEnabled() async {
-    return await Geolocator.isLocationServiceEnabled();
+    return await _source.isLocationServiceEnabled();
   }
 
   /// Checks current location permission state
   Future<LocationPermission> checkPermission() async {
-    return await Geolocator.checkPermission();
+    return await _source.checkPermission();
   }
 
   /// Requests foreground location permission from the user
   Future<LocationPermission> requestPermission() async {
-    return await Geolocator.requestPermission();
+    return await _source.requestPermission();
   }
 
   /// Requests permission (if needed) and fetches the current device position.
@@ -59,7 +95,7 @@ class LocationService {
   }) async {
     try {
       // 1. Check if device location services (GPS) are enabled
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await _source.isLocationServiceEnabled();
       if (!serviceEnabled) {
         return const LocationResult(
           status: LocationResultStatus.serviceDisabled,
@@ -68,9 +104,9 @@ class LocationService {
       }
 
       // 2. Check location permissions
-      LocationPermission permission = await Geolocator.checkPermission();
+      LocationPermission permission = await _source.checkPermission();
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+        permission = await _source.requestPermission();
         if (permission == LocationPermission.denied) {
           return const LocationResult(
             status: LocationResultStatus.permissionDenied,
@@ -87,7 +123,7 @@ class LocationService {
       }
 
       // 3. Obtain current high-accuracy position
-      final position = await Geolocator.getCurrentPosition(
+      final position = await _source.getCurrentPosition(
         locationSettings: LocationSettings(
           accuracy: accuracy,
           timeLimit: timeLimit,
@@ -111,7 +147,7 @@ class LocationService {
       // known position (instant, cached by the OS from any prior app's fix) before giving up.
       if (e is TimeoutException) {
         try {
-          final lastKnown = await Geolocator.getLastKnownPosition();
+          final lastKnown = await _source.getLastKnownPosition();
           if (lastKnown != null) {
             debugPrint('[LocationService] Falling back to last known position from ${lastKnown.timestamp}');
             return LocationResult(
@@ -137,7 +173,7 @@ class LocationService {
     LocationAccuracy accuracy = LocationAccuracy.high,
     int distanceFilter = 5,
   }) {
-    return Geolocator.getPositionStream(
+    return _source.getPositionStream(
       locationSettings: LocationSettings(
         accuracy: accuracy,
         distanceFilter: distanceFilter,
