@@ -38,7 +38,8 @@ void main() {
     );
 
     expect(plan, isNotNull);
-    expect(roads.asked.single, [naval, port]); // the car is routed to the pier, on the street router
+    expect(roads.asked.first, [naval, port]); // the car is routed to the pier, on the street router
+    expect(roads.asked.last, [mabini, island]); // and from the landing port to the pin by road, not more sea
     expect(plan!.segs.first.isSea, isFalse); // the first stretch is the road
     expect(plan.segs.any((s) => s.isSea), isTrue); // then the sea
     expect(plan.points.length, greaterThan(3)); // not a two-point line

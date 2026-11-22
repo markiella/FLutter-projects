@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 
@@ -140,6 +142,18 @@ class RoutePathBuilder {
 
   static const _seaModes = {TransportType.boat, TransportType.boatCharter, TransportType.ferry};
 
+  /// A destination pin farther than this from where the boat lands is reached by road from the landing port.
+  static const _landingGapM = 300.0;
+
+  static double _meters(LatLng a, LatLng b) {
+    const r = 6371000.0;
+    final dLat = (b.latitude - a.latitude) * math.pi / 180;
+    final dLon = (b.longitude - a.longitude) * math.pi / 180;
+    final h = math.pow(math.sin(dLat / 2), 2) +
+        math.cos(a.latitude * math.pi / 180) * math.cos(b.latitude * math.pi / 180) * math.pow(math.sin(dLon / 2), 2);
+    return 2 * r * math.asin(math.sqrt(h));
+  }
+
   /// [start] is where the line begins (the tourist's location, or the origin itself).
   /// [originPoint]/[originMunicipality] describe the route's own starting point.
   /// [isActive] lets the caller abort when its screen went away mid-request (returns null).
@@ -203,13 +217,15 @@ class RoutePathBuilder {
           }
         }
 
-        final to = _resolvePosition(step.destination, destinationName, destinationPosition);
+        // No lane traced on this route's own step: one traced in the admin on another route
+        // between the same two places (e.g. an older route over the same crossing), if any.
+        final sharedLane = isSea && customPts == null ? await _tracedLane(step.origin, step.destination) : null;
+        // A port with no pin of its own (the island-side ports) is placed by where its lane ends.
+        final to = _resolvePosition(step.destination, destinationName, destinationPosition) ??
+            (isSea ? (customPts ?? sharedLane)?.last : null);
         if (to == null) continue;
         if (isSea) {
           seaStarted = true;
-          // No lane traced on this route's own step: one traced in the admin on another route
-          // between the same two places (e.g. an older route over the same crossing), if any.
-          final sharedLane = customPts == null ? await _tracedLane(step.origin, step.destination) : null;
           addLeg(customPts ?? sharedLane ?? [points.last, to], true);
         } else {
           addLeg(customPts ?? await road(points.last, to), false);
@@ -222,7 +238,13 @@ class RoutePathBuilder {
       if (segs.isEmpty) return null;
       // Always end exactly at the destination's own marker, even if the last resolved step
       // (usually a port) sits a short distance from it.
-      addLeg([points.last, destinationPosition], segs.last.isSea);
+      // After a boat leg the pin can be on another part of the island (Libertad port, pin at Mabini): the rest is a
+      // road, never more sea. A pin within a short walk of the pier is simply joined to it.
+      if (segs.last.isSea && _meters(points.last, destinationPosition) > _landingGapM) {
+        addLeg(await road(points.last, destinationPosition), false);
+      } else {
+        addLeg([points.last, destinationPosition], segs.last.isSea);
+      }
       return RoutePlan(points, segs);
     } catch (e, st) {
       debugPrint('[RoutePathBuilder] build failed: $e\n$st');
@@ -268,20 +290,25 @@ class RoutePathBuilder {
       }
 
       for (final leg in crossing) {
-        final from = _resolvePosition(leg.from, destinationName, destinationPosition);
-        final to = _resolvePosition(leg.to, destinationName, destinationPosition);
-        if (from == null || to == null) return null;
+        // A port with no pin of its own (the island-side ports) is placed by the end of the traced lane.
+        final lane = await _tracedLane(leg.from, leg.to);
+        final from = _resolvePosition(leg.from, destinationName, destinationPosition) ?? (lane?.first);
+        final to = _resolvePosition(leg.to, destinationName, destinationPosition) ?? lane?.last ?? destinationPosition;
+        if (from == null) return null;
         // The car goes to the pier first (OSRM); between two boat legs it drives on if they meet at different places.
         final here = points.last;
         if (here.latitude != from.latitude || here.longitude != from.longitude) {
           addLeg(await road(here, from), false);
           if (!alive()) return null;
         }
-        final lane = await _tracedLane(leg.from, leg.to);
         addLeg(lane ?? [points.last, to], true);
       }
       if (!segs.any((g) => g.isSea)) return null;
-      addLeg([points.last, destinationPosition], true);
+      if (_meters(points.last, destinationPosition) > _landingGapM) {
+        addLeg(await road(points.last, destinationPosition), false);
+      } else {
+        addLeg([points.last, destinationPosition], true);
+      }
       return RoutePlan(points, segs);
     } catch (e, st) {
       debugPrint('[RoutePathBuilder] personal crossing failed: $e\n$st');

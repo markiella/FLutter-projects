@@ -1879,16 +1879,22 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       final seaInfo = await DestinationApiService().getSeaCrossingInfo(backendId);
       if (!seaInfo.requiresSeaCrossing) return null;
 
-      // Personal transport: no published route is needed. Drive to the port, then follow the boat leg's lane and
-      // land on the island, never a straight line from where the tourist stands.
-      if (_mapMode == TransportMode.personal && seaInfo.legs.isNotEmpty) {
-        final plan = await RoutePathBuilder(directions: _directionsService, startingPoints: _startingPoints).buildPersonalCrossing(
+      // Road to the port, then the boat leg's lane, landing on the island: never a straight line from where the
+      // tourist stands. Built from the destination's own sea-crossing legs, so no published route is needed.
+      Future<RoutePlan?> viaPort() async {
+        if (seaInfo.legs.isEmpty) return null;
+        return RoutePathBuilder(directions: _directionsService, startingPoints: _startingPoints).buildPersonalCrossing(
           start: startPt,
           crossing: [for (final l in seaInfo.legs) (from: l.fromName, to: l.toName)],
           destinationName: dest.name,
           destinationPosition: dest.position,
           isActive: () => mounted,
         );
+      }
+
+      // Personal transport has no boat timetable to follow: always this.
+      if (_mapMode == TransportMode.personal) {
+        final plan = await viaPort();
         if (plan != null) {
           _personalRoute = null;
           return plan;
@@ -1901,7 +1907,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         destinationId: backendId,
         limit: 1,
       );
-      if (nearest.isEmpty) return null;
+      if (nearest.isEmpty) return viaPort();
       final origin = nearest.first;
       if (origin.latitude == null || origin.longitude == null) return null;
       final originPt = LatLng(origin.latitude!, origin.longitude!);
@@ -1910,7 +1916,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         destinationId: backendId,
         originName: origin.name,
       );
-      if (routes.isEmpty) return null;
+      if (routes.isEmpty) return viaPort();
 
       // Several published routes can share the same origin → destination (e.g. a direct boat
       // charter and a via-Maripipi ferry chain). The map previews ONE of them, so prefer the one
@@ -1927,7 +1933,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           if (byTrace != 0) return byTrace;
           return (a.backendTotalDuration ?? 1 << 30).compareTo(b.backendTotalDuration ?? 1 << 30);
         });
-      if (candidates.isEmpty) return null;
+      if (candidates.isEmpty) return viaPort();
       final steps = candidates.first.segments;
 
       // Built leg by leg in the admin's step order (shared with the result screen's "View map"):
@@ -1941,7 +1947,9 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         destinationPosition: dest.position,
         isActive: () => mounted,
       );
-      if (plan == null || !plan.hasSea) return null; // backend said "sea crossing", but no sea step resolved
+      if (plan == null || !plan.hasSea) return viaPort(); // backend said "sea crossing", but no sea step resolved
+      // A line that leaves the tourist straight across the water means no road leg was drawn: use the port instead.
+      if (plan.segs.first.isSea) return await viaPort() ?? plan;
       return plan;
     } catch (e, st) {
       debugPrint('[Map] _resolveSeaRoutePoints failed: $e\n$st');
