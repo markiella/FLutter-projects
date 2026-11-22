@@ -1,0 +1,717 @@
+// BiliRoute database schema (MongoDB, via Mongoose) written as DBML for dbdiagram.io
+// Generated from biliroute-api/src/models/*.js on 2026-10-27.
+// Conventions:
+//  - id = MongoDB _id (objectid). Every collection also has createdAt / updatedAt unless noted.
+//  - Tables marked "(embedded)" are NOT collections: they are sub-documents or arrays stored inside their parent
+//    document. They are drawn as tables only so the diagram shows their fields and the parent link.
+//  - One-to-one embedded objects (fees, travelInfo, location, ...) are flattened into the parent with a prefix.
+//  - Arrays of strings are written as text[]. Arrays of ObjectIds are drawn as (embedded) link tables.
+//  - Coordinates are GeoJSON [longitude, latitude].
+//  - "soft ref" notes mean the link is by NAME (a string), not by _id.
+
+Enum user_role { tourist admin stakeholder }
+Enum account_status { active suspended }
+Enum preference_profile { budget fastest fewer_transfers recommended }
+Enum listing_type { Go Eat Stay }
+Enum verification_status { pending fieldSurveyed verified published archived }
+Enum publication_status { draft published archived }
+Enum difficulty { Easy Moderate Difficult Extreme }
+Enum transport_mode { Jeepney Multicab Van "Habal-habal" Tricycle Boat "Boat Charter" Ferry Bus }
+Enum fare_type { per_person per_charter }
+Enum route_label { "Budget-Friendly" Fastest Recommended Alternative Comfort }
+Enum route_type { Land Sea "Land + Sea" }
+Enum safety_status { safe caution warning unsafe }
+Enum starting_point_type { "Main Terminal" "Sub Terminal" "Waiting Shed" Port }
+Enum record_status { active inactive }
+Enum advisory_category { Weather "Sea Condition" "Road Condition" "Transport Disruption" Safety "General Tourism" }
+Enum advisory_severity { Info Caution Warning Critical }
+Enum review_status { visible hidden reported }
+Enum submission_type { create edit }
+Enum submission_status { pending approved rejected }
+Enum survey_status { pending reviewed approved rejected }
+Enum signal_strength { None Weak Fair Good Excellent }
+Enum provider_verification { unverified pending verified }
+Enum network_leg_kind { main spur trail connector sea }
+Enum network_leg_constraint { C1 C2 }
+Enum network_leg_phase4 { add retire }
+Enum junction_kind { junction "boat landing" trailhead }
+Enum query_transport_type { commute personal }
+Enum event_category { Festival Cultural Sports Religious Tourism Other }
+Enum issue_target { destination route starting_point app other }
+Enum issue_status { open reviewing resolved dismissed }
+Enum gateway_mode { Plane Bus Van Ferry RoRo Jeepney Tricycle Taxi Walk Other }
+
+// ───────────────────────────── Accounts ─────────────────────────────
+
+Table users {
+  id objectid [pk]
+  full_name varchar [not null, note: '3-50 chars, letters/spaces/hyphens/apostrophes/periods']
+  email varchar [not null, unique, note: 'lowercase']
+  password_hash varchar [not null, note: 'bcrypt; never returned by queries']
+  role user_role [default: 'tourist']
+  email_verified boolean [default: false]
+  email_verified_at datetime
+  avatar_url varchar
+  cover_url varchar
+  bio varchar
+  hometown varchar
+  emergency_contact varchar [note: 'max 120']
+  phone_number varchar
+  otp_hash varchar [note: 'bcrypt hash of the one-time code']
+  otp_expires_at datetime
+  otp_attempts int [default: 0]
+  otp_locked_until datetime
+  otp_last_sent_at datetime
+  preferences_profile preference_profile [default: 'recommended', note: 'preferences.preferenceProfile']
+  preferences_custom_weights json [note: 'preferences.customWeights']
+  assigned_destination_id objectid [unique, note: 'stakeholder only; one destination per stakeholder (partial unique index)']
+  account_status account_status [default: 'active']
+  verified_by_admin_id objectid [note: 'admin who verified the stakeholder in person']
+  verified_at datetime
+  created_at datetime
+  updated_at datetime
+}
+
+Table user_saved_destinations {
+  user_id objectid [not null]
+  destination_id objectid [not null]
+  Note: '(embedded) users.savedDestinations array'
+  indexes { (user_id, destination_id) [pk] }
+}
+
+// ───────────────────────────── Destinations ─────────────────────────────
+
+Table destinations {
+  id objectid [pk]
+  slug varchar [not null, unique]
+  name varchar [not null]
+  listing_type listing_type [default: 'Go']
+  category varchar [not null, note: 'Go: Beach, Pools, Waterfalls, Highland Views, Hot Springs, Hiking, Islands | Eat: Restaurant, Carinderia, Cafe, Street Food, Bakery | Stay: Resort, Hotel, Homestay, Lodge, Guesthouse']
+  description text
+  location_municipality varchar [not null]
+  location_barangay varchar
+  location_province varchar [default: 'Biliran Province']
+  location_region varchar [default: 'Eastern Visayas (Region VIII)']
+  geo_longitude double [not null, note: 'geoJson.coordinates[0]; 2dsphere index']
+  geo_latitude double [not null, note: 'geoJson.coordinates[1]']
+  fees_entrance double [default: 0]
+  fees_environmental double [default: 0]
+  fees_cottage double
+  travel_estimated_time_from_naval varchar
+  travel_available_modes text[]
+  travel_mobile_signal varchar
+  travel_best_visiting_season varchar
+  travel_difficulty difficulty [default: 'Moderate']
+  travel_estimated_fare_from_naval double [default: 0]
+  content_things_to_do text[]
+  content_what_to_bring text[]
+  content_safety_reminders text[]
+  verification_status verification_status [default: 'pending']
+  publication_status publication_status [default: 'draft']
+  verification_field_survey_id objectid
+  verification_survey_date datetime
+  verification_surveyor_team text[]
+  verification_gps_accuracy_m double
+  verification_notes text
+  verification_verified_by varchar
+  verification_verified_at datetime
+  verification_photo_urls text[]
+  is_field_verified boolean [default: false]
+  rating double [note: 'legacy hand-set rating 0-5']
+  rating_average double [note: 'from visible reviews']
+  rating_count int [default: 0]
+  created_at datetime
+  updated_at datetime
+}
+
+Table destination_other_fees {
+  destination_id objectid [not null]
+  label varchar [not null]
+  amount double [not null]
+  Note: '(embedded) destinations.fees.other[]'
+}
+
+Table destination_packages {
+  destination_id objectid [not null]
+  name varchar [not null]
+  price_per_person double [not null]
+  duration varchar [not null]
+  inclusions text[]
+  is_popular boolean [default: false]
+  Note: '(embedded) destinations.packages[]'
+}
+
+Table destination_gallery {
+  destination_id objectid [not null]
+  url varchar [not null]
+  caption varchar
+  is_primary boolean [default: false]
+  Note: '(embedded) destinations.gallery[]'
+}
+
+Table destination_submissions {
+  id objectid [pk]
+  submission_type submission_type [not null]
+  destination_id objectid [note: 'required for edit; null for create until approved']
+  submitted_by objectid [not null]
+  proposed_data json [not null, note: 'subset of Destination fields a stakeholder may propose: name, category, description, location, geoJson, fees, travelInfo, content, packages, gallery']
+  submitter_assigned_destination_id_at_submission objectid [note: 'staleness guard']
+  status submission_status [default: 'pending']
+  approval_claim_token varchar [note: 'approvalClaim.token (hidden in JSON)']
+  approval_claim_by objectid
+  approval_claim_at datetime
+  approval_claim_destination_id objectid
+  approval_claim_failed_at datetime
+  approval_claim_failure_message varchar
+  reviewed_by objectid
+  reviewed_at datetime
+  review_notes text
+  created_at datetime
+  updated_at datetime
+  Note: 'Unique: one pending edit per destination; one pending create per stakeholder'
+}
+
+Table field_surveys {
+  id objectid [pk]
+  destination_id objectid [note: 'null until linked after admin approval']
+  destination_name varchar [not null]
+  survey_date datetime [not null]
+  surveyor_team text[] [not null, note: 'at least one name']
+  gps_longitude double [not null]
+  gps_latitude double [not null]
+  gps_accuracy_m double
+  fees_entrance double [default: 0]
+  fees_environmental double [default: 0]
+  fees_cottage double
+  transport_modes_observed text[]
+  transport_typical_fare_from_naval double
+  transport_travel_time_from_naval varchar
+  transport_notes varchar
+  signal_has_signal boolean [default: false]
+  signal_networks text[]
+  signal_strength signal_strength [default: 'None']
+  safety_notes text
+  raw_field_notes text
+  verification_status survey_status [default: 'pending']
+  reviewed_by varchar
+  reviewed_at datetime
+  review_notes text
+  created_at datetime
+  updated_at datetime
+}
+
+Table field_survey_photos {
+  field_survey_id objectid [not null]
+  url varchar [not null]
+  caption varchar
+  taken_at datetime
+  Note: '(embedded) fieldsurveys.photos[]'
+}
+
+Table reviews {
+  id objectid [pk]
+  destination_id objectid [not null]
+  user_id objectid [not null]
+  rating int [not null, note: '1-5']
+  comment varchar [note: 'max 500']
+  status review_status [default: 'visible']
+  owner_reply_text varchar [note: 'ownerReply.text, max 500']
+  owner_reply_by objectid
+  owner_reply_at datetime
+  created_at datetime
+  updated_at datetime
+  indexes { (destination_id, user_id) [unique, note: 'one review per tourist per destination'] }
+}
+
+// ───────────────────────────── Routes and transport ─────────────────────────────
+
+Table starting_points {
+  id objectid [pk]
+  name varchar [not null, unique, note: 'must match Route.originName text']
+  municipality varchar [not null]
+  type starting_point_type
+  geo_longitude double [note: 'geoJson.coordinates[0]; null until a point is confirmed']
+  geo_latitude double [note: 'geoJson.coordinates[1]']
+  description varchar
+  status record_status [default: 'active']
+  created_at datetime
+  updated_at datetime
+}
+
+Table routes {
+  id objectid [pk]
+  route_id varchar [not null, unique, note: 'lowercase business id']
+  label route_label [not null]
+  badge varchar
+  origin_name varchar [not null, note: 'soft ref to starting_points.name (or its municipality)']
+  destination_id objectid [not null]
+  destination_name varchar [not null, note: 'denormalized']
+  total_fare_php double [not null]
+  total_duration_minutes int [not null]
+  number_of_transfers int [not null]
+  route_type route_type [not null]
+  transport_modes text[]
+  has_sea_travel boolean [default: false]
+  accessibility_is_accessible boolean [default: true]
+  accessibility_notes varchar
+  safety_status safety_status [default: 'safe']
+  is_active boolean [default: true]
+  retired_by varchar [note: 'Phase 4 retire tag']
+  is_available boolean [default: true]
+  availability_note varchar
+  tags text[]
+  note varchar
+  created_at datetime
+  updated_at datetime
+}
+
+Table route_steps {
+  route_id objectid [not null]
+  sequence int [not null]
+  from_name varchar [not null]
+  to_name varchar [not null]
+  transport_mode transport_mode [not null]
+  provider_id objectid
+  provider_name varchar
+  fare_php double [not null]
+  fare_type fare_type [default: 'per_person']
+  fare_is_negotiable boolean [default: true]
+  duration_minutes int [not null]
+  fare_source varchar [default: 'Biliran Tourism Office']
+  departure_info varchar
+  arrival_info varchar
+  transfer_note varchar
+  schedule_id objectid
+  custom_polyline json [note: 'GeoJSON LineString, [lng, lat] pairs; null = none']
+  needs_review boolean [default: false]
+  Note: '(embedded) routes.steps[] - never a separate collection'
+  indexes { (route_id, sequence) [pk] }
+}
+
+Table route_active_advisories {
+  route_id objectid [not null]
+  advisory_id objectid [not null]
+  Note: '(embedded) routes.activeAdvisoryIds[]'
+}
+
+Table transport_providers {
+  id objectid [pk]
+  name varchar [not null]
+  type varchar [not null, note: 'Habal-habal, Multicab, Van, Boat, Ferry, Tour Guide, Jeepney, Tricycle, Bus']
+  contact_number varchar
+  contact_consent boolean [default: false, note: 'number shown to tourists only when true']
+  service_area text[]
+  verification_status provider_verification [default: 'unverified']
+  is_active boolean [default: true]
+  rating double
+  rating_count int [default: 0]
+  notes varchar
+  added_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table provider_supported_routes {
+  provider_id objectid [not null]
+  route_id objectid [not null]
+  Note: '(embedded) transportproviders.supportedRouteIds[]'
+}
+
+Table transport_schedules {
+  id objectid [pk]
+  provider_id objectid [not null]
+  route_id objectid [not null]
+  route_step_sequence int [not null]
+  transport_mode transport_mode [not null]
+  departure_times text[] [note: '24h "HH:mm"']
+  estimated_duration_minutes int [not null]
+  operating_days text[] [note: 'Monday..Sunday; default all']
+  is_seasonal_only boolean [default: false]
+  seasonal_months int[] [note: '1-12']
+  is_available boolean [default: true]
+  availability_weather_dependent boolean [default: false]
+  availability_minimum_passengers int [default: 1]
+  availability_maximum_passengers int
+  availability_advance_booking_required boolean [default: false]
+  notes varchar
+  effective_from datetime
+  effective_to datetime [note: 'null = indefinite']
+  created_at datetime
+  updated_at datetime
+}
+
+Table leg_schedules {
+  id objectid [pk]
+  from_name varchar [not null, note: 'soft ref: sea leg endpoint, compared after normalising']
+  to_name varchar [not null]
+  departure_times text[]
+  operating_days text[]
+  notes varchar
+  source varchar
+  is_provisional boolean [default: true]
+  is_active boolean [default: true]
+  created_at datetime
+  updated_at datetime
+  indexes { (from_name, to_name) }
+}
+
+Table sea_lanes {
+  id objectid [pk]
+  from_name varchar [not null, note: 'soft ref to starting_points.name']
+  to_name varchar [not null, note: 'soft ref to starting_points.name or destinations.name']
+  coordinates json [not null, note: 'array of [lng, lat], at least 2']
+  last_modified_by objectid
+  created_at datetime
+  updated_at datetime
+  indexes { (from_name, to_name) [unique] }
+}
+
+Table advisories {
+  id objectid [pk]
+  title varchar [not null]
+  message text [not null]
+  category advisory_category [not null]
+  severity advisory_severity [not null, default: 'Info']
+  affected_leg_ids text[] [note: 'soft refs to network_legs.leg_id']
+  affected_areas text[]
+  effective_from datetime [not null]
+  expires_at datetime [not null]
+  is_active boolean [default: true]
+  issued_by varchar [default: 'Biliran Tourism Office']
+  created_by objectid
+  published_at datetime
+  created_at datetime
+  updated_at datetime
+}
+
+Table advisory_affected_destinations {
+  advisory_id objectid [not null]
+  destination_id objectid [not null]
+  Note: '(embedded) advisories.affectedDestinationIds[]'
+}
+
+Table advisory_affected_routes {
+  advisory_id objectid [not null]
+  route_id objectid [not null]
+  Note: '(embedded) advisories.affectedRouteIds[]'
+}
+
+// ───────────────────────────── Road network ─────────────────────────────
+
+Table network_legs {
+  id objectid [pk]
+  leg_id varchar [not null, unique, note: 'M01 main road, S03 spur, T01 trail, C01 connector, B02 boat']
+  kind network_leg_kind [not null]
+  from_name varchar [not null]
+  to_name varchar [not null]
+  mode varchar
+  modes text[]
+  geometry json [not null, note: 'LineString, [lng, lat] pairs']
+  distance_meters int [note: 'recomputed from geometry']
+  fare_amount double [note: 'null + negotiable = pakyaw / charter']
+  fare_negotiable boolean [default: false]
+  fare_note varchar
+  travel_time_min int [default: 0]
+  travel_time_max int [default: 0]
+  constraint network_leg_constraint
+  needs_review boolean [default: false]
+  bidirectional boolean [default: true]
+  is_active boolean [default: true]
+  phase4 network_leg_phase4
+  note varchar
+  source varchar
+  last_modified_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table network_junctions {
+  id objectid [pk]
+  junction_id varchar [not null, unique, note: 'J01.., BL_OLOG, TH_CAMP_BEBEN']
+  name varchar [not null]
+  kind junction_kind [not null, default: 'junction']
+  municipality varchar
+  barangay varchar
+  serves text[] [note: 'destination names whose spur starts here']
+  location_longitude double [not null]
+  location_latitude double [not null]
+  is_active boolean [default: true]
+  last_modified_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table network_settings {
+  id objectid [pk]
+  key varchar [not null, unique, default: 'default']
+  version int [default: 1, note: 'bumped on every network change so phones re-download']
+  created_at datetime
+  updated_at datetime
+  Note: 'One document'
+}
+
+// ───────────────────────────── Algorithm settings ─────────────────────────────
+
+Table algorithm_parameters {
+  id objectid [pk]
+  key varchar [not null, unique, default: 'default']
+  far_threshold_m double [default: 800, note: 'T']
+  walking_range_m double [default: 800, note: 'W']
+  max_road_connector_m double [default: 600]
+  roadside_place_m double [default: 150]
+  roadside_detour_m double [default: 500]
+  max_road_offset_m double [default: 1500]
+  outside_biliran_m double [default: 15000]
+  map_stop_radius_m double [default: 3000]
+  compose_sea_trips boolean [default: false, note: 'Phase 4 switch']
+  candidate_count int [default: 5, note: 'k, 1-25']
+  max_accuracy_m double [default: 30, note: 'A']
+  max_fix_age_seconds double [default: 8, note: 'tau']
+  roadside_message varchar [note: 'advice shown when the suggested point is farther than T; editable in admin; max 500']
+  roadside_tips text[] [note: 'safety tips, up to 10; editable in admin']
+  estimate_note varchar [note: 'note under every suggestion; editable in admin; max 500']
+  speed_bus double [default: 45]
+  speed_van double [default: 55]
+  speed_multicab double [default: 30]
+  speed_tricycle double [default: 25]
+  speed_habal_habal double [default: 40]
+  speed_walking double [default: 4.8]
+  speed_sikad_sikad double [default: 10]
+  speed_motorcycle double [default: 40]
+  osrm_walking_base_url varchar
+  osrm_walking_profile varchar [default: 'foot']
+  osrm_driving_base_url varchar
+  osrm_driving_profile varchar [default: 'driving']
+  osrm_timeout_ms int [default: 5000]
+  last_modified_by objectid
+  created_at datetime
+  updated_at datetime
+  Note: 'One document'
+}
+
+Table recommendation_settings {
+  id objectid [pk]
+  profile_key preference_profile [not null, unique]
+  profile_label varchar [not null]
+  description varchar
+  weight_cost int [not null, note: '0-100; the four weights sum to 100']
+  weight_time int [not null]
+  weight_transfers int [not null]
+  weight_schedule_availability int [not null]
+  is_active boolean [default: true]
+  last_modified_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+// ───────────────────────────── Tourist support and content ─────────────────────────────
+
+Table travel_gateways {
+  id objectid [pk]
+  name varchar [not null]
+  summary varchar
+  arrival_starting_point varchar [note: 'soft ref to starting_points.name']
+  total_time_text varchar
+  fare_range_text varchar
+  tips text[]
+  sort_order int [default: 100]
+  is_active boolean [default: true]
+  created_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table travel_gateway_steps {
+  gateway_id objectid [not null]
+  position int [not null]
+  mode gateway_mode [default: 'Other']
+  from_name varchar [not null]
+  to_name varchar [not null]
+  duration_text varchar
+  fare_text varchar
+  note varchar
+  Note: '(embedded) travelgateways.steps[] - at least one'
+  indexes { (gateway_id, position) [pk] }
+}
+
+Table emergency_contacts {
+  id objectid [pk]
+  name varchar [not null]
+  category varchar [default: 'Other', note: 'National Hotline, Disaster Response, Coast Guard, Police, Fire, Hospital, Tourism Office, Other']
+  phone varchar [note: 'empty = placeholder, no call button']
+  municipality varchar
+  description varchar
+  sort_order int [default: 100]
+  is_active boolean [default: true]
+  created_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table faq_items {
+  id objectid [pk]
+  question varchar [not null]
+  answer text [not null]
+  category varchar [default: 'General']
+  sort_order int [default: 100]
+  is_active boolean [default: true]
+  created_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table content_pages {
+  id objectid [pk]
+  slug varchar [not null, unique, note: 'privacy, terms, about, credits, contact']
+  title varchar [not null]
+  body text
+  meta json [note: 'contact: email, phone, address, officeHours, websiteUrl, facebookUrl | about: shareText, appStoreUrl, playStoreUrl']
+  is_published boolean [default: true]
+  updated_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table events {
+  id objectid [pk]
+  title varchar [not null]
+  description varchar
+  category event_category [not null, default: 'Other']
+  start_date datetime [not null]
+  end_date datetime [note: 'not before start_date']
+  location varchar
+  image_url varchar
+  is_active boolean [default: true]
+  created_by objectid
+  created_at datetime
+  updated_at datetime
+}
+
+Table issue_reports {
+  id objectid [pk]
+  user_id objectid [not null]
+  reporter_name varchar [note: 'snapshot']
+  reporter_email varchar [note: 'snapshot']
+  target_type issue_target [default: 'other']
+  target_id objectid [note: 'polymorphic: depends on target_type']
+  target_label varchar
+  message varchar [not null, note: '10-1000 chars']
+  status issue_status [default: 'open']
+  admin_note varchar
+  resolved_by objectid
+  resolved_at datetime
+  created_at datetime
+  updated_at datetime
+}
+
+Table notifications {
+  id objectid [pk]
+  recipient_id objectid [not null]
+  type varchar [not null, note: 'submission_created, submission_edit_proposed, submission_resubmitted, approval_needs_attention, submission_approved, submission_rejected, destination_assigned, destination_revoked, account_suspended, account_reactivated, destination_updated, destination_published, destination_archived, destination_deleted, review_reply, advisory_favorite, route_available']
+  category varchar [not null, note: 'submission, assignment, account, destination, review, advisory, route']
+  title varchar [not null]
+  message varchar [not null]
+  entity_type varchar [note: 'destination_submission, destination, user, review']
+  entity_id objectid [note: 'polymorphic']
+  read_at datetime
+  dedupe_key varchar [not null, note: 'idempotency; unique per recipient']
+  created_at datetime [note: 'no updatedAt']
+  indexes { (recipient_id, dedupe_key) [unique] }
+}
+
+// ───────────────────────────── Logs ─────────────────────────────
+
+Table audit_logs {
+  id objectid [pk]
+  actor_id objectid [not null]
+  actor_name varchar [not null]
+  action varchar [not null, note: 'e.g. created_destination, edited_destination, published_advisory, modified_sea_lane, modified_algorithm_parameters, approved_destination_submission, ... (about 60 values)']
+  entity_type varchar [not null, note: 'destination, provider, route, schedule, advisory, field_survey, settings, user, destination_submission, starting_point, review, event, emergency_contact, faq, content_page, issue_report, travel_gateway, network_leg, network_junction']
+  entity_id objectid [not null, note: 'polymorphic, depends on entity_type']
+  entity_label varchar
+  previous_value json
+  new_value json
+  ip_address varchar
+  timestamp datetime
+  Note: 'Immutable: no updatedAt'
+}
+
+Table route_queries {
+  id objectid [pk]
+  destination_id objectid
+  destination_name varchar
+  origin_name varchar [note: 'resolved name only; no GPS position stored']
+  travel_date datetime
+  transport_type query_transport_type [not null]
+  user_id objectid [note: 'null for guests']
+  created_at datetime [note: 'no updatedAt']
+}
+
+// ───────────────────────────── Relationships (by _id) ─────────────────────────────
+
+Ref: user_saved_destinations.user_id > users.id
+Ref: user_saved_destinations.destination_id > destinations.id
+Ref: users.assigned_destination_id - destinations.id
+Ref: users.verified_by_admin_id > users.id
+
+Ref: destination_other_fees.destination_id > destinations.id
+Ref: destination_packages.destination_id > destinations.id
+Ref: destination_gallery.destination_id > destinations.id
+Ref: destinations.verification_field_survey_id > field_surveys.id
+
+Ref: destination_submissions.destination_id > destinations.id
+Ref: destination_submissions.submitted_by > users.id
+Ref: destination_submissions.reviewed_by > users.id
+
+Ref: field_surveys.destination_id > destinations.id
+Ref: field_survey_photos.field_survey_id > field_surveys.id
+
+Ref: reviews.destination_id > destinations.id
+Ref: reviews.user_id > users.id
+Ref: reviews.owner_reply_by > users.id
+
+Ref: routes.destination_id > destinations.id
+Ref: route_steps.route_id > routes.id
+Ref: route_steps.provider_id > transport_providers.id
+Ref: route_steps.schedule_id > transport_schedules.id
+Ref: route_active_advisories.route_id > routes.id
+Ref: route_active_advisories.advisory_id > advisories.id
+
+Ref: provider_supported_routes.provider_id > transport_providers.id
+Ref: provider_supported_routes.route_id > routes.id
+Ref: transport_providers.added_by > users.id
+
+Ref: transport_schedules.provider_id > transport_providers.id
+Ref: transport_schedules.route_id > routes.id
+
+Ref: advisory_affected_destinations.advisory_id > advisories.id
+Ref: advisory_affected_destinations.destination_id > destinations.id
+Ref: advisory_affected_routes.advisory_id > advisories.id
+Ref: advisory_affected_routes.route_id > routes.id
+Ref: advisories.created_by > users.id
+
+Ref: travel_gateway_steps.gateway_id > travel_gateways.id
+Ref: travel_gateways.created_by > users.id
+
+Ref: sea_lanes.last_modified_by > users.id
+Ref: network_legs.last_modified_by > users.id
+Ref: network_junctions.last_modified_by > users.id
+Ref: algorithm_parameters.last_modified_by > users.id
+Ref: recommendation_settings.last_modified_by > users.id
+Ref: emergency_contacts.created_by > users.id
+Ref: faq_items.created_by > users.id
+Ref: content_pages.updated_by > users.id
+Ref: events.created_by > users.id
+
+Ref: issue_reports.user_id > users.id
+Ref: issue_reports.resolved_by > users.id
+Ref: notifications.recipient_id > users.id
+Ref: audit_logs.actor_id > users.id
+Ref: route_queries.destination_id > destinations.id
+Ref: route_queries.user_id > users.id
+
+// ───────────────────────────── Soft references (by NAME, not _id) ─────────────────────────────
+// Only starting_points.name is unique, so these can be drawn; the others are listed in notes above.
+Ref: routes.origin_name > starting_points.name [note: 'matched by name, case-insensitive; also matches the municipality name']
+Ref: travel_gateways.arrival_starting_point > starting_points.name
+Ref: sea_lanes.from_name > starting_points.name
