@@ -308,108 +308,187 @@ void main() {
 
     final results = <String>[];
 
-    // The map is opened once for every case with a position, and the fake GPS moves between cases (like a tourist on
-    // the move). Rebuilding the map per case is not possible: closing it crashes (MapLibre controller disposed twice,
-    // then the pulse animation keeps running — see the report). Location off needs its own map, so it runs last.
-    final gps = FakeLocationSource(naval.position.latitude, naval.position.longitude);
-    Future<bool> openMap(LocationSource source, _Case first) async {
+    // Every Flutter error during a case is recorded and fails the case (the close/reopen case checks only this).
+    final errors = <String>[];
+    final originalOnError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      errors.add(details.exceptionAsString().split('\n').first);
+      originalOnError?.call(details);
+    };
+
+    /// Opens a fresh map at [source]'s position (a new map for every case, as a tourist opening the Map screen).
+    Future<MapRoutesTestHook?> openMap(LocationSource source, {String? waitFor, bool needsPosition = true, String? startNavigationTo}) async {
       LocationService.testSource = source;
-      await tester.pumpWidget(_appWith(MapPreviewScreen(key: UniqueKey()), notifiers));
-      return _pumpUntil(
+      await tester.pumpWidget(_appWith(MapPreviewScreen(key: UniqueKey(), initialDestinationId: startNavigationTo), notifiers));
+      final ok = await _pumpUntil(
         tester,
         () {
           final h = MapPreviewScreen.debugHook;
-          // Waits for every pin icon too: selecting while pins are still loading crashes the screen (see the report).
-          return h != null && h.mapReady && h.markersReady && h.selectableIds.contains(first.destination.id) &&
-              (first.locationOff || h.hasPosition);
+          return h != null && h.mapReady && (waitFor == null || h.selectableIds.contains(waitFor)) &&
+              (!needsPosition || h.hasPosition);
         },
         const Duration(seconds: 90),
       );
+      return ok ? MapPreviewScreen.debugHook : null;
     }
 
-    Future<void> runCase(_Case c, TransportMode mode, bool mapReady) async {
-      final label = '${c.name}-${mode.name}';
+    Future<void> closeMap() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 3)); // anything still running after the map is gone shows up now
+    }
+
+    /// Selects [id] (the pin tap + "Show route") and waits for the route. [during] runs while it is still loading.
+    Future<String?> selectAndWait(MapRoutesTestHook hook, String id, TransportMode mode, {Future<void> Function()? during}) async {
+      try {
+        final selected = hook.select(id, mode);
+        if (during != null) {
+          await tester.pump(const Duration(milliseconds: 300));
+          await during();
+        }
+        await _pumpUntil(tester, () => hook.routeDrawn && !hook.drawing, routeTimeout);
+        if (!await selected.timeout(const Duration(seconds: 20))) return '$id is not selectable on the map';
+      } catch (e) {
+        return 'selecting or drawing did not finish within ${routeTimeout.inSeconds + 20} s ($e)';
+      }
+      await tester.pump(const Duration(seconds: 2));
+      return null;
+    }
+
+    /// Runs [body] up to twice (OSRM can be slow), records the result line and a screenshot.
+    Future<void> record(String name, TransportMode? mode, Future<({_Outcome outcome, String source})> Function() body) async {
+      final label = mode == null ? name : '$name-${mode.name}';
       _Outcome? outcome;
-      String source = '-';
+      var source = '-';
       for (var attempt = 1; attempt <= 2 && (outcome == null || outcome.status != 'PASS'); attempt++) {
-        final hook = MapPreviewScreen.debugHook;
-        if (!mapReady || hook == null) {
-          outcome = _Outcome('FAIL', 'map not ready (pins or position never loaded)');
-          break;
-        }
-        if (!c.locationOff) {
-          gps.moveTo(c.origin!.position.latitude, c.origin!.position.longitude);
-          await _pumpUntil(tester, () => hook.hasPosition, const Duration(seconds: 10));
-          await tester.pump(const Duration(seconds: 1));
-        }
-        bool found;
-        try {
-          // Bring the pin on screen first, as a tourist pans before tapping: selecting an off-screen pin closes the
-          // selection before any route is drawn (see the report).
-          hook.clear();
-          await tester.pump(const Duration(milliseconds: 500));
-          await hook.showOnScreen(c.destination.id).timeout(const Duration(seconds: 15));
-          await tester.pump(const Duration(seconds: 2));
-          final selected = hook.select(c.destination.id, mode);
-          await _pumpUntil(tester, () => hook.routeDrawn && !hook.drawing, routeTimeout);
-          found = await selected.timeout(const Duration(seconds: 20));
-        } catch (e) {
-          outcome = _Outcome('FAIL', 'selecting or drawing did not finish within ${routeTimeout.inSeconds + 20} s ($e)');
-          if (attempt == 1) debugPrint('E2E-RETRY|$label|${outcome.detail}');
-          continue;
-        }
-        if (!found) {
-          outcome = _Outcome('FAIL', '${c.destination.name} is not selectable on the map');
-          break;
-        }
-        await tester.pump(const Duration(seconds: 2));
-        final segs = hook.route;
-        source = hook.routeSource ?? '-';
-        final check = _check(c, segs);
-        final drawn = segs == null ? 'none' : _segSummary(segs);
-        if (check.problem == null) {
-          outcome = _Outcome('PASS', drawn);
-        } else if (check.straight && !await _osrmReachable(dio)) {
-          outcome = _Outcome('OSRM', '${check.problem} (OSRM unreachable) · $drawn');
-        } else {
-          outcome = _Outcome('FAIL', '${check.problem} · $drawn');
+        errors.clear();
+        final r = await body();
+        outcome = r.outcome;
+        source = r.source;
+        if (errors.isNotEmpty) {
+          outcome = _Outcome('FAIL', '${errors.length} Flutter error(s), first: ${errors.first} · ${outcome.detail}');
         }
         if (outcome.status != 'PASS' && attempt == 1) debugPrint('E2E-RETRY|$label|${outcome.detail}');
       }
-
-      // Screenshot: from the Flutter surface; when the map comes out black, the run script takes a real one.
       try {
         final png = await binding.takeScreenshot(label).timeout(const Duration(seconds: 20));
         if (await _mapLooksBlack(png)) {
           debugPrint('SHOT:$label');
           await tester.pump(const Duration(seconds: 3));
         }
-      } catch (e) {
+      } catch (_) {
         debugPrint('SHOT:$label');
         await tester.pump(const Duration(seconds: 3));
       }
-
-      final line = 'E2E|${c.name}|${mode.name}|${outcome!.status}|${outcome.detail}|$source';
+      final line = 'E2E|$name|${mode?.name ?? '-'}|${outcome!.status}|${outcome.detail}|$source';
       results.add(line);
       debugPrint(line);
     }
 
-    final withPosition = cases.where((c) => !c.locationOff).toList();
-    final ready = await openMap(gps, withPosition.first);
+    /// Checks the drawn route against [c]; OSRM-only failures are reported separately.
+    Future<({_Outcome outcome, String source})> judge(_Case c, MapRoutesTestHook hook, {String? problem}) async {
+      final source = hook.routeSource ?? '-';
+      if (problem != null) return (outcome: _Outcome('FAIL', problem), source: source);
+      final segs = hook.route;
+      final check = _check(c, segs);
+      final drawn = segs == null ? 'none' : _segSummary(segs);
+      if (check.problem == null) return (outcome: _Outcome('PASS', drawn), source: source);
+      if (check.straight && !await _osrmReachable(dio)) {
+        return (outcome: _Outcome('OSRM', '${check.problem} (OSRM unreachable) · $drawn'), source: source);
+      }
+      return (outcome: _Outcome('FAIL', '${check.problem} · $drawn'), source: source);
+    }
+
+    LocationSource at(_Place p) => FakeLocationSource(p.position.latitude, p.position.longitude);
+    final notReady = (outcome: _Outcome('FAIL', 'map not ready (destinations or position never loaded)'), source: '-');
+
+    // ── 1. Every route case, on a fresh map, Personal then Commute ─────────────
     for (final mode in [TransportMode.personal, TransportMode.commute]) {
-      for (final c in withPosition) {
-        await runCase(c, mode, ready);
+      for (final c in cases) {
+        await record(c.name, mode, () async {
+          final hook = await openMap(c.locationOff ? FakeLocationSource.off() : at(c.origin!),
+              waitFor: c.destination.id, needsPosition: !c.locationOff);
+          if (hook == null) return notReady;
+          return judge(c, hook, problem: await selectAndWait(hook, c.destination.id, mode));
+        });
       }
     }
-    for (final c in cases.where((c) => c.locationOff)) {
-      final offReady = await openMap(FakeLocationSource.off(), c);
-      for (final mode in [TransportMode.personal, TransportMode.commute]) {
-        await runCase(c, mode, offReady);
-      }
+
+    final higatanganCase = cases.firstWhere((c) => c.name == 'higatangan');
+    final sambawanCase = cases.firstWhere((c) => c.name == 'sambawan');
+    final agtaCase = cases.firstWhere((c) => c.name == 'agta');
+    final stayCase = cases.firstWhere((c) => c.name.startsWith('stay-'));
+
+    // ── 2. B-37: Higatangan right after another route's flythrough left the camera far away ─────────────
+    for (final mode in [TransportMode.personal, TransportMode.commute]) {
+      await record('after-flythrough-higatangan', mode, () async {
+        final hook = await openMap(at(naval), waitFor: higatangan.id);
+        if (hook == null) return notReady;
+        final first = await selectAndWait(hook, stayCase.destination.id, mode);
+        if (first != null) return (outcome: _Outcome('FAIL', 'first route (${stayCase.destination.name}): $first'), source: '-');
+        return judge(higatanganCase, hook, problem: await selectAndWait(hook, higatangan.id, mode));
+      });
     }
+
+    // ── 3. B-37: pan the camera away while the route is still loading ─────────────
+    for (final mode in [TransportMode.personal, TransportMode.commute]) {
+      await record('pan-away-while-loading-agta', mode, () async {
+        final hook = await openMap(at(naval), waitFor: agta.id);
+        if (hook == null) return notReady;
+        return judge(agtaCase, hook, problem: await selectAndWait(hook, agta.id, mode, during: hook.panAway));
+      });
+    }
+
+    // ── 4. B-37: Start Navigation from Plan trip (Personal) to a destination outside the opening view ─────────────
+    await record('start-navigation-sambawan', TransportMode.personal, () async {
+      final hook = await openMap(at(kawayan), startNavigationTo: sambawan.id);
+      if (hook == null) return notReady;
+      final drawn = await _pumpUntil(tester, () => hook.routeDrawn && !hook.drawing && hook.route != null, routeTimeout);
+      await tester.pump(const Duration(seconds: 3));
+      if (!drawn) return judge(sambawanCase, hook, problem: 'Start Navigation drew no route');
+      final judged = await judge(sambawanCase, hook);
+      if (judged.outcome.status != 'PASS') return judged;
+      if (!await hook.showsWholeRoute()) {
+        return (outcome: _Outcome('FAIL', 'the camera does not show the whole route · ${judged.outcome.detail}'), source: judged.source);
+      }
+      if (!hook.cardVisible) {
+        return (outcome: _Outcome('FAIL', 'route drawn but the card is not shown · ${judged.outcome.detail}'), source: judged.source);
+      }
+      return (outcome: _Outcome('PASS', 'camera fits the route, card shown · ${judged.outcome.detail}'), source: judged.source);
+    });
+
+    // ── 5. Back with a destination selected deselects it and removes the route (the map stays open) ─────────────
+    await record('back-deselects', TransportMode.personal, () async {
+      final hook = await openMap(at(naval), waitFor: agta.id);
+      if (hook == null) return notReady;
+      final problem = await selectAndWait(hook, agta.id, TransportMode.personal);
+      if (problem != null) return (outcome: _Outcome('FAIL', problem), source: '-');
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      if (MapPreviewScreen.debugHook == null) return (outcome: _Outcome('FAIL', 'back left the map instead of deselecting'), source: '-');
+      if (hook.selectedId != null || hook.route != null) {
+        return (outcome: _Outcome('FAIL', 'back did not deselect (selected: ${hook.selectedId})'), source: '-');
+      }
+      return (outcome: _Outcome('PASS', 'deselected, route removed, map still open'), source: '-');
+    });
+
+    // ── 6. Open the map, select, close it, reopen it: no errors (B-36) ─────────────
+    await record('close-and-reopen', TransportMode.personal, () async {
+      final hook = await openMap(at(naval), waitFor: agta.id);
+      if (hook == null) return notReady;
+      final problem = await selectAndWait(hook, agta.id, TransportMode.personal);
+      if (problem != null) return (outcome: _Outcome('FAIL', problem), source: '-');
+      await closeMap();
+      final again = await openMap(at(naval), waitFor: agta.id);
+      if (again == null) return (outcome: _Outcome('FAIL', 'the map did not open again'), source: '-');
+      await tester.pump(const Duration(seconds: 3));
+      return (outcome: _Outcome('PASS', 'closed and reopened'), source: '-');
+    });
+
+    await closeMap();
     LocationService.testSource = null;
+    FlutterError.onError = originalOnError;
 
     final failed = results.where((r) => !r.contains('|PASS|')).toList();
     expect(failed, isEmpty, reason: failed.join('\n'));
-  }, timeout: const Timeout(Duration(minutes: 45)));
+  }, timeout: const Timeout(Duration(minutes: 60)));
 }
