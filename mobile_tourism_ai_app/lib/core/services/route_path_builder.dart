@@ -44,6 +44,7 @@ class RoutePlan {
     this.boardingPoint,
     this.canSwitchBoarding = false,
     this.startingPointName,
+    this.departurePort,
   });
   final List<LatLng>       points;
   final List<RouteSegment> segs;
@@ -66,6 +67,9 @@ class RoutePlan {
   /// point that choice would use.
   final bool canSwitchBoarding;
   final String? startingPointName;
+
+  /// The port the first boat leaves from, on a route that crosses the sea (null on land-only routes).
+  final String? departurePort;
 
   bool get hasSea => segs.any((s) => s.isSea);
 
@@ -117,6 +121,7 @@ class RoutePlan {
       boardingPoint: boardingPoint,
       canSwitchBoarding: canSwitchBoarding,
       startingPointName: startingPointName,
+      departurePort: departurePort,
     );
   }
 
@@ -199,6 +204,7 @@ class RoutePathBuilder {
 
       var cursorMunicipality = originMunicipality;
       var seaStarted = false;
+      String? departurePort;
       for (final step in steps) {
         final isSea = _seaModes.contains(step.type);
         final customPts = (step.customPolylineCoordinates?.length ?? 0) >= 2
@@ -226,6 +232,7 @@ class RoutePathBuilder {
         if (to == null) continue;
         if (isSea) {
           seaStarted = true;
+          departurePort ??= step.origin;
           addLeg(customPts ?? sharedLane ?? [points.last, to], true);
         } else {
           addLeg(customPts ?? await road(points.last, to), false);
@@ -245,7 +252,7 @@ class RoutePathBuilder {
       } else {
         addLeg([points.last, destinationPosition], segs.last.isSea);
       }
-      return RoutePlan(points, segs);
+      return RoutePlan(points, segs, departurePort: departurePort);
     } catch (e, st) {
       debugPrint('[RoutePathBuilder] build failed: $e\n$st');
       return null;
@@ -309,7 +316,7 @@ class RoutePathBuilder {
       } else {
         addLeg([points.last, destinationPosition], true);
       }
-      return RoutePlan(points, segs);
+      return RoutePlan(points, segs, departurePort: crossing.first.from);
     } catch (e, st) {
       debugPrint('[RoutePathBuilder] personal crossing failed: $e\n$st');
       return null;

@@ -1474,7 +1474,11 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     if (!mounted) return;
     String distance(double m) => m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
     final String text;
-    if (plan.boarding == BoardingKind.roadside) {
+    // Never a "null" in the message: a route without a named starting point says "the starting point".
+    final startAt = plan.approachTo ?? 'the starting point';
+    if (plan.departurePort != null) {
+      text = 'Go to ${plan.departurePort} (solid line), then take the boat to $destinationName (dashed line).';
+    } else if (plan.boarding == BoardingKind.roadside) {
       final where = plan.boardingPlace != null ? 'at ${plan.boardingPlace}' : 'at the marked spot';
       final spot = plan.boardingPlace != null
           ? '${plan.boardingPlace} is the known place nearest to the main road close to you'
@@ -1483,12 +1487,12 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           '$destinationName will pass.\n$spot — it is not a surveyed stop. Choose a safe place close to it:\n'
           '${OfflineStartingPointSuggester.roadsideTips.map((t) => '• $t').join('\n')}';
     } else if (plan.approachMeters <= 0) {
-      text = 'You are at ${plan.approachTo}. The coloured route is the trip from here.';
+      text = 'You are at $startAt. The coloured route is the trip from here.';
     } else if (plan.approachMeters > 8000) {
       text = 'You are ${(plan.approachMeters / 1000).toStringAsFixed(0)} km from Biliran. The dashed line points to the '
-          'nearest starting point, ${plan.approachTo}; the coloured route is the trip from there.';
+          'nearest starting point, $startAt; the coloured route is the trip from there.';
     } else {
-      text = 'Start at ${plan.approachTo}, ${distance(plan.approachMeters)} away. The dashed line is the way there; '
+      text = 'Start at $startAt, ${distance(plan.approachMeters)} away. The dashed line is the way there; '
           'the coloured route is the trip.';
     }
     ScaffoldMessenger.of(context)

@@ -46,6 +46,7 @@ void main() {
     expect(plan.points.contains(port), isTrue); // and it lands on the port before the sea starts
     expect(plan.points.contains(mabini), isTrue);
     expect(plan.points.last, island);
+    expect(plan.departurePort, 'Naval Port'); // the boarding message names the port, never "null" (B-39)
   });
 
   test('a port that is not on the map gives no plan, so the caller falls back instead of guessing', () async {
