@@ -620,11 +620,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     )..repeat(reverse: true);
 
     // Drive sea glow alpha from pulse controller
-    _pulseController.addListener(() {
-      if (mounted && _currentRoutePoints.isNotEmpty) {
-        setState(() => _seaGlowAlpha = _pulseController.value);
-      }
-    });
+    _pulseController.addListener(_onPulse);
 
     _waveController = AnimationController(
       vsync:    this,
@@ -1053,14 +1049,26 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     }
   }
 
+  /// Sea-glow pulse. Never touches a screen that is going away.
+  void _onPulse() {
+    if (!mounted || _currentRoutePoints.isEmpty) return;
+    setState(() => _seaGlowAlpha = _pulseController.value);
+  }
+
   @override
   void dispose() {
     if (kDebugMode && MapPreviewScreen.debugHook?._state == this) MapPreviewScreen.debugHook = null;
-    _positionStreamSub?.cancel();
-    _mapController?.dispose();
-    _panelController.dispose();
-    _pulseController.dispose();
+    // Everything that can call setState stops first: the animations and the GPS stream.
+    _pulseController
+      ..removeListener(_onPulse)
+      ..dispose();
     _waveController.dispose();
+    _panelController.dispose();
+    _positionStreamSub?.cancel();
+    _positionStreamSub = null;
+    // The MapLibreMap widget owns its controller and disposes it when it is removed; disposing it here as well threw
+    // "used after being disposed" and cut this method short (B-36). Only the reference is dropped.
+    _mapController = null;
     super.dispose();
   }
 
