@@ -344,6 +344,12 @@ void main() {
         }
         bool found;
         try {
+          // Bring the pin on screen first, as a tourist pans before tapping: selecting an off-screen pin closes the
+          // selection before any route is drawn (see the report).
+          hook.clear();
+          await tester.pump(const Duration(milliseconds: 500));
+          await hook.showOnScreen(c.destination.id).timeout(const Duration(seconds: 15));
+          await tester.pump(const Duration(seconds: 2));
           final selected = hook.select(c.destination.id, mode);
           await _pumpUntil(tester, () => hook.routeDrawn && !hook.drawing, routeTimeout);
           found = await selected.timeout(const Duration(seconds: 20));
