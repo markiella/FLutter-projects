@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ISLANDS } = require('../constants/islands');
 
 // Same shape/validator as Destination.js's geoJsonPointSchema (each model in this project defines its own
 // copy of this sub-schema rather than sharing one — see FieldSurvey.js's `gps` field for precedent).
@@ -53,6 +54,9 @@ const startingPointSchema = new mongoose.Schema({
     type: geoJsonPointSchema,
     default: null,
   },
+  // The island the point stands on (src/constants/islands.js). Empty until set: readers fall back to
+  // islandFor(coordinates, municipality).
+  island: { type: String, enum: ISLANDS, default: undefined },
   description: { type: String, default: '' },
   status: {
     type: String,

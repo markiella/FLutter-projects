@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { LISTING_TYPES, CATEGORY_BY_LISTING_TYPE, ALL_CATEGORIES } = require('../constants/destinationCategories');
+const { ISLANDS } = require('../constants/islands');
 
 // ─── Sub-schemas ─────────────────────────────────────────────────────────────
 
@@ -135,7 +136,11 @@ const destinationSchema = new mongoose.Schema({
     required: true,
   },
 
-  fees: { type: feesSchema, default: () => ({}) },
+  // The island the place stands on (src/constants/islands.js). A boat is needed only between two islands.
+  // Empty until set: readers fall back to islandFor(coordinates, municipality).
+  island: { type: String, enum: ISLANDS, default: undefined },
+
+  fees:{ type: feesSchema, default: () => ({}) },
   travelInfo: { type: travelInfoSchema, default: () => ({}) },
   content: { type: contentSchema, default: () => ({}) },
   packages: { type: [packageSchema], default: [] },
