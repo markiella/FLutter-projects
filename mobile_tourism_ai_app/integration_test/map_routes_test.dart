@@ -307,71 +307,103 @@ void main() {
     if (defaultTargetPlatform == TargetPlatform.android) await binding.convertFlutterSurfaceToImage();
 
     final results = <String>[];
-    for (final mode in [TransportMode.personal, TransportMode.commute]) {
-      for (final c in cases) {
-        final label = '${c.name}-${mode.name}';
-        _Outcome? outcome;
-        String source = '-';
-        for (var attempt = 1; attempt <= 2 && (outcome == null || outcome.status != 'PASS'); attempt++) {
-          LocationService.testSource =
-              c.locationOff ? FakeLocationSource.off() : FakeLocationSource(c.origin!.position.latitude, c.origin!.position.longitude);
-          await tester.pumpWidget(_appWith(MapPreviewScreen(key: UniqueKey()), notifiers));
-          final ready = await _pumpUntil(
-            tester,
-            () {
-              final h = MapPreviewScreen.debugHook;
-              // Waits for every pin icon too: selecting while pins are still loading crashes the screen (see the report).
-              return h != null && h.mapReady && h.markersReady && h.selectableIds.contains(c.destination.id) &&
-                  (c.locationOff || h.hasPosition);
-            },
-            const Duration(seconds: 60),
-          );
-          final hook = MapPreviewScreen.debugHook;
-          if (!ready || hook == null) {
-            outcome = _Outcome('FAIL', 'map not ready or ${c.destination.name} not selectable on the map');
-            continue;
-          }
+
+    // The map is opened once for every case with a position, and the fake GPS moves between cases (like a tourist on
+    // the move). Rebuilding the map per case is not possible: closing it crashes (MapLibre controller disposed twice,
+    // then the pulse animation keeps running — see the report). Location off needs its own map, so it runs last.
+    final gps = FakeLocationSource(naval.position.latitude, naval.position.longitude);
+    Future<bool> openMap(LocationSource source, _Case first) async {
+      LocationService.testSource = source;
+      await tester.pumpWidget(_appWith(MapPreviewScreen(key: UniqueKey()), notifiers));
+      return _pumpUntil(
+        tester,
+        () {
+          final h = MapPreviewScreen.debugHook;
+          // Waits for every pin icon too: selecting while pins are still loading crashes the screen (see the report).
+          return h != null && h.mapReady && h.markersReady && h.selectableIds.contains(first.destination.id) &&
+              (first.locationOff || h.hasPosition);
+        },
+        const Duration(seconds: 90),
+      );
+    }
+
+    Future<void> runCase(_Case c, TransportMode mode, bool mapReady) async {
+      final label = '${c.name}-${mode.name}';
+      _Outcome? outcome;
+      String source = '-';
+      for (var attempt = 1; attempt <= 2 && (outcome == null || outcome.status != 'PASS'); attempt++) {
+        final hook = MapPreviewScreen.debugHook;
+        if (!mapReady || hook == null) {
+          outcome = _Outcome('FAIL', 'map not ready (pins or position never loaded)');
+          break;
+        }
+        if (!c.locationOff) {
+          gps.moveTo(c.origin!.position.latitude, c.origin!.position.longitude);
+          await _pumpUntil(tester, () => hook.hasPosition, const Duration(seconds: 10));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        bool found;
+        try {
           final selected = hook.select(c.destination.id, mode);
           await _pumpUntil(tester, () => hook.routeDrawn && !hook.drawing, routeTimeout);
-          if (!await selected) {
-            outcome = _Outcome('FAIL', 'select() could not find ${c.destination.id}');
-            continue;
-          }
-          await tester.pump(const Duration(seconds: 2));
-          final segs = hook.route;
-          source = hook.routeSource ?? '-';
-          final check = _check(c, segs);
-          final drawn = segs == null ? 'none' : _segSummary(segs);
-          if (check.problem == null) {
-            outcome = _Outcome('PASS', drawn);
-          } else if (check.straight && !await _osrmReachable(dio)) {
-            outcome = _Outcome('OSRM', '${check.problem} (OSRM unreachable) · $drawn');
-          } else {
-            outcome = _Outcome('FAIL', '${check.problem} · $drawn');
-          }
-          if (outcome.status != 'PASS' && attempt == 1) debugPrint('E2E-RETRY|$label|${outcome.detail}');
-        }
-
-        // Screenshot: from the Flutter surface; when the map comes out black, the run script takes a real one.
-        try {
-          final png = await binding.takeScreenshot(label);
-          if (await _mapLooksBlack(png)) {
-            debugPrint('SHOT:$label');
-            await tester.pump(const Duration(seconds: 3));
-          }
+          found = await selected.timeout(const Duration(seconds: 20));
         } catch (e) {
+          outcome = _Outcome('FAIL', 'selecting or drawing did not finish within ${routeTimeout.inSeconds + 20} s ($e)');
+          if (attempt == 1) debugPrint('E2E-RETRY|$label|${outcome.detail}');
+          continue;
+        }
+        if (!found) {
+          outcome = _Outcome('FAIL', '${c.destination.name} is not selectable on the map');
+          break;
+        }
+        await tester.pump(const Duration(seconds: 2));
+        final segs = hook.route;
+        source = hook.routeSource ?? '-';
+        final check = _check(c, segs);
+        final drawn = segs == null ? 'none' : _segSummary(segs);
+        if (check.problem == null) {
+          outcome = _Outcome('PASS', drawn);
+        } else if (check.straight && !await _osrmReachable(dio)) {
+          outcome = _Outcome('OSRM', '${check.problem} (OSRM unreachable) · $drawn');
+        } else {
+          outcome = _Outcome('FAIL', '${check.problem} · $drawn');
+        }
+        if (outcome.status != 'PASS' && attempt == 1) debugPrint('E2E-RETRY|$label|${outcome.detail}');
+      }
+
+      // Screenshot: from the Flutter surface; when the map comes out black, the run script takes a real one.
+      try {
+        final png = await binding.takeScreenshot(label).timeout(const Duration(seconds: 20));
+        if (await _mapLooksBlack(png)) {
           debugPrint('SHOT:$label');
           await tester.pump(const Duration(seconds: 3));
         }
+      } catch (e) {
+        debugPrint('SHOT:$label');
+        await tester.pump(const Duration(seconds: 3));
+      }
 
-        final line = 'E2E|${c.name}|${mode.name}|${outcome!.status}|${outcome.detail}|$source';
-        results.add(line);
-        debugPrint(line);
+      final line = 'E2E|${c.name}|${mode.name}|${outcome!.status}|${outcome.detail}|$source';
+      results.add(line);
+      debugPrint(line);
+    }
+
+    final withPosition = cases.where((c) => !c.locationOff).toList();
+    final ready = await openMap(gps, withPosition.first);
+    for (final mode in [TransportMode.personal, TransportMode.commute]) {
+      for (final c in withPosition) {
+        await runCase(c, mode, ready);
+      }
+    }
+    for (final c in cases.where((c) => c.locationOff)) {
+      final offReady = await openMap(FakeLocationSource.off(), c);
+      for (final mode in [TransportMode.personal, TransportMode.commute]) {
+        await runCase(c, mode, offReady);
       }
     }
     LocationService.testSource = null;
 
     final failed = results.where((r) => !r.contains('|PASS|')).toList();
     expect(failed, isEmpty, reason: failed.join('\n'));
-  });
+  }, timeout: const Timeout(Duration(minutes: 45)));
 }

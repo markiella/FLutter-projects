@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:mobile_tourism_ai_app/core/services/location_service.dart';
 
-/// A fixed GPS position (5 m accuracy, time = now), or location switched off ([FakeLocationSource.off]).
+/// A fake GPS (5 m accuracy, time = now). [moveTo] sends a new fix to the live position stream, like a tourist who
+/// moved; [FakeLocationSource.off] is location switched off.
 class FakeLocationSource implements LocationSource {
   FakeLocationSource(this.latitude, this.longitude) : enabled = true;
   FakeLocationSource.off()
@@ -11,9 +12,16 @@ class FakeLocationSource implements LocationSource {
         longitude = 0,
         enabled = false;
 
-  final double latitude;
-  final double longitude;
+  double latitude;
+  double longitude;
   final bool enabled;
+  final _moves = StreamController<Position>.broadcast();
+
+  void moveTo(double lat, double lng) {
+    latitude = lat;
+    longitude = lng;
+    _moves.add(_now());
+  }
 
   Position _now() => Position(
         latitude: latitude,
@@ -48,5 +56,5 @@ class FakeLocationSource implements LocationSource {
 
   @override
   Stream<Position> getPositionStream({required LocationSettings locationSettings}) =>
-      enabled ? Stream.value(_now()) : const Stream.empty();
+      enabled ? _moves.stream : const Stream.empty();
 }
