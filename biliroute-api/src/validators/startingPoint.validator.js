@@ -1,5 +1,6 @@
 const { body } = require('express-validator');
 const { BILIRAN_MUNICIPALITIES } = require('../constants/municipalities');
+const { ISLANDS } = require('../constants/islands');
 
 const TYPES = ['Main Terminal', 'Sub Terminal', 'Waiting Shed', 'Port'];
 
@@ -9,6 +10,7 @@ exports.createStartingPointValidation = [
     .isIn(BILIRAN_MUNICIPALITIES).withMessage(`Municipality must be one of: ${BILIRAN_MUNICIPALITIES.join(', ')}`),
   body('type').optional({ nullable: true }).isIn(TYPES)
     .withMessage(`type must be one of: ${TYPES.join(', ')}`),
+  body('island').optional({ nullable: true }).isIn(ISLANDS).withMessage(`island must be one of: ${ISLANDS.join(', ')}`),
   body('geoJson')
     .optional({ nullable: true })
     .custom((v) => {
@@ -32,6 +34,7 @@ exports.updateStartingPointValidation = [
     .isIn(BILIRAN_MUNICIPALITIES).withMessage(`Municipality must be one of: ${BILIRAN_MUNICIPALITIES.join(', ')}`),
   body('type').optional({ nullable: true }).isIn(TYPES)
     .withMessage(`type must be one of: ${TYPES.join(', ')}`),
+  body('island').optional({ nullable: true }).isIn(ISLANDS).withMessage(`island must be one of: ${ISLANDS.join(', ')}`),
   body('geoJson')
     .optional({ nullable: true })
     .custom((v) => {

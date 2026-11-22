@@ -189,6 +189,24 @@ async function dataHealth() {
     items: gaps.map((s) => s.name),
   }));
 
+  // 13. Records with no island: the app works it out from the coordinates, but the admin should confirm it
+  const noIsland = { $or: [{ island: { $exists: false } }, { island: null }, { island: '' }] };
+  const [islandlessDestinations, islandlessPoints] = await Promise.all([
+    Destination.find({ publicationStatus: 'published', ...noIsland }).select('name').lean(),
+    StartingPoint.find({ status: 'active', ...noIsland }).select('name').lean(),
+  ]);
+  checks.push(check({
+    id: 'no-island',
+    severity: 'medium',
+    title: 'Destinations and starting points with no island',
+    why: 'A boat is suggested only between two islands; without one the island is guessed from the map position.',
+    fix: { label: 'Destinations', path: '/destinations' },
+    items: [
+      ...islandlessDestinations.map((d) => `${d.name} (destination)`),
+      ...islandlessPoints.map((s) => `${s.name} (starting point)`),
+    ],
+  }));
+
   const attention = checks.filter((c) => c.status === 'attention');
   return {
     generatedAt: new Date().toISOString(),

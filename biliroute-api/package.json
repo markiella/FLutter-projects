@@ -11,7 +11,8 @@
     "import:real-locations": "node src/scripts/importRealLocations.js",
     "import:starting-points": "node src/scripts/importStartingPoints.js",
     "seed:support": "node src/scripts/seedSupportContent.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "check:sea": "node src/scripts/checkSeaCrossing.js"
   },
   "keywords": [
     "biliran",

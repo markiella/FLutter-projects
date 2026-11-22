@@ -50,8 +50,8 @@ describe('GET /destinations/:id/sea-crossing (F11 — Personal Transportation se
     expect(res.body.data.requiresSeaCrossing).toBe(false);
   });
 
-  test('a sea-crossing destination returns the boat leg fare/duration/port', async () => {
-    const dest = await createDestination();
+  test('an island destination (no origin given) returns the boat leg fare/duration/port', async () => {
+    const dest = await createDestination({ island: 'Higatangan' });
     await Route.create(makeRoute({
       destinationId: dest._id, destinationName: dest.name,
       routeType: 'Sea', hasSeaTravel: true,
@@ -72,7 +72,7 @@ describe('GET /destinations/:id/sea-crossing (F11 — Personal Transportation se
   });
 
   test('provider contact number is included only with recorded consent, same gating as findRankedRoutes', async () => {
-    const dest = await createDestination();
+    const dest = await createDestination({ island: 'Higatangan' });
     const provider = await TransportProvider.create({
       name: 'Boat Op', type: 'Boat', verificationStatus: 'verified',
       contactNumber: '09170000001', contactConsent: true,
@@ -88,8 +88,8 @@ describe('GET /destinations/:id/sea-crossing (F11 — Personal Transportation se
     expect(res.body.data.legs[0].providerContactNumber).toBe('09170000001');
   });
 
-  test('an inactive or unavailable sea route is never used', async () => {
-    const dest = await createDestination();
+  test('an inactive or unavailable sea route is never used for the legs', async () => {
+    const dest = await createDestination({ island: 'Higatangan' });
     await Route.create(makeRoute({
       destinationId: dest._id, destinationName: dest.name,
       routeType: 'Sea', hasSeaTravel: true, isAvailable: false,
@@ -97,6 +97,8 @@ describe('GET /destinations/:id/sea-crossing (F11 — Personal Transportation se
     }));
 
     const res = await request(app).get(`/api/v1/destinations/${dest._id}/sea-crossing`);
-    expect(res.body.data.requiresSeaCrossing).toBe(false);
+    expect(res.body.data.requiresSeaCrossing).toBe(true); // still an island
+    expect(res.body.data.legs).toEqual([]);
+    expect(res.body.data.portName).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 const { body } = require('express-validator');
 const { LISTING_TYPES, CATEGORY_BY_LISTING_TYPE, ALL_CATEGORIES } = require('../constants/destinationCategories');
+const { ISLANDS } = require('../constants/islands');
 
 const categoryMatchesListingType = (value, { req }) => {
   const listingType = req.body.listingType || 'Go';
@@ -19,6 +20,7 @@ exports.destinationValidation = [
     .isIn(ALL_CATEGORIES).withMessage('Invalid category')
     .custom(categoryMatchesListingType),
   body('location.municipality').notEmpty().withMessage('Municipality is required'),
+  body('island').optional({ nullable: true }).isIn(ISLANDS).withMessage(`island must be one of: ${ISLANDS.join(', ')}`),
   body('geoJson.coordinates')
     .isArray({ min: 2, max: 2 }).withMessage('geoJson.coordinates must be an array of 2 numbers [longitude, latitude]')
     .custom((coords) => {
@@ -51,6 +53,7 @@ exports.updateDestinationValidation = [
     .isIn(ALL_CATEGORIES).withMessage('Invalid category')
     .custom(categoryMatchesListingType),
   body('location.municipality').optional().notEmpty().withMessage('Municipality cannot be empty'),
+  body('island').optional({ nullable: true }).isIn(ISLANDS).withMessage(`island must be one of: ${ISLANDS.join(', ')}`),
   body('geoJson.coordinates')
     .optional()
     .isArray({ min: 2, max: 2 }).withMessage('geoJson.coordinates must be an array of 2 numbers [longitude, latitude]')

@@ -15,7 +15,7 @@ This file is separate from `AUDIT_REPORT.md`, which audited the thesis manuscrip
 | Critical | 0 | — |
 | High | 5 | Fake provider contacts shown to tourists, offline mock login, default seed passwords, unescaped search regex, renamed starting points orphan their routes |
 | Medium | 15 | Session desync, invalid dates crash ranking, schedule data gaps, missing cascades, unenforced email verification, no register rate limit, unvalidated profile fields, silent straight-line fallbacks, public OSRM limits, MongoDB without auth |
-| Low | 14 | Misleading messages, stale caches, dead code, minor exposure, data gaps |
+| Low | 15 | Misleading messages, stale caches, dead code, minor exposure, data gaps |
 
 Areas checked with no bug found: tourists cannot reach admin or stakeholder endpoints (every write route has
 `protect` + `restrictTo`, and router-level guards cover `/admin`, `/network` writes, `/field-surveys`,
@@ -62,6 +62,7 @@ their submit button while saving; the admin web handles 401 by ending the sessio
 | B-32 | mobile | `lib/core/router/app_router.dart:235`; `lib/features/itinerary/edit/edit_itinerary_screen.dart` | Edit itinerary is registered but nothing navigates to it, and its data is mocked. | Search for `AppRouter.editItinerary`: no callers. | Low | Remove the route and screen, or build it on real data. |
 | B-33 | mobile | `lib/features/map/map_preview_screen.dart:299` | The header comment says "PROTOTYPE: All data is static mock", but the screen uses live data; it misleads anyone maintaining the file. | Read the file header. | Low | Update the comment. |
 | B-34 | data (backend) | live database, sea lanes and network leg T01 | Sea-lane ends are 11–318 m from their port pins (Naval Port ≈ 300 m, Kawayan Port ≈ 270 m); the Mt. Camp Beben trail (T01, 1.67 km) is a straight draft line; "Maripipi Port → Sambawan Island" has no lane (its only route is inactive). | Open Higatangan or Sambawan on the map and zoom in at the pier: gap between line and pin. Open Mt. Camp Beben: straight walking line. | Low | Snap lane ends to the pins with the existing dry-run/undo script pattern; field-trace T01; trace or retire the Maripipi → Sambawan crossing. Add these checks to Data health. |
+| B-35 | data (backend) | live database, `routes` collection; reported by `npm run check:sea "Maripipi Port"` (`biliroute-api/src/scripts/checkSeaCrossing.js`) | From Maripipi there is no stored boat route to **Higatangan Island** or to **Chona's Apartment** (mainland). `GET /destinations/:id/sea-crossing` correctly answers `needsBoat: true` but has no boat legs (`portName: null`, `legs: []`), so the map has nothing to build the road → lane route from and falls back to the old straight dashed line. | Stand on Maripipi (or `?lat=11.7774&lng=124.3497`) and open Higatangan Island or Chona's Apartment on the Map: straight dashed line; the API returns `needsBoat: true` with empty `legs`. | Low | Add stored routes from Maripipi (e.g. Maripipi Port → Kawayan Port → Naval Port → Higatangan for Higatangan, and the usual Maripipi Port → Kawayan Port chain for Chona's Apartment) in the admin, or let the composer chain sea legs once Phase 4 is reviewed. Add a Data health check: island destinations unreachable by boat from some island. |
 
 ## Notes on the requested checks
 

@@ -51,3 +51,6 @@ biliroute-api/backups/answers-*.json
 
 # test coverage output
 coverage*/
+
+# Full database dumps (contain password hashes) - never commit
+biliroute-api/backups/full-*/
