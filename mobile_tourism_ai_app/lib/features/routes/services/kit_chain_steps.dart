@@ -166,7 +166,9 @@ class KitChainSteps {
     final seen = <String>{};
     final out = <RouteOption>[];
     for (final r in routes) {
-      final chained = apply(r, network, origin: origin, destination: destination);
+      // A route the server already priced and timed is its own chain (the server composes land trips from the
+      // same road network); re-chaining it here would drop its fares and times.
+      final chained = r.journey != null ? r : apply(r, network, origin: origin, destination: destination);
       final key = identical(chained, r)
           ? r.id
           : [for (final s in chained.segments) '${s.origin}>${s.destination}>${s.rawMode}'].join('|');

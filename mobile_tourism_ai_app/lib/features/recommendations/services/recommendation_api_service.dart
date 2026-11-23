@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/preferences/trip_options.dart';
 import '../../../data/transport/route_option.dart';
 
 /// RecommendationApiService
@@ -22,6 +23,8 @@ class RecommendationApiService {
         'originName': originName,
         'destinationId': destinationId,
         'preferenceProfile': preferenceProfile,
+        // Passengers, per head / per trip and departure: the server prices and times every journey.
+        ...TripOptions.instance.query,
       },
     );
 
@@ -54,6 +57,7 @@ class RecommendationApiService {
         'originName': originName,
         'destinationId': destinationId,
         if (travelDate != null) 'travelDate': travelDate.toIso8601String(),
+        ...TripOptions.instance.query,
       },
     );
     // The API client already unwraps the server's `{ success, count, data: [...] }` and hands back the list

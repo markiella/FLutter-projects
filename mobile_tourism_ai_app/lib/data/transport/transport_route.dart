@@ -277,12 +277,12 @@ class TransportRoute {
   /// The standing traveller tip for this step's mode (F12), or null when the mode has none.
   String? get tip => isRoadTransport ? TransportType.multicab.tip : type.tip;
 
-  /// "Fare varies" for a negotiated leg (e.g. habal-habal pakyaw), "Free" for a known ₱0 leg,
-  /// otherwise the fixed official amount. Never shows "₱0" for an unknown/negotiated fare.
+  /// "Negotiable" for a negotiated leg (e.g. habal-habal pakyaw), "Fare not yet available" when no fare is known,
+  /// otherwise the amount. Never "Free" and never ₱0.
   String get fareLabel {
-    if (fareIsNegotiable) return 'Fare varies';
-    if (officialFare == 0) return 'Free';
-    return '₱$officialFare';
+    if (fareIsNegotiable) return 'Negotiable';
+    if (officialFare <= 0) return 'Fare not yet available';
+    return '₱$officialFare.00';
   }
 
   String get durationLabel {

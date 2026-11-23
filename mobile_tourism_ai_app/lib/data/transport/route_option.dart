@@ -1,3 +1,4 @@
+import 'journey.dart';
 import 'transport_route.dart';
 
 // ── Route label / tag enums ────────────────────────────────────────────────────
@@ -58,6 +59,7 @@ class RouteOption {
     this.fareIsVariable = false,
     this.advisories = const [],
     this.composed = false,
+    this.journey,
   });
 
   final String           id;
@@ -91,6 +93,24 @@ class RouteOption {
   /// here at all — the backend already excludes any route affected by one before this point.
   final List<Map<String, dynamic>> advisories;
 
+  /// The server's journey for this route — rides with From/To, times, fare lines and the total for the chosen
+  /// passengers and fare basis. Null offline; use [journeyFor] to always get one.
+  final Journey? journey;
+
+  /// The server's journey, or one built on the phone from the steps (offline / older server).
+  Journey journeyFor({int passengers = 1, String basis = 'per_head', DateTime? departAt}) =>
+      journey ??
+      Journey.fromSteps(
+        originName: originName ?? (segments.isNotEmpty ? segments.first.origin : ''),
+        steps: [
+          for (final s in segments)
+            (from: s.origin, to: s.destination, mode: s.rawMode ?? s.type.label, minutes: s.durationMinutes, fare: s.officialFare, negotiable: s.fareIsNegotiable),
+        ],
+        passengers: passengers,
+        basis: basis,
+        departAt: departAt,
+      );
+
   /// The same route (id, label, ranking, advisories, notes…) with its steps and the totals that
   /// follow from them replaced — used to swap in the network chain without touching the ranking.
   RouteOption withSteps(
@@ -118,6 +138,7 @@ class RouteOption {
         fareIsVariable: fareIsVariable,
         advisories: advisories,
         composed: composed,
+        // Re-chained steps: the server's journey no longer matches them.
       );
 
   /// Factory constructor parsing backend Route document JSON.
@@ -161,6 +182,7 @@ class RouteOption {
               ?.whereType<Map<String, dynamic>>()
               .toList() ??
           const [],
+      journey: Journey.tryParse(json),
     );
   }
 
@@ -195,11 +217,9 @@ class RouteOption {
   int get transfers =>
       numberOfTransfers ?? (segments.isEmpty ? 0 : segments.length - 1);
 
-  String get totalFareLabel {
-    if (fareIsVariable) return 'Fare varies';
-    if (totalFare == 0) return 'Free';
-    return '₱$totalFare';
-  }
+  /// The trip total as the tourist reads it ("₱810.00", "≈ ₱810.00", "₱780.00 + Tricycle (negotiable)",
+  /// "Fare not yet available") — never "Free" or ₱0.
+  String get totalFareLabel => journeyFor().total.text;
 
   String get totalDurationLabel {
     final h = totalDurationMinutes ~/ 60;

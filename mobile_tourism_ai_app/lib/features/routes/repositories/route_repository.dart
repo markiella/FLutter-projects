@@ -4,6 +4,7 @@ import '../../../data/models/destination_model.dart';
 import '../../../data/transport/route_option.dart';
 import '../../../data/transport/transport_provider_model.dart';
 import '../../../data/transport/transport_schedule_model.dart';
+import '../../recommendations/services/recommendation_api_service.dart';
 import '../services/kit_chain_steps.dart';
 import '../services/route_api_service.dart';
 import '../services/transport_provider_api_service.dart';
@@ -54,10 +55,12 @@ class TouristRouteRepository extends ChangeNotifier {
     _clearError();
 
     try {
-      final remoteRoutes = await _routeApiService.getRoutesForDestination(
-        destinationId: destination.backendId ?? (throw ArgumentError('Destination has no backend id')),
-        originName: originName,
-      );
+      final destinationId = destination.backendId ?? (throw ArgumentError('Destination has no backend id'));
+      // With a starting point, the ranked journeys: the same rides, labels, fares and times as the itinerary
+      // (connecting ride from the point, per-ride fares for the chosen passengers, departure and arrival times).
+      final remoteRoutes = (originName != null && originName.isNotEmpty)
+          ? await RecommendationApiService().getRankedRoutes(originName: originName, destinationId: destinationId)
+          : await _routeApiService.getRoutesForDestination(destinationId: destinationId, originName: originName);
 
       if (remoteRoutes.isNotEmpty) {
         // Same chain as the result screen shows (starting point → main road → junction → spur),

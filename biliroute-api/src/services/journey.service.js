@@ -49,7 +49,8 @@ function displayName(ctx, name) {
 
 function positionOf(ctx, name) {
   const shown = displayName(ctx, name);
-  return ctx.pointPos.get(norm(shown)) || ctx.destPos.get(norm(shown)) || null;
+  const pin = ctx.graph.pins && ctx.graph.pins.get(norm(shown)); // network junctions too
+  return ctx.pointPos.get(norm(shown)) || ctx.destPos.get(norm(shown)) || (pin ? pin.position : null);
 }
 
 /** The road path between two stops on the network graph, or null. */
