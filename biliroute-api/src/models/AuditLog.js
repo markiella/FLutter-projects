@@ -74,13 +74,18 @@ const auditLogSchema = new mongoose.Schema({
       'edited_travel_gateway',
       'deleted_travel_gateway',
       'updated_issue_report',
+      'created_fare_rule',
+      'edited_fare_rule',
+      'deleted_fare_rule',
+      'imported_fare_rules',
     ],
   },
 
   entityType: {
     type: String,
     required: true,
-    enum: ['destination', 'provider', 'route', 'schedule', 'advisory', 'field_survey', 'settings', 'user', 'destination_submission', 'starting_point', 'review', 'event', 'emergency_contact', 'faq', 'content_page', 'issue_report', 'travel_gateway', 'network_leg', 'network_junction'],
+    enum: ['destination', 'provider', 'route', 'schedule', 'advisory', 'field_survey', 'settings', 'user', 'destination_submission', 'starting_point', 'review', 'event', 'emergency_contact', 'faq', 'content_page', 'issue_report', 'travel_gateway', 'network_leg', 'network_junction',
+      'fare_rule'],
   },
   entityId: { type: mongoose.Schema.Types.ObjectId, required: true },
   entityLabel: { type: String, default: '' }, // human-readable name
