@@ -10,7 +10,7 @@ const RecommendationSettings = require('../models/RecommendationSettings');
 const { loadNetworkGraph } = require('./networkGraph.service');
 const { loadLegSchedules, findLegSchedule } = require('./legSchedule.service');
 const { loadPlaces, resolve, ruleCovers, norm } = require('./farePlaces.service');
-const { priceRide, totalOf, isWalk } = require('./fare.service');
+const { priceRide, totalOf, isWalk, modeNegotiable } = require('./fare.service');
 const { TOWN_MAIN_TERMINAL } = require('../constants/fares');
 
 const MINUTE = 60 * 1000;
@@ -66,7 +66,8 @@ function roadPath(ctx, fromName, toName) {
 
 /** The network's fare estimate per head for a road ride (prorated main-road legs), or null. */
 function estimateFor(ctx, fromName, toName, mode) {
-  if (isWalk(mode) || isBoat(mode)) return null;
+  // No estimate for boats or for negotiated rides (tricycle, habal-habal): they are agreed with the driver.
+  if (isWalk(mode) || isBoat(mode) || modeNegotiable(mode)) return null;
   const path = roadPath(ctx, fromName, toName);
   if (!path) return null;
   const fare = path.segments.filter((s) => s.kind === 'main').reduce((sum, s) => sum + (s.fare || 0), 0);
@@ -89,7 +90,10 @@ function connectingRide(ctx, chosenName, firstFrom) {
   let mode = 'Walk';
   let kmh = s.walking;
   if (meters > ctx.params.walkingRangeM) {
-    mode = onMain >= meters / 2 ? 'Multicab' : 'Tricycle';
+    // Inside one town people take the town's usual ride (admin parameter); between towns, a multicab along the
+    // main road, else a tricycle.
+    const sameTown = chosen.town && first.town && norm(chosen.town) === norm(first.town);
+    mode = sameTown ? (ctx.params.inTownRideMode || 'Tricycle') : (onMain >= meters / 2 ? 'Multicab' : 'Tricycle');
     kmh = mode === 'Multicab' ? s.multicab : s.tricycle;
   }
   return {

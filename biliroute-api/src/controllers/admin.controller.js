@@ -277,6 +277,12 @@ exports.updateAlgorithmParameters = async (req, res, next) => {
         doc.speeds[f] = n;
       }
     }
+    if (body.inTownRideMode !== undefined) {
+      if (!['Tricycle', 'Multicab'].includes(body.inTownRideMode)) {
+        return res.status(400).json({ success: false, message: 'inTownRideMode must be Tricycle or Multicab' });
+      }
+      doc.inTownRideMode = body.inTownRideMode;
+    }
     let seaSwitchChanged = false;
     if (body.composeSeaTrips !== undefined) {
       if (typeof body.composeSeaTrips !== 'boolean') {

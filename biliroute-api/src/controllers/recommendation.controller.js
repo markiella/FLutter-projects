@@ -117,6 +117,7 @@ exports.getPublicParameters = async (req, res, next) => {
         maxFixAgeSeconds: p.maxFixAgeSeconds,
         transferBufferMinutes: p.transferBufferMinutes,
         boatTransferBufferMinutes: p.boatTransferBufferMinutes,
+        inTownRideMode: p.inTownRideMode,
         speeds: p.speeds,
         roadsideMessage: p.roadsideMessage,
         roadsideTips: p.roadsideTips,

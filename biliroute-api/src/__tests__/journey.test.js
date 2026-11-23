@@ -50,7 +50,7 @@ describe('journeys: connecting ride, fares, times, labels', () => {
     expect(j.connecting).toBe(true);
     expect(j.originName).toBe('Bliss Calumpang');
     expect(j.steps[0]).toMatchObject({ fromName: 'Bliss Calumpang', toName: 'Bus/Van Terminal', connecting: true });
-    expect(['Multicab', 'Tricycle']).toContain(j.steps[0].transportMode); // ~2 km, beyond the 800 m walking range
+    expect(j.steps[0].transportMode).toBe('Tricycle'); // ~2 km inside Naval: the in-town ride (admin parameter, default Tricycle)
     expect(j.steps[1]).toMatchObject({ fromName: 'Naval', fromDisplay: 'Bus/Van Terminal', toDisplay: 'Kawayan Terminal', sequence: 2 });
   });
 

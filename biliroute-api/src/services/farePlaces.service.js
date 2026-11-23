@@ -33,13 +33,13 @@ function resolve(places, name) {
   // A town name is the town (and its main terminal), even where an old "town anchor" starting point has that name.
   if (TOWNS.has(n)) {
     const terminal = TOWN_MAIN_TERMINAL[n] && places.pointsByName.get(norm(TOWN_MAIN_TERMINAL[n]));
-    return { kind: 'town', refId: null, name: TOWNS.get(n), key: `town:${n}`, terminalId: terminal ? String(terminal._id) : null };
+    return { kind: 'town', refId: null, name: TOWNS.get(n), town: TOWNS.get(n), key: `town:${n}`, terminalId: terminal ? String(terminal._id) : null };
   }
   const point = places.pointsByName.get(n) ||
     places.pointsByName.get(n.replace(/\s*\([^)]*\)\s*$/, ''));
   if (point) {
     const town = Object.keys(TOWN_MAIN_TERMINAL).find((t) => norm(TOWN_MAIN_TERMINAL[t]) === norm(point.name));
-    return { kind: 'startingPoint', refId: String(point._id), name: point.name, key: town ? `town:${town}` : `sp:${point._id}` };
+    return { kind: 'startingPoint', refId: String(point._id), name: point.name, town: point.municipality || null, key: town ? `town:${town}` : `sp:${point._id}` };
   }
   const destination = places.destinationsByName.get(n);
   if (destination) return { kind: 'destination', refId: String(destination._id), name: destination.name, key: `dest:${destination._id}` };

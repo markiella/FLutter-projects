@@ -75,6 +75,8 @@ const algorithmParametersSchema = new mongoose.Schema({
   // Minutes allowed for changing vehicles between two rides of a trip, and before boarding a boat.
   transferBufferMinutes: { ...positive, default: 5 },
   boatTransferBufferMinutes: { ...positive, default: 10 },
+  // The vehicle people take for a short ride inside one town (the connecting ride to a route's first boarding place).
+  inTownRideMode: { type: String, enum: ['Tricycle', 'Multicab'], default: 'Tricycle' },
   // The advice shown when the suggested starting point is farther than T, and the note under every suggestion.
   roadsideMessage: { type: String, default: DEFAULT_TEXTS.roadsideMessage, trim: true, maxlength: 500 },
   roadsideTips: { type: [String], default: () => [...DEFAULT_TEXTS.roadsideTips] },
