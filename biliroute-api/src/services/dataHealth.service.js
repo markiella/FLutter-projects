@@ -7,6 +7,7 @@ const TransportProvider = require('../models/TransportProvider');
 const EmergencyContact = require('../models/EmergencyContact');
 const TravelGateway = require('../models/TravelGateway');
 const ContentPage = require('../models/ContentPage');
+const FareRule = require('../models/FareRule');
 const { validateNetwork } = require('./networkValidation.service');
 
 /**
@@ -205,6 +206,17 @@ async function dataHealth() {
       ...islandlessDestinations.map((d) => `${d.name} (destination)`),
       ...islandlessPoints.map((s) => `${s.name} (starting point)`),
     ],
+  }));
+
+  // 14. Fare rules imported with conflicting stored amounts: the proposed amount must be checked
+  const toVerify = await FareRule.find({ source: /verify/i }).select('from.name to.name mode farePerHead farePerTrip').lean();
+  checks.push(check({
+    id: 'fare-rules-to-verify',
+    severity: 'medium',
+    title: 'Fare rules to verify',
+    why: 'The stored routes had different amounts for the same ride; the most common one was kept and tourists see it.',
+    fix: { label: 'Fares', path: '/fares' },
+    items: toVerify.map((r) => `${r.from.name} → ${r.to.name} · ${r.mode} · ₱${(r.farePerHead ?? r.farePerTrip ?? 0).toFixed(2)}`),
   }));
 
   const attention = checks.filter((c) => c.status === 'attention');

@@ -20,11 +20,15 @@ const Route = require('../models/Route');
 const FareRule = require('../models/FareRule');
 const StartingPoint = require('../models/StartingPoint');
 const Destination = require('../models/Destination');
-const { FARE_MODES } = require('../constants/fares');
+const { FARE_MODES, NEGOTIABLE_MODES } = require('../constants/fares');
 const { loadPlaces, resolve, ruleCovers, norm } = require('../services/farePlaces.service');
 
 const FILE = process.env.FARES_BACKUP || path.join(__dirname, '..', '..', 'backups', 'fares-before.json');
 const PLACEHOLDER = /placeholder/i;
+/** Old stop names on stored steps that now belong to a renamed place (see docs/step-name-drift.md). */
+const RENAMED = { 'tomalistis waterfalls': 'Tomalistis Falls' };
+const current = (name) => RENAMED[norm(name)] || name;
+const VERIFY_NOTE = 'conflicting stored amounts — verify';
 const ESTIMATED = /estimat/i;
 
 /** Candidate rules from the stored steps, with every amount seen and the steps that carry them. */
@@ -35,8 +39,8 @@ function candidatesFrom(routes, places) {
       if (!(s.farePHP > 0) || PLACEHOLDER.test(s.fareSource || '')) continue;
       const mode = FARE_MODES.find((m) => norm(m) === norm(s.transportMode));
       if (!mode) continue;
-      const from = resolve(places, s.fromName);
-      const to = resolve(places, s.toName);
+      const from = resolve(places, current(s.fromName));
+      const to = resolve(places, current(s.toName));
       const key = `${from.key}|${to.key}|${mode}`;
       const g = groups.get(key) || { from, to, mode, amounts: new Map(), sources: new Set(), charter: false, steps: 0 };
       g.amounts.set(s.farePHP, (g.amounts.get(s.farePHP) || 0) + 1);
@@ -59,10 +63,10 @@ function candidatesFrom(routes, places) {
         farePerHead: g.charter ? null : amount,
         farePerTrip: g.charter ? amount : null,
         maxPassengers: null,
-        negotiable: g.charter,
+        negotiable: g.charter || NEGOTIABLE_MODES.includes(g.mode),
         appliesReverse: false,
         kind: estimate ? 'estimate' : 'official',
-        source: sources.join('; '),
+        source: [...sources, ...(g.amounts.size > 1 ? [VERIFY_NOTE] : [])].join('; '),
       },
       amounts: [...g.amounts.entries()].map(([a, n]) => `₱${a} × ${n}`).join(', '),
       conflict: g.amounts.size > 1,
@@ -102,7 +106,7 @@ async function plan({ withComposed = true } = {}) {
     const routeIds = new Set();
     for (const r of routes) {
       for (const s of r.steps) {
-        if (ruleCovers(places, c.rule, s.fromName, s.toName, s.transportMode)) { steps += 1; routeIds.add(r.routeId); }
+        if (ruleCovers(places, c.rule, current(s.fromName), current(s.toName), s.transportMode)) { steps += 1; routeIds.add(r.routeId); }
       }
     }
     const hit = rides.filter((x) => ruleCovers(places, c.rule, x.from, x.to, x.mode));
@@ -117,7 +121,7 @@ async function plan({ withComposed = true } = {}) {
     for (const s of r.steps) {
       if (/^walk/i.test(s.transportMode)) continue;
       fareSteps += 1;
-      if (candidates.some((c) => ruleCovers(places, c.rule, s.fromName, s.toName, s.transportMode))) coveredSteps += 1;
+      if (candidates.some((c) => ruleCovers(places, c.rule, current(s.fromName), current(s.toName), s.transportMode))) coveredSteps += 1;
     }
   }
   const counts = new Map();
@@ -195,4 +199,4 @@ if (require.main === module) {
     .finally(() => mongoose.disconnect());
 }
 
-module.exports = { plan, apply, undo, candidatesFrom, toMarkdown, FILE };
+module.exports = { plan, apply, undo, candidatesFrom, toMarkdown, FILE, VERIFY_NOTE };
