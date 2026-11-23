@@ -13,11 +13,24 @@ import '../data/transport/journey.dart';
 ///
 /// Fares never read "Free" or ₱0 (see [FareLine.text] and [FareTotal.text]).
 class RideStepsView extends StatelessWidget {
-  const RideStepsView({super.key, required this.journey, required this.destinationName, this.showHeader = true});
+  const RideStepsView({
+    super.key,
+    required this.journey,
+    required this.destinationName,
+    this.showHeader = true,
+    this.extra,
+    this.modeLabel,
+  });
 
   final Journey journey;
   final String destinationName;
   final bool showHeader;
+
+  /// More lines under a ride (the provider, path notes), or null.
+  final Widget? Function(JourneyStep step)? extra;
+
+  /// The mode as shown (localized), or null for the mode as the server names it.
+  final String Function(JourneyStep step)? modeLabel;
 
   static IconData modeIcon(String mode) {
     final m = mode.toLowerCase();
@@ -57,7 +70,7 @@ class RideStepsView extends StatelessWidget {
     ];
     for (final s in steps) {
       if (s.waitBeforeMinutes > 0) children.add(_WaitRow(minutes: s.waitBeforeMinutes));
-      children.add(_RideCard(step: s));
+      children.add(_RideCard(step: s, extra: extra?.call(s), mode: modeLabel?.call(s) ?? s.mode));
     }
     final arrive = journey.arriveAt;
     children.add(_EndRow(
@@ -116,8 +129,10 @@ class _WaitRow extends StatelessWidget {
 }
 
 class _RideCard extends StatelessWidget {
-  const _RideCard({required this.step});
+  const _RideCard({required this.step, required this.mode, this.extra});
   final JourneyStep step;
+  final String mode;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +158,7 @@ class _RideCard extends StatelessWidget {
             Text('STEP ${step.sequence} · ', style: TextStyle(fontWeight: FontWeight.w800, color: scheme.primary)),
             Icon(RideStepsView.modeIcon(step.mode), size: 18, color: scheme.primary),
             const SizedBox(width: 4),
-            Flexible(child: Text(step.mode, style: TextStyle(fontWeight: FontWeight.w800, color: scheme.primary))),
+            Flexible(child: Text(mode, style: TextStyle(fontWeight: FontWeight.w800, color: scheme.primary))),
           ]),
           const SizedBox(height: 4),
           field('From', step.from),
@@ -152,9 +167,10 @@ class _RideCard extends StatelessWidget {
           Text(step.timeText, style: muted),
           const SizedBox(height: 4),
           Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('${step.from} → ${step.to} · ${step.mode} · ${fare.text}', key: Key('ride-fare-${step.sequence}')),
+            Text('${step.from} → ${step.to} · $mode · ${fare.text}', key: Key('ride-fare-${step.sequence}')),
             if (fare.negotiable && fare.amount != null) _Tag(text: 'Negotiable', color: scheme.tertiary),
           ]),
+          if (extra != null) ...[const SizedBox(height: 4), extra!],
         ]),
       ),
     );

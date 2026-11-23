@@ -54,7 +54,7 @@ Map<String, dynamic> _routeJson({
         {
           'sequence': 2, 'fromName': 'Kawayan', 'toName': 'Sambawan Island',
           'transportMode': 'Boat Charter', 'providerName': null,
-          'farePHP': 860, 'fareType': 'per_charter', 'durationMinutes': 55,
+          'farePHP': fare - 55, 'fareType': 'per_charter', 'durationMinutes': 55,
           'fareSource': 'Biliran Tourism Office', 'departureInfo': null,
           'arrivalInfo': null, 'transferNote': null,
         },
@@ -228,16 +228,16 @@ void main() {
       expect(api.calls, [('Almeria', _dest.backendId)]);
 
       // Values that only exist in the mocked response.
-      expect(find.text('₱915'), findsWidgets);
+      expect(find.textContaining('₱915.00'), findsWidgets);
       expect(find.text('1 h 40 min'), findsOneWidget);
       expect(find.text('Almeria'), findsWidgets);
       expect(find.textContaining('Almeria → Kawayan → Sambawan Island'), findsWidgets);
-      expect(find.text('6:00 AM'), findsOneWidget);
+      expect(find.textContaining('6:00 AM'), findsOneWidget);
       expect(find.textContaining('Book charter early'), findsOneWidget);
       // Second ranked option, backend score. Lazily-built list items below the (taller) estimate
       // note may be off-screen in the test viewport, so look past the visible area.
       expect(find.text('Score 40', skipOffstage: false), findsOneWidget);
-      expect(find.text('₱700', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('₱700.00', skipOffstage: false), findsOneWidget); // priced from its own steps
 
       // The old hardcoded sample itinerary must be gone.
       for (final s in [
@@ -278,7 +278,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(api.calls, [('Almeria', _dest.backendId), ('Almeria', _dest.backendId)]);
-      expect(find.text('₱915'), findsWidgets);
+      expect(find.textContaining('₱915.00'), findsWidgets);
     });
 
     testWidgets('connectivity failure shows the unreachable message', (tester) async {
@@ -296,7 +296,7 @@ void main() {
           payload: TransitionPayload(destinationName: _dest.title, heroTag: 'tag'));
       expect(api.calls, isEmpty);
       expect(find.textContaining('No starting point was selected'), findsOneWidget);
-      expect(find.text('₱915'), findsNothing);
+      expect(find.textContaining('₱915.00'), findsNothing);
     });
 
     testWidgets('unknown destination: no request, error state without retry loop', (tester) async {

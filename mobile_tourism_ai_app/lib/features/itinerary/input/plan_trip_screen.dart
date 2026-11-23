@@ -8,6 +8,7 @@ import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_strings.dart';
+import '../../../core/preferences/trip_options.dart';
 import '../../../core/recent_searches/recent_search_store.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
@@ -19,6 +20,7 @@ import '../../../data/models/destination_model.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../widgets/getting_to_biliran_banner.dart';
 import '../../../widgets/pick_tiles.dart';
+import '../../../widgets/trip_options_bar.dart';
 import '../../destinations/repositories/destination_repository.dart';
 import '../../home/widgets/section_state_card.dart';
 import '../../routes/models/starting_point_suggestion.dart';
@@ -348,6 +350,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
     if (picked != null && mounted) {
       setState(() => _travelDate = picked);
+      TripOptions.instance.setDay(picked);
       _runSuggestion(); // boat schedules depend on the day of travel
     }
   }
@@ -460,6 +463,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
                     // ── Travel date ─────────────────────────────────────────
                     _SectionCard(animIndex: 3, child: _buildDate()),
+                    SizedBox(height: 14.h),
+
+                    // ── Passengers, fare basis, departure time ─────────────
+                    _SectionCard(
+                      animIndex: 4,
+                      child: _FormSection(
+                        icon: Icons.payments_rounded,
+                        iconColor: AppColors.accent,
+                        label: 'Passengers and departure',
+                        child: const TripOptionsBar(key: Key('plan-trip-options')),
+                      ),
+                    ),
                     SizedBox(height: 14.h),
                   ],
 

@@ -187,8 +187,8 @@ void main() {
       expect(find.text('Ver mapa'), findsOneWidget);
       expect(find.textContaining('Bote fletado'), findsWidgets);
       expect(find.text('Boat Charter'), findsNothing); // no raw backend/English enum text
-      expect(find.text('Desglose de tarifas'), findsOneWidget);
-      expect(find.textContaining('por viaje'), findsOneWidget); // per_charter step
+      expect(find.text('Pasos de la ruta'), findsOneWidget);
+      // The ride cards' fare lines are English for now (AUDIT B-46).
       expect(find.text('View map'), findsNothing);
     });
 

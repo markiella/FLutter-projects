@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../widgets/pinned_header.dart';
+import '../../../widgets/ride_steps_view.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
+import '../../../data/transport/journey.dart';
 import '../../../data/transport/route_option.dart';
 import '../../../data/transport/transport_route.dart';
 import '../../../l10n/app_localizations.dart';
@@ -39,25 +41,6 @@ class _Pal {
       : (dark ? DarkColors.subtext : AppColors.textSecondary);
   Color get line =>
       highContrast ? text : (dark ? DarkColors.divider : AppColors.divider);
-}
-
-// ── Route stop model ──────────────────────────────────────────────────────────
-
-class _Stop {
-  const _Stop({
-    required this.time,
-    required this.landmark,
-    required this.description,
-    this.transport,
-    this.isFirst = false,
-    this.isLast = false,
-  });
-  final String time;
-  final String landmark;
-  final String description;
-  final TransportRoute? transport; // null for starting point
-  final bool isFirst;
-  final bool isLast;
 }
 
 // ── Route Result Screen ────────────────────────────────────────────────────────
@@ -236,12 +219,6 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                     child: _NotesCard(lines: _notesFor(l10n, best)),
                   ),
                 ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
-                  child: _FareBreakdownCard(route: best),
-                ),
-              ),
               if (best.advisories.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -258,18 +235,10 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                 ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 8.h),
-                  child: Text(
-                    l10n.itineraryStepsTitle,
-                    style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
+                  padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 0),
+                  child: _FareBreakdownCard(route: best, destinationName: destName),
                 ),
               ),
-              _buildTimeline(l10n, best, origin!),
               if (rec.recommendedRoutes.length > 1)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -284,7 +253,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 48.h),
-                  child: _buildActions(context, l10n, destItem, origin, best),
+                  child: _buildActions(context, l10n, destItem, origin!, best),
                 ),
               ),
             ],
@@ -422,7 +391,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
         icon: Icons.schedule_rounded,
         iconColor: AppColors.info,
         label: l10n.itineraryTimeLabel,
-        value: formatDuration(l10n, r.totalDurationMinutes),
+        value: formatDuration(l10n, r.journeyFor().totalMinutes ?? r.totalDurationMinutes),
         animIndex: 1,
       ),
       _StatCard(
@@ -457,36 +426,6 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
             Expanded(child: cards[i]),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildTimeline(AppLocalizations l10n, RouteOption r, String origin) {
-    final stops = <_Stop>[
-      _Stop(
-        time: '',
-        landmark: r.segments.first.origin.isNotEmpty
-            ? r.segments.first.origin
-            : origin,
-        description: l10n.routeStartingFrom,
-        isFirst: true,
-      ),
-      for (var i = 0; i < r.segments.length; i++)
-        _Stop(
-          time: r.segments[i].departureInfo ?? '',
-          landmark: r.segments[i].destination,
-          description: r.segments[i].notes ?? r.segments[i].arrivalInfo ?? '',
-          transport: r.segments[i],
-          isLast: i == r.segments.length - 1,
-        ),
-    ];
-    return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (_, i) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20.w),
-          child: _TimelineStop(stop: stops[i], index: i),
-        ),
-        childCount: stops.length,
       ),
     );
   }
@@ -637,7 +576,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.verified_rounded,
+                            Icons.payments_rounded,
                             color: Colors.white,
                             size: 13.sp,
                           ),
@@ -1116,14 +1055,24 @@ class _ProviderLine extends StatelessWidget {
 // ── Fare breakdown card ────────────────────────────────────────────────────────
 
 class _FareBreakdownCard extends StatelessWidget {
-  const _FareBreakdownCard({required this.route});
+  const _FareBreakdownCard({required this.route, required this.destinationName});
   final RouteOption route;
+  final String destinationName;
+
+  /// The stored step behind a ride of the journey (the connecting ride has none).
+  TransportRoute? _segmentFor(Journey journey, JourneyStep step) {
+    final rides = journey.steps.where((x) => !x.connecting).toList();
+    final i = rides.indexOf(step);
+    return i >= 0 && i < route.segments.length ? route.segments[i] : null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final steps = route.segments;
+    final journey = route.journeyFor();
+    final sub = TextStyle(fontSize: 10.5.sp, color: _Pal(context).sub);
     return Container(
+      key: const Key('itinerary-steps'),
       decoration: BoxDecoration(
         color: _Pal(context).card,
         borderRadius: BorderRadius.circular(18.r),
@@ -1135,375 +1084,63 @@ class _FareBreakdownCard extends StatelessWidget {
           ),
         ],
       ),
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 16.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 12.h),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.primary.withValues(alpha: 0.08),
-                  AppColors.info.withValues(alpha: 0.05),
-                ],
-              ),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(18.r)),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.receipt_long_rounded,
-                  color: AppColors.primary,
-                  size: 18.sp,
-                ),
-                SizedBox(width: 8.w),
-                Expanded(
-                  child: Text(
-                    l10n.itineraryFareBreakdown,
-                    style: TextStyle(
-                      fontSize: 14.sp,
-                      fontWeight: FontWeight.w800,
-                      color: _Pal(context).text,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (var i = 0; i < steps.length; i++) ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 10.h),
-              child: Row(
-                children: [
-                  Container(
-                    width: 30.r,
-                    height: 30.r,
-                    decoration: BoxDecoration(
-                      color: steps[i].color.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      steps[i].icon,
-                      color: steps[i].color,
-                      size: 15.sp,
-                    ),
-                  ),
-                  SizedBox(width: 10.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          steps[i].routeLabel,
-                          style: TextStyle(
-                            fontSize: 12.sp,
-                            fontWeight: FontWeight.w700,
-                            color: _Pal(context).text,
-                          ),
-                        ),
-                        Text(
-                          [
-                            transportLabel(steps[i], l10n),
-                            formatDuration(l10n, steps[i].durationMinutes),
-                          ].join(' · '),
-                          style: TextStyle(
-                            fontSize: 10.5.sp,
-                            color: _Pal(context).sub,
-                          ),
-                        ),
-                        if (steps[i].providerName != null)
-                          Padding(
-                            padding: EdgeInsets.only(top: 3.h),
-                            child: _ProviderLine(step: steps[i]),
-                          ),
-                        if (steps[i].scheduleDepartureTimes != null &&
-                            steps[i].scheduleDepartureTimes!.isNotEmpty)
-                          Padding(
-                            padding: EdgeInsets.only(top: 2.h),
-                            child: Text(
-                              _departureLabel(steps[i].scheduleDepartureTimes!),
-                              style: TextStyle(fontSize: 10.sp, color: _Pal(context).sub),
-                            ),
-                          ),
-                        if (steps[i].needsReview)
-                          Padding(
-                            padding: EdgeInsets.only(top: 2.h),
-                            child: Text(
-                              'Path not yet verified',
-                              style: TextStyle(
-                                fontSize: 10.sp,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.warning,
-                              ),
-                            ),
-                          ),
-                        if (steps[i].notes != null && steps[i].notes!.isNotEmpty)
-                          Padding(
-                            padding: EdgeInsets.only(top: 2.h),
-                            child: Text(
-                              steps[i].notes!,
-                              style: TextStyle(
-                                fontSize: 10.sp,
-                                fontStyle: FontStyle.italic,
-                                color: _Pal(context).sub,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        steps[i].fareLabel,
-                        style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.accent,
-                        ),
-                      ),
-                      Text(
-                        steps[i].perPerson
-                            ? l10n.farePerPerson
-                            : l10n.farePerTrip,
-                        style: TextStyle(
-                          fontSize: 9.sp,
-                          color: _Pal(context).sub,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (i < steps.length - 1)
-              Divider(height: 1, indent: 56.w, color: _Pal(context).line),
-          ],
-          Container(
-            padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.vertical(
-                bottom: Radius.circular(18.r),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.itineraryTotalCost,
-                        style: TextStyle(
-                          fontSize: 13.sp,
-                          fontWeight: FontWeight.w700,
-                          color: _Pal(context).text,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      route.totalFareLabel,
-                      style: TextStyle(
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 8.h),
-                // Required on every route result (thesis spec): times and fares are averages.
-                Text(
-                  'Travel times and fares are average estimates, not guarantees; they vary with '
-                  'traffic, weather, sea conditions, waiting time and negotiation.',
-                  style: TextStyle(
-                    fontSize: 10.sp,
-                    fontStyle: FontStyle.italic,
-                    color: _Pal(context).sub,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Timeline stop ──────────────────────────────────────────────────────────────
-
-class _TimelineStop extends StatelessWidget {
-  const _TimelineStop({required this.stop, required this.index});
-  final _Stop stop;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final dotColor = stop.isFirst
-        ? AppColors.success
-        : stop.isLast
-        ? AppColors.danger
-        : AppColors.primary;
-
-    return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              // Time column (only when the backend provided departure text)
-              if (stop.time.isNotEmpty) ...[
-                ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: 56.w, maxWidth: 88.w),
-                  child: Padding(
-                    padding: EdgeInsets.only(top: 14.h),
-                    child: Text(
-                      stop.time,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 11.sp,
-                        color: _Pal(context).sub,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 12.w),
-              ],
-
-              // Dot + line
-              Column(
-                children: [
-                  Container(
-                    width: 14.r,
-                    height: 14.r,
-                    margin: EdgeInsets.only(top: 14.h),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: dotColor,
-                      border: Border.all(color: _Pal(context).card, width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: dotColor.withValues(alpha: 0.30),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!stop.isLast)
-                    Expanded(
-                      child: Container(width: 2, color: _Pal(context).line),
-                    ),
-                ],
-              ),
-
-              SizedBox(width: 12.w),
-
-              // Content card
+              Icon(Icons.receipt_long_rounded, color: AppColors.primary, size: 18.sp),
+              SizedBox(width: 8.w),
               Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: 12.h),
-                  child: Container(
-                    padding: EdgeInsets.all(12.r),
-                    decoration: BoxDecoration(
-                      color: _Pal(context).card,
-                      borderRadius: BorderRadius.circular(14.r),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          stop.landmark,
-                          style: TextStyle(
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w700,
-                            color: _Pal(context).text,
-                          ),
-                        ),
-                        if (stop.description.isNotEmpty) ...[
-                          SizedBox(height: 4.h),
-                          Text(
-                            stop.description,
-                            style: TextStyle(
-                              fontSize: 11.sp,
-                              color: _Pal(context).sub,
-                            ),
-                          ),
-                        ],
-                        if (stop.transport != null) ...[
-                          SizedBox(height: 8.h),
-                          Row(
-                            children: [
-                              Icon(
-                                stop.transport!.icon,
-                                size: 13.sp,
-                                color: stop.transport!.color,
-                              ),
-                              SizedBox(width: 4.w),
-                              Expanded(
-                                child: Text(
-                                  '${transportLabel(stop.transport!, AppLocalizations.of(context)!)}  ·  ${formatDuration(AppLocalizations.of(context)!, stop.transport!.durationMinutes)}',
-                                  style: TextStyle(
-                                    fontSize: 11.sp,
-                                    color: _Pal(context).sub,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 8.w),
-                              // Official fare badge
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 8.w,
-                                  vertical: 3.h,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(
-                                    alpha: 0.10,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.r),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.verified_rounded,
-                                      size: 10.sp,
-                                      color: AppColors.primary,
-                                    ),
-                                    SizedBox(width: 3.w),
-                                    Text(
-                                      stop.transport!.fareLabel,
-                                      style: TextStyle(
-                                        fontSize: 11.sp,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.accent,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                child: Text(
+                  l10n.itineraryStepsTitle,
+                  style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w800, color: _Pal(context).text),
                 ),
               ),
             ],
           ),
-        )
-        .animate(delay: (350 + index * 55).ms)
-        .fade(duration: 400.ms)
-        .slideX(begin: 0.06, end: 0, curve: Curves.easeOutCubic);
+          SizedBox(height: 10.h),
+          RideStepsView(
+            journey: journey,
+            destinationName: destinationName,
+            modeLabel: (step) {
+              final seg = _segmentFor(journey, step);
+              return seg != null ? transportLabel(seg, l10n) : step.mode;
+            },
+            extra: (step) {
+              final seg = _segmentFor(journey, step);
+              if (seg == null) return null;
+              final lines = <Widget>[
+                if (seg.providerName != null) _ProviderLine(step: seg),
+                if (!step.scheduled && seg.departureInfo != null && seg.departureInfo!.isNotEmpty)
+                  Text('Departs ${seg.departureInfo}', style: sub),
+                if (step.scheduled != true &&
+                    seg.scheduleDepartureTimes != null &&
+                    seg.scheduleDepartureTimes!.isNotEmpty)
+                  Text(_departureLabel(seg.scheduleDepartureTimes!), style: sub),
+                if (seg.needsReview)
+                  Text(
+                    'Path not yet verified',
+                    style: TextStyle(fontSize: 10.sp, fontWeight: FontWeight.w700, color: AppColors.warning),
+                  ),
+                if (seg.notes != null && seg.notes!.isNotEmpty)
+                  Text(seg.notes!, style: sub.copyWith(fontStyle: FontStyle.italic)),
+              ];
+              if (lines.isEmpty) return null;
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines);
+            },
+          ),
+          SizedBox(height: 8.h),
+          // Required on every route result (thesis spec): times and fares are averages.
+          Text(
+            'Travel times and fares are average estimates, not guarantees; they vary with '
+            'traffic, weather, sea conditions, waiting time and negotiation.',
+            style: TextStyle(fontSize: 10.sp, fontStyle: FontStyle.italic, color: _Pal(context).sub),
+          ),
+        ],
+      ),
+    );
   }
 }
 

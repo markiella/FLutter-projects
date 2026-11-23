@@ -1,3 +1,4 @@
+import '../../core/preferences/trip_options.dart';
 import 'journey.dart';
 import 'transport_route.dart';
 
@@ -97,19 +98,23 @@ class RouteOption {
   /// passengers and fare basis. Null offline; use [journeyFor] to always get one.
   final Journey? journey;
 
-  /// The server's journey, or one built on the phone from the steps (offline / older server).
-  Journey journeyFor({int passengers = 1, String basis = 'per_head', DateTime? departAt}) =>
-      journey ??
-      Journey.fromSteps(
-        originName: originName ?? (segments.isNotEmpty ? segments.first.origin : ''),
-        steps: [
-          for (final s in segments)
-            (from: s.origin, to: s.destination, mode: s.rawMode ?? s.type.label, minutes: s.durationMinutes, fare: s.officialFare, negotiable: s.fareIsNegotiable),
-        ],
-        passengers: passengers,
-        basis: basis,
-        departAt: departAt,
-      );
+  /// The server's journey, or one built on the phone from the steps (offline / older server) for the given
+  /// passengers, basis and departure — by default the tourist's current [TripOptions].
+  Journey journeyFor({int? passengers, String? basis, DateTime? departAt}) {
+    final j = journey;
+    if (j != null) return j;
+    final o = TripOptions.instance;
+    return Journey.fromSteps(
+      originName: originName ?? (segments.isNotEmpty ? segments.first.origin : ''),
+      steps: [
+        for (final s in segments)
+          (from: s.origin, to: s.destination, mode: s.rawMode ?? s.type.label, minutes: s.durationMinutes, fare: s.officialFare, negotiable: s.fareIsNegotiable),
+      ],
+      passengers: passengers ?? o.passengers,
+      basis: basis ?? o.basis,
+      departAt: departAt ?? o.departAt,
+    );
+  }
 
   /// The same route (id, label, ranking, advisories, notes…) with its steps and the totals that
   /// follow from them replaced — used to swap in the network chain without touching the ranking.
@@ -221,9 +226,11 @@ class RouteOption {
   /// "Fare not yet available") — never "Free" or ₱0.
   String get totalFareLabel => journeyFor().total.text;
 
+  /// Total time, waits included when the server timed the journey.
   String get totalDurationLabel {
-    final h = totalDurationMinutes ~/ 60;
-    final m = totalDurationMinutes % 60;
+    final total = journey?.totalMinutes ?? totalDurationMinutes;
+    final h = total ~/ 60;
+    final m = total % 60;
     if (h == 0) return '${m}min';
     return m == 0 ? '${h}h' : '${h}h ${m}m';
   }
@@ -236,8 +243,13 @@ class RouteOption {
   List<TransportType> get transportTypes =>
       segments.map((r) => r.type).toSet().toList();
 
-  /// Step-by-step description: "Naval → Kawayan → Sambawan"
+  /// Step-by-step description: "Bliss Calumpang → Bus/Van Terminal → Kawayan Terminal → …" — the journey's
+  /// places when the server sent one (connecting ride included, towns as their terminals).
   String get routeSummary {
+    final j = journey;
+    if (j != null && j.steps.isNotEmpty) {
+      return [j.steps.first.from, for (final s in j.steps) s.to].join(' → ');
+    }
     if (segments.isEmpty) return '';
     final points = <String>[segments.first.origin];
     for (final s in segments) {

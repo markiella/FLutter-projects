@@ -7,6 +7,9 @@ import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:provider/provider.dart';
 
 import '../../../widgets/pinned_header.dart';
+import '../../../widgets/ride_steps_view.dart';
+import '../../../widgets/trip_options_bar.dart';
+import '../../../core/preferences/trip_options.dart';
 import '../../../core/services/directions_service.dart';
 import '../../../core/network/map_camera_utils.dart';
 import '../../../core/network/map_style.dart';
@@ -17,6 +20,7 @@ import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../data/providers/biliran_providers.dart';
 import '../../../data/providers/service_provider.dart';
+import '../../../data/transport/journey.dart';
 import '../../../data/transport/route_option.dart';
 import '../../../data/transport/transport_route.dart';
 import '../../../widgets/ambient/breathing_card.dart';
@@ -73,9 +77,19 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
   late final RouteApiService  _routeApi        = widget.routeApi ?? RouteApiService();
   final LocationService       _locationService = LocationService();
 
+  /// Passengers, fare basis or departure changed: the server prices and times the journeys again.
+  void _onTripOptions() => _fetchRoutes();
+
+  @override
+  void dispose() {
+    TripOptions.instance.removeListener(_onTripOptions);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    TripOptions.instance.addListener(_onTripOptions);
     final o = widget.payload?.originName;
     _origin = (o != null && o.isNotEmpty) ? o : null;
     _loadOrigins();
@@ -276,6 +290,7 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
                   isSelected: options[i].id == _selectedId,
                   index:      i,
                   onTap:      () => setState(() => _selectedId = options[i].id),
+                  destinationName: options[i].destinationName ?? widget.destination,
                 ),
               ),
               childCount: options.length,
@@ -330,6 +345,8 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
         SizedBox(height: 10.h),
       ],
       chipPicker,
+      SizedBox(height: 12.h),
+      const TripOptionsBar(key: Key('route-trip-options')),
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
@@ -512,8 +529,8 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
                       ),
                       SizedBox(width: 8.w),
                       _HeaderChip(
-                        icon:  Icons.verified_rounded,
-                        label: 'Official fares',
+                        icon:  Icons.payments_rounded,
+                        label: 'Fares per ride',
                       ),
                     ],
                   ).animate(delay: 200.ms).fade(),
@@ -546,11 +563,11 @@ class _SourceBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.verified_rounded, color: AppColors.primary, size: 15.sp),
+          Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 15.sp),
           SizedBox(width: 8.w),
           Expanded(
             child: Text(
-              'All fares are fixed and official — sourced from the Biliran Tourism Office.',
+              'Fares come from the Biliran fare table. "≈ (est.)" marks an estimate; negotiable rides are agreed with the driver.',
               style: TextStyle(
                 fontSize:   11.sp,
                 color:      AppColors.primary,
@@ -706,7 +723,10 @@ class _RouteCard extends StatelessWidget {
     required this.isSelected,
     required this.index,
     required this.onTap,
+    required this.destinationName,
   });
+
+  final String destinationName;
 
   final RouteOption option;
   final bool        isSelected;
@@ -725,6 +745,7 @@ class _RouteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final journey = option.journeyFor();
     return BreathingCard(
       glowColor: isSelected ? _labelColor : Colors.transparent,
       duration:  const Duration(milliseconds: 2800),
@@ -853,10 +874,12 @@ class _RouteCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _MetricChip(
+                      key:   Key('route-total-${option.id}'),
                       icon:  Icons.payments_rounded,
                       color: AppColors.accent,
-                      label: option.totalFareLabel,
-                      sub:   'Total Fare',
+                      label: journey.total.text,
+                      sub:   'Total fare · ${journey.passengers} ${journey.passengers == 1 ? 'person' : 'people'}'
+                          ', ${journey.basis == 'per_trip' ? 'per trip' : 'per head'}',
                     ),
                   ),
                   SizedBox(width: 10.w),
@@ -877,7 +900,7 @@ class _RouteCard extends StatelessWidget {
             // ── Transport type icons ───────────────────────────────────────
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 16.w),
-              child: _TransportSteps(segments: option.segments),
+              child: _TransportSteps(journey: journey),
             ),
 
             SizedBox(height: 10.h),
@@ -937,6 +960,17 @@ class _RouteCard extends StatelessWidget {
             ],
 
             SizedBox(height: 16.h),
+
+            // ── The journey step by step (only when selected): the same card as the itinerary ──
+            if (isSelected)
+              Padding(
+                padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 12.h),
+                child: RideStepsView(
+                  key: const Key('route-preview-steps'),
+                  journey: journey,
+                  destinationName: destinationName,
+                ),
+              ),
 
             // ── Provider preview (only when selected) ──────────────────────
             if (isSelected)
@@ -1045,17 +1079,25 @@ class _ProviderPreview extends StatelessWidget {
 // ── Transport steps ────────────────────────────────────────────────────────────
 
 class _TransportSteps extends StatelessWidget {
-  const _TransportSteps({required this.segments});
-  final List<TransportRoute> segments;
+  const _TransportSteps({required this.journey});
+  final Journey journey;
 
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
+    final steps = journey.steps;
 
-    for (var i = 0; i < segments.length; i++) {
-      final s = segments[i];
-      children.add(_StepIcon(type: s.type));
-      if (i < segments.length - 1) {
+    for (var i = 0; i < steps.length; i++) {
+      final s = steps[i];
+      children.add(Tooltip(
+        message: s.mode,
+        child: Container(
+          width: 30.r, height: 30.r,
+          decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.10), shape: BoxShape.circle),
+          child: Icon(RideStepsView.modeIcon(s.mode), color: AppColors.primary, size: 15.sp),
+        ),
+      ));
+      if (i < steps.length - 1) {
         children.add(
           Expanded(
             child: Container(
@@ -1068,15 +1110,14 @@ class _TransportSteps extends StatelessWidget {
       }
     }
 
-    // Icons on one line; the fare breakdown on its own line below. A 5-leg route's icons plus
-    // "₱55 + ₱0 + ₱55 + ₱50 + ₱50" can't share one row at phone width — that was the overflow.
+    // Icons on one line; what the rides are on its own line below (each ride's fare is in the steps).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: children),
         SizedBox(height: 6.h),
         Text(
-          segments.map((s) => s.fareLabel).join(' + '),
+          '${journey.rides} ride${journey.rides == 1 ? '' : 's'}: ${steps.map((s) => s.mode).join(' → ')}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -1090,30 +1131,12 @@ class _TransportSteps extends StatelessWidget {
   }
 }
 
-class _StepIcon extends StatelessWidget {
-  const _StepIcon({required this.type});
-  final TransportType type;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: type.label,
-      child: Container(
-        width: 30.r, height: 30.r,
-        decoration: BoxDecoration(
-          color:  type.color.withValues(alpha: 0.12),
-          shape:  BoxShape.circle,
-        ),
-        child: Icon(type.icon, color: type.color, size: 15.sp),
-      ),
-    );
-  }
-}
 
 // ── Metric chip ────────────────────────────────────────────────────────────────
 
 class _MetricChip extends StatelessWidget {
   const _MetricChip({
+    super.key,
     required this.icon,
     required this.color,
     required this.label,

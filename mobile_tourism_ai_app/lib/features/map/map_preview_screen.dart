@@ -40,6 +40,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/transitions/transition_data.dart';
 import '../../../data/models/destination_model.dart';
 import '../../../data/transport/route_option.dart' show RouteOption;
+import 'package:mobile_tourism_ai_app/core/preferences/trip_options.dart';
+import 'package:mobile_tourism_ai_app/data/transport/journey.dart';
+import 'package:mobile_tourism_ai_app/features/recommendations/services/recommendation_api_service.dart';
+import 'package:mobile_tourism_ai_app/widgets/ride_steps_view.dart';
+import 'package:mobile_tourism_ai_app/widgets/trip_options_bar.dart';
 import '../../../data/transport/transport_route.dart' show TransportType;
 import '../../../widgets/login_required.dart';
 import '../advisories/services/advisory_api_service.dart';
@@ -1011,7 +1016,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       description: item.description,
       position: LatLng(item.lat, item.lng),
       category: category ?? _parseSpotCategory(item.category),
-      fare: item.estimatedFare > 0 ? '₱ ${item.estimatedFare}' : '₱ Free',
+      fare: item.estimatedFare > 0 ? '≈ ${peso(item.estimatedFare.toDouble())} (est.)' : 'Fare not yet available',
       duration: item.travelTime.isNotEmpty ? item.travelTime : '—',
       providers: 3,
       advisoryLevel: 0,
@@ -2639,6 +2644,27 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
     );
   }
 
+  /// The journey the map card shows for [dest]: the best ranked route from the starting point nearest the tourist
+  /// that reaches it (Naval when the location is unknown), priced and timed by the server for the current trip
+  /// options — the same journey route selection and the itinerary show.
+  Future<MapCardJourney?> _journeyFor(_Destination dest) async {
+    final backendId = dest.backendId;
+    if (backendId == null || dest.isTransport) return null;
+    var origin = 'Naval';
+    final pos = _userPosition;
+    if (pos != null) {
+      final reachable = await RouteApiService().getReachableStartingPoints(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        destinationId: backendId,
+        limit: 1,
+      );
+      if (reachable.isNotEmpty) origin = reachable.first.name;
+    }
+    final routes = await RecommendationApiService().getRankedRoutes(originName: origin, destinationId: backendId);
+    return MapCardJourney(origin: origin, route: routes.isEmpty ? null : routes.first);
+  }
+
   void _viewRoutesForSelected() {
     final payload = _pendingRoutePayload;
     if (payload == null) return;
@@ -2934,6 +2960,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       routeDrawing:      _routeDrawingInProgress,
       mapMode:           _mapMode,
       onMapModeChanged:  _setMapMode,
+      loadJourney:       _journeyFor,
     );
 
     final anchor = _cardAnchor;
@@ -3696,8 +3723,12 @@ class _DestinationModal extends StatefulWidget {
     required this.routeDrawing,
     this.mapMode = TransportMode.commute,
     this.onMapModeChanged,
+    this.loadJourney,
   });
   final _Destination destination;
+
+  /// Loads the journey behind the card's fare and "See steps" (null in tests / for transport stops).
+  final Future<MapCardJourney?> Function(_Destination destination)? loadJourney;
 
   /// Commute (public-transport chain) or Personal (own vehicle on the real streets) for "Preview on Map".
   final TransportMode mapMode;
@@ -3736,12 +3767,133 @@ class _DestinationModalState extends State<_DestinationModal>
       TweenSequenceItem(tween: Tween(begin: 1.45, end: 0.90), weight: 30),
       TweenSequenceItem(tween: Tween(begin: 0.90, end: 1.0),  weight: 30),
     ]).animate(CurvedAnimation(parent: _heartCtrl, curve: Curves.easeOut));
+    _journey = _startJourney();
+    TripOptions.instance.addListener(_reloadJourney);
+  }
+
+  Future<MapCardJourney?>? _journey;
+
+  Future<MapCardJourney?>? _startJourney() {
+    final load = widget.loadJourney;
+    return load?.call(widget.destination).catchError((Object _) => null);
+  }
+
+  /// Passengers / basis changed, or another destination: price again.
+  void _reloadJourney() {
+    if (!mounted) return;
+    setState(() => _journey = _startJourney());
+  }
+
+  @override
+  void didUpdateWidget(covariant _DestinationModal old) {
+    super.didUpdateWidget(old);
+    if (old.destination.id != widget.destination.id) _reloadJourney();
   }
 
   @override
   void dispose() {
+    TripOptions.instance.removeListener(_reloadJourney);
     _heartCtrl.dispose();
     super.dispose();
+  }
+
+  void _showSteps(RouteOption route) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        builder: (ctx, controller) => SingleChildScrollView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: RideStepsView(
+            key: const Key('map-card-steps'),
+            journey: route.journeyFor(),
+            destinationName: _dest.name,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The fare for the tourist's passengers and basis, the trip's time, the controls, and "See steps".
+  Widget _buildJourney() {
+    return FutureBuilder<MapCardJourney?>(
+      future: _journey,
+      builder: (context, snap) {
+        final j = snap.data;
+        final loading = _journey != null && snap.connectionState != ConnectionState.done;
+        final route = j?.route;
+        final journey = route?.journeyFor();
+        final String fare;
+        if (loading) {
+          fare = 'Pricing…';
+        } else if (journey != null) {
+          fare = journey.total.text;
+        } else if (j != null) {
+          fare = 'Fare not yet available'; // no route from this starting point yet
+        } else {
+          fare = _dest.fare;
+        }
+        final minutes = journey?.totalMinutes;
+        final String? from;
+        if (journey != null) {
+          final start = journey.steps.isNotEmpty ? journey.steps.first.from : j!.origin;
+          final who = '${journey.passengers} ${journey.passengers == 1 ? 'person' : 'people'}';
+          from = 'From $start · $who, ${journey.basis == 'per_trip' ? 'per trip' : 'per head'}';
+        } else if (j != null) {
+          from = 'No route from ${j.origin} yet';
+        } else {
+          from = null;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: _InfoTile(
+                  key:   const Key('map-card-fare'),
+                  icon:  Icons.payments_rounded,
+                  label: 'Total fare',
+                  value: fare,
+                  color: AppColors.accent,
+                )),
+                SizedBox(width: 10.w),
+                Expanded(child: _InfoTile(
+                  icon:  Icons.access_time_rounded,
+                  label: 'Travel Time',
+                  value: minutes != null ? durationText(minutes) : _dest.duration,
+                  color: AppColors.primary,
+                )),
+              ],
+            ),
+            if (from != null) ...[
+              SizedBox(height: 6.h),
+              Text(
+                from,
+                key: const Key('map-card-fare-from'),
+                style: TextStyle(fontSize: 10.5.sp, color: AppColors.textSecondary),
+              ),
+            ],
+            SizedBox(height: 8.h),
+            const TripOptionsBar(key: Key('map-card-trip-options'), compact: true, showTime: false),
+            if (route != null && journey != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('map-card-see-steps'),
+                  onPressed: () => _showSteps(route),
+                  icon: const Icon(Icons.format_list_numbered_rounded, size: 18),
+                  label: Text('See steps · ${journey.rides} ride${journey.rides == 1 ? '' : 's'}'),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _toggleSave() async {
@@ -4361,30 +4513,7 @@ class _DestinationModalState extends State<_DestinationModal>
               // ── Travel info grid ───────────────────────────────────────────
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.w),
-                child: Row(
-                  children: [
-                    Expanded(child: _InfoTile(
-                      icon:  Icons.payments_rounded,
-                      label: 'Est. Fare',
-                      value: _dest.fare,
-                      color: AppColors.accent,
-                    )),
-                    SizedBox(width: 10.w),
-                    Expanded(child: _InfoTile(
-                      icon:  Icons.access_time_rounded,
-                      label: 'Travel Time',
-                      value: _dest.duration,
-                      color: AppColors.primary,
-                    )),
-                    SizedBox(width: 10.w),
-                    Expanded(child: _InfoTile(
-                      icon:  Icons.verified_rounded,
-                      label: 'Providers',
-                      value: '${_dest.providers} verified',
-                      color: AppColors.success,
-                    )),
-                  ],
-                ),
+                child: _buildJourney(),
               ),
 
               SizedBox(height: 14.h),
@@ -4715,6 +4844,7 @@ class _CategoryBadge extends StatelessWidget {
 
 class _InfoTile extends StatelessWidget {
   const _InfoTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.value,
@@ -4957,4 +5087,11 @@ class _SeaCrossingSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What the map card shows: the starting point used and its best route (null when none reaches the destination).
+class MapCardJourney {
+  const MapCardJourney({required this.origin, required this.route});
+  final String origin;
+  final RouteOption? route;
 }

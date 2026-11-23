@@ -244,6 +244,8 @@ void main() {
 
     await tester.tap(find.text('Recommended'));
     await _pumpFor(tester, const Duration(milliseconds: 300));
+    // The selected card opens its steps, so the button is further down.
+    await tester.scrollUntilVisible(find.textContaining('Confirm Route'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.textContaining('Confirm Route'));
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(h.router.state.uri.path, AppRouter.generating);
@@ -269,6 +271,8 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 800));
     await tester.tap(find.text('Recommended'));
     await _pumpFor(tester, const Duration(milliseconds: 300));
+    // The selected card opens its steps, so the button is further down.
+    await tester.scrollUntilVisible(find.textContaining('Confirm Route'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.textContaining('Confirm Route'));
     await _pumpFor(tester, const Duration(milliseconds: 500));
     expect(h.router.state.uri.path, AppRouter.generating);

@@ -41,6 +41,16 @@ class TripOptions extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Moves the departure to [day], keeping the time of day. Today with no time chosen stays "now".
+  void setDay(DateTime day) {
+    final now = DateTime.now();
+    final today = day.year == now.year && day.month == now.month && day.day == now.day;
+    if (today && departsNow) return;
+    final t = departAt;
+    _departAt = DateTime(day.year, day.month, day.day, t.hour, t.minute);
+    notifyListeners();
+  }
+
   /// The query parameters the API takes.
   Map<String, dynamic> get query => {
         'passengers': _passengers,
