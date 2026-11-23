@@ -1,0 +1,86 @@
+# BiliRoute — Panel Revisions: Compliance
+
+Responses to the comments of the panel at the final oral defense, with what was changed and the evidence.
+Branch `panel-revisions`.
+
+## 1. "Fix the route line to your system for routing areas of destination points"
+
+### What was wrong
+
+The line the app draws on the map did not always follow the real way to a destination. For island destinations
+such as Higatangan, it drew a single straight dashed line from the tourist's location across land and sea, instead
+of the road to the port, the boat route across the water, and the island. After a first fix for that, a second
+problem showed: the app decided a destination "needs a boat" whenever any stored route to it included a boat — and
+almost every mainland destination has a route that starts on Maripipi. As a result, mainland trips (for example
+Naval to Agta Beach Resort) were drawn through Maripipi and across the sea, although they are reachable by road.
+Testing on a phone also found four smaller map errors that could stop a route from being drawn or show a wrong
+message (closing the map crashed, a selection could be cancelled before its route appeared, pins could crash while
+loading, and island routes said "You are at null").
+
+### What changed
+
+- Every destination and starting point now records the island it stands on: Biliran Mainland, Maripipi,
+  Higatangan or Sambawan. The 155 existing records were filled in from their map positions, with a backup taken
+  first; the Tourism Office can correct an island in the admin forms, and the Data health page lists any record
+  without one.
+- A boat is suggested only when the tourist and the destination are on different islands. The tourist's island
+  comes from their GPS position; without GPS the app never guesses it.
+- For a trip that needs a boat, the boat part comes only from routes that start on the tourist's own island.
+- The map draws island trips as the road to the departure port, then the sea lane traced by the Tourism Office in
+  the admin, then the island. Ports without a pin of their own are placed where their traced lane ends.
+- Mainland trips are drawn on the real roads only, with no sea segment.
+- The route never depends on whether the destination's card fits on the screen: if the pin is off-screen, only the
+  card is hidden. "Start Navigation" from Plan a trip always draws the route and frames the whole of it.
+- Closing and reopening the map, selecting a place while the pins are still loading, and pressing back with a
+  place selected all work without errors. Island routes now say "Go to Naval Port (solid line), then take the boat
+  to Higatangan Island (dashed line)."
+- Automated checks were added: a server check that no mainland destination is ever told it needs a boat
+  (`npm run check:sea`, 0 wrong answers out of 84 published destinations), and on-device tests of the drawn routes
+  (below).
+
+Commits: `6129847` (island field and backfill), `9dca0de` (server: boat only between islands), `e6ff74f` (admin
+forms), `948b2b6` (app: port route only when a boat is needed), `485db2b`, `118c069`, `96905e8`, `3026e07` (map
+errors B-36 to B-39), with the earlier island-route fixes `c32581e` and `286acb3`. Details: `AUDIT.md`, findings
+B-36 to B-39, B-41 and B-42.
+
+### Evidence
+
+On-device end-to-end test run, 2026-11-22, on an Android phone against the live data (fake GPS at the Naval Bus/Van
+Terminal, or at the Kawayan Terminal for Sambawan). A case passes only when the drawn route has no straight line
+where a road or traced lane exists, a mainland trip has no sea segment and no point on Maripipi, an island trip
+starts on the road and follows the traced lane (lane points in order within 5 m), and no error occurs while it runs.
+All 19 cases passed on the first attempt.
+
+| Case | Mode | Result | How the route was chosen |
+|---|---|---|---|
+| Agta Beach Resort | Personal | PASS | drive on the roads (OSRM) |
+| Backyard Brews Cafe (Eat) | Personal | PASS | drive on the roads (OSRM) |
+| A.R Hotel (Stay) | Personal | PASS | drive on the roads (OSRM) |
+| Higatangan Island | Personal | PASS | road to Naval Port, lane to Higatangan Port (Mabini) |
+| Sambawan Island | Personal | PASS | road to Kawayan Port, lane to Sambawan Island |
+| Location off → Agta Beach Resort | Personal | PASS | no route without GPS, no error |
+| Agta Beach Resort | Commute | PASS | road network, boarding at Talahid Junction 1 |
+| Backyard Brews Cafe (Eat) | Commute | PASS | road network, boarding at Bus/Van Terminal |
+| A.R Hotel (Stay) | Commute | PASS | road network, boarding at Bus/Van Terminal |
+| Higatangan Island | Commute | PASS | road to Naval Port, lane to Higatangan Port (Mabini) |
+| Sambawan Island | Commute | PASS | road to Kawayan Port, lane to Sambawan Island |
+| Location off → Agta Beach Resort | Commute | PASS | no route without GPS, no error |
+| Higatangan right after another route moved the camera away | Personal | PASS | road to Naval Port, lane to Mabini |
+| Higatangan right after another route moved the camera away | Commute | PASS | road to Naval Port, lane to Mabini |
+| Camera panned away while the route loads (Agta) | Personal | PASS | drive on the roads (OSRM) |
+| Camera panned away while the route loads (Agta) | Commute | PASS | road network, boarding at Talahid Junction 1 |
+| Start Navigation to Sambawan (outside the opening view) | Personal | PASS | route drawn, camera shows all of it, card shown |
+| Back with a place selected | Personal | PASS | place deselected, route removed, map stays open |
+| Close the map and reopen it | Personal | PASS | no errors |
+
+Screenshots from that run (in `docs/panel-compliance/`):
+
+| Destination | Personal | Commute |
+|---|---|---|
+| Agta Beach Resort (mainland) | `agta-personal.png` | `agta-commute.png` |
+| Higatangan Island | `higatangan-personal.png` | `higatangan-commute.png` |
+| Sambawan Island | `sambawan-personal.png` | `sambawan-commute.png` |
+
+Note on the screenshots: the destination card shown in them still displays placeholder details (estimated fare
+"Free", "3 verified" providers, "Hidden Gem" and other tags). These are not part of the route line; they are
+tracked as `AUDIT.md` B-40 (with B-01) and are being corrected in the fare and provider revisions.
