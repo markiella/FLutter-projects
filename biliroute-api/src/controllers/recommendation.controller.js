@@ -2,10 +2,11 @@ const { recommendRoutes, findRankedRoutes } = require('../services/recommendatio
 const { logRouteQuery } = require('../services/routeQuery.service');
 const { suggestStartingPoints } = require('../services/startingPointSuggestion.service');
 const { getAlgorithmParameters } = require('../services/algorithmParameters.service');
+const { buildJourneys } = require('../services/journey.service');
 
 exports.queryRecommendations = async (req, res, next) => {
   try {
-    const { originName, destinationId, preferenceProfile } = req.body;
+    const { originName, destinationId, preferenceProfile, passengers, fareBasis, departAt } = req.body;
 
     if (!originName || !destinationId) {
       return res.status(400).json({
@@ -14,11 +15,14 @@ exports.queryRecommendations = async (req, res, next) => {
       });
     }
 
-    const recommendations = await recommendRoutes({
+    const scored = await recommendRoutes({
       originName,
       destinationId,
       preferenceProfile: preferenceProfile || 'recommended',
     });
+    // Fares, times and labels for the chosen passengers, fare basis and departure; best weighted score first.
+    const recommendations = (await buildJourneys(scored, { originName, passengers, fareBasis, departAt }))
+      .sort((a, b) => b.recommendationScore - a.recommendationScore);
 
     res.status(200).json({
       success: true,
@@ -39,7 +43,7 @@ exports.queryRecommendations = async (req, res, next) => {
  */
 exports.getRankedRoutes = async (req, res, next) => {
   try {
-    const { originName, destinationId, travelDate } = req.query;
+    const { originName, destinationId, travelDate, passengers, fareBasis, departAt } = req.query;
 
     if (!originName || !destinationId) {
       return res.status(400).json({
@@ -48,7 +52,9 @@ exports.getRankedRoutes = async (req, res, next) => {
       });
     }
 
-    const routes = await findRankedRoutes({ originName, destinationId, travelDate });
+    const ranked = await findRankedRoutes({ originName, destinationId, travelDate });
+    // Connecting ride from the chosen point (B-43), fares for the passengers and basis, times, computed labels (B-44).
+    const routes = await buildJourneys(ranked, { originName, passengers, fareBasis, departAt });
 
     // F15 — usage logging. Fire-and-forget by design (never throws, never blocks the response);
     // the exact tourist GPS position is never part of this — only the already-resolved origin
@@ -109,6 +115,8 @@ exports.getPublicParameters = async (req, res, next) => {
         candidateCount: p.candidateCount,
         maxAccuracyM: p.maxAccuracyM,
         maxFixAgeSeconds: p.maxFixAgeSeconds,
+        transferBufferMinutes: p.transferBufferMinutes,
+        boatTransferBufferMinutes: p.boatTransferBufferMinutes,
         speeds: p.speeds,
         roadsideMessage: p.roadsideMessage,
         roadsideTips: p.roadsideTips,

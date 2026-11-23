@@ -1,0 +1,98 @@
+{
+  "_comment": "Shared fare calculator cases. Read by biliroute-api/src/__tests__/fareCalculator.test.js (Jest) and mobile_tourism_ai_app/test/fare_calculator_test.dart (Dart) so the two calculators cannot drift apart. `ride` is one ride: its mode, the FareRule that prices it (or null), and the network estimate per head (or null). `expect` is the priced line.",
+  "rides": [
+    {
+      "name": "per head: fare per head times passengers",
+      "ride": { "mode": "Multicab", "rule": { "farePerHead": 75, "farePerTrip": null, "maxPassengers": null, "negotiable": false, "kind": "official" }, "estimate": null },
+      "passengers": 3, "basis": "per_head",
+      "expect": { "kind": "official", "unit": "head", "count": 3, "unitAmount": 75, "amount": 225, "negotiable": false, "note": null }
+    },
+    {
+      "name": "per head, one passenger",
+      "ride": { "mode": "Multicab", "rule": { "farePerHead": 75, "farePerTrip": null, "maxPassengers": null, "negotiable": false, "kind": "official" }, "estimate": null },
+      "passengers": 1, "basis": "per_head",
+      "expect": { "kind": "official", "unit": "head", "count": 1, "unitAmount": 75, "amount": 75, "negotiable": false, "note": null }
+    },
+    {
+      "name": "per trip with a charter price: one vehicle for the group",
+      "ride": { "mode": "Habal-habal", "rule": { "farePerHead": 50, "farePerTrip": 150, "maxPassengers": 2, "negotiable": true, "kind": "official" }, "estimate": null },
+      "passengers": 2, "basis": "per_trip",
+      "expect": { "kind": "official", "unit": "trip", "count": 1, "unitAmount": 150, "amount": 150, "negotiable": true, "note": null }
+    },
+    {
+      "name": "per trip: more passengers than seats needs more vehicles",
+      "ride": { "mode": "Habal-habal", "rule": { "farePerHead": 50, "farePerTrip": 150, "maxPassengers": 2, "negotiable": true, "kind": "official" }, "estimate": null },
+      "passengers": 3, "basis": "per_trip",
+      "expect": { "kind": "official", "unit": "trip", "count": 2, "unitAmount": 150, "amount": 300, "negotiable": true, "note": null }
+    },
+    {
+      "name": "per trip without a charter price: per head times passengers, marked",
+      "ride": { "mode": "Multicab", "rule": { "farePerHead": 75, "farePerTrip": null, "maxPassengers": null, "negotiable": false, "kind": "official" }, "estimate": null },
+      "passengers": 2, "basis": "per_trip",
+      "expect": { "kind": "official", "unit": "head", "count": 2, "unitAmount": 75, "amount": 150, "negotiable": false, "note": "no charter price" }
+    },
+    {
+      "name": "charter-only ride in per head mode: the whole charter once, split shown",
+      "ride": { "mode": "Boat Charter", "rule": { "farePerHead": null, "farePerTrip": 2000, "maxPassengers": null, "negotiable": true, "kind": "estimate" }, "estimate": null },
+      "passengers": 3, "basis": "per_head",
+      "expect": { "kind": "estimate", "unit": "trip", "count": 1, "unitAmount": 2000, "amount": 2000, "negotiable": true, "note": "charter only", "eachAmount": 666.67 }
+    },
+    {
+      "name": "no FareRule: the network estimate per head",
+      "ride": { "mode": "Bus / Van / Multicab", "rule": null, "estimate": 60 },
+      "passengers": 2, "basis": "per_head",
+      "expect": { "kind": "estimate", "unit": "head", "count": 2, "unitAmount": 60, "amount": 120, "negotiable": false, "note": null }
+    },
+    {
+      "name": "no FareRule and no estimate: not yet available",
+      "ride": { "mode": "Multicab", "rule": null, "estimate": null },
+      "passengers": 1, "basis": "per_head",
+      "expect": { "kind": "none", "unit": null, "count": null, "unitAmount": null, "amount": null, "negotiable": false, "note": null }
+    },
+    {
+      "name": "habal-habal with no fare: negotiable, no amount",
+      "ride": { "mode": "Habal-habal", "rule": null, "estimate": null },
+      "passengers": 1, "basis": "per_head",
+      "expect": { "kind": "none", "unit": null, "count": null, "unitAmount": null, "amount": null, "negotiable": true, "note": null }
+    },
+    {
+      "name": "walking never has a fare",
+      "ride": { "mode": "Walk", "rule": null, "estimate": null },
+      "passengers": 3, "basis": "per_head",
+      "expect": { "kind": "walk", "unit": null, "count": null, "unitAmount": null, "amount": 0, "negotiable": false, "note": null }
+    },
+    {
+      "name": "a FareRule of ₱0 is not a price: not yet available",
+      "ride": { "mode": "Van", "rule": { "farePerHead": 0, "farePerTrip": null, "maxPassengers": null, "negotiable": false, "kind": "official" }, "estimate": null },
+      "passengers": 1, "basis": "per_head",
+      "expect": { "kind": "none", "unit": null, "count": null, "unitAmount": null, "amount": null, "negotiable": false, "note": null }
+    }
+  ],
+  "totals": [
+    {
+      "name": "all known",
+      "lines": [ { "kind": "official", "amount": 55, "mode": "Multicab", "negotiable": false }, { "kind": "official", "amount": 50, "mode": "Boat", "negotiable": false } ],
+      "expect": { "known": 105, "complete": true, "estimated": false, "negotiable": false, "open": [] }
+    },
+    {
+      "name": "an estimate makes the total approximate",
+      "lines": [ { "kind": "official", "amount": 55, "mode": "Multicab", "negotiable": false }, { "kind": "estimate", "amount": 60, "mode": "Multicab", "negotiable": false } ],
+      "expect": { "known": 115, "complete": true, "estimated": true, "negotiable": false, "open": [] }
+    },
+    {
+      "name": "habal-habal with no fare: known part plus the open part",
+      "lines": [ { "kind": "official", "amount": 75, "mode": "Multicab", "negotiable": false }, { "kind": "none", "amount": null, "mode": "Habal-habal", "negotiable": true } ],
+      "expect": { "known": 75, "complete": false, "estimated": false, "negotiable": true, "open": ["Habal-habal (negotiable)"] }
+    },
+    {
+      "name": "walking adds nothing and leaves the total complete",
+      "lines": [ { "kind": "walk", "amount": 0, "mode": "Walk", "negotiable": false }, { "kind": "official", "amount": 50, "mode": "Boat", "negotiable": false } ],
+      "expect": { "known": 50, "complete": true, "estimated": false, "negotiable": false, "open": [] }
+    },
+    {
+      "name": "nothing known",
+      "lines": [ { "kind": "none", "amount": null, "mode": "Multicab", "negotiable": false } ],
+      "expect": { "known": 0, "complete": false, "estimated": false, "negotiable": false, "open": ["Multicab (fare not yet available)"] }
+    }
+  ]
+}

@@ -72,6 +72,9 @@ const algorithmParametersSchema = new mongoose.Schema({
   maxAccuracyM: { ...positive, default: 30 },
   // τ — maximum age of a GPS fix (seconds)
   maxFixAgeSeconds: { ...positive, default: 8 },
+  // Minutes allowed for changing vehicles between two rides of a trip, and before boarding a boat.
+  transferBufferMinutes: { ...positive, default: 5 },
+  boatTransferBufferMinutes: { ...positive, default: 10 },
   // The advice shown when the suggested starting point is farther than T, and the note under every suggestion.
   roadsideMessage: { type: String, default: DEFAULT_TEXTS.roadsideMessage, trim: true, maxlength: 500 },
   roadsideTips: { type: [String], default: () => [...DEFAULT_TEXTS.roadsideTips] },

@@ -249,7 +249,7 @@ exports.getAlgorithmParameters = async (req, res, next) => {
   }
 };
 
-const PARAM_FIELDS = ['farThresholdM', 'walkingRangeM', 'candidateCount', 'maxAccuracyM', 'maxFixAgeSeconds', 'maxRoadConnectorM', 'roadsidePlaceM', 'roadsideDetourM', 'maxRoadOffsetM', 'outsideBiliranM', 'mapStopRadiusM'];
+const PARAM_FIELDS = ['farThresholdM', 'walkingRangeM', 'candidateCount', 'maxAccuracyM', 'maxFixAgeSeconds', 'maxRoadConnectorM', 'roadsidePlaceM', 'roadsideDetourM', 'maxRoadOffsetM', 'outsideBiliranM', 'mapStopRadiusM', 'transferBufferMinutes', 'boatTransferBufferMinutes'];
 const SPEED_FIELDS = ['bus', 'van', 'multicab', 'tricycle', 'habalHabal', 'walking', 'sikadSikad', 'motorcycle'];
 const OSRM_FIELDS = ['walkingBaseUrl', 'walkingProfile', 'drivingBaseUrl', 'drivingProfile', 'timeoutMs'];
 
