@@ -26,6 +26,7 @@ import {
   Anchor,
   Waypoints,
   HeartPulse,
+  Receipt,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../api/client';
@@ -48,6 +49,7 @@ const navItems: NavItem[] = [
   { path: '/sea-lanes', label: 'Sea Lanes', icon: <Anchor size={20} /> },
   { path: '/road-network', label: 'Road Network', icon: <Waypoints size={20} /> },
   { path: '/starting-points', label: 'Starting Points', icon: <MapPinned size={20} /> },
+  { path: '/fares', label: 'Fares', icon: <Receipt size={20} /> },
   { path: '/providers', label: 'Transport Providers', icon: <Bus size={20} /> },
   { path: '/schedules', label: 'Schedules', icon: <Calendar size={20} /> },
   { path: '/advisories', label: 'Advisories', icon: <AlertTriangle size={20} /> },

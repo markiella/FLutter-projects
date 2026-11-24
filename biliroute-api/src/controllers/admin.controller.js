@@ -262,8 +262,9 @@ exports.updateAlgorithmParameters = async (req, res, next) => {
     for (const f of PARAM_FIELDS) {
       if (body[f] === undefined) continue;
       const n = Number(body[f]);
-      if (!Number.isFinite(n) || n <= 0) {
-        return res.status(400).json({ success: false, message: `${f} must be a positive number` });
+      const zeroOk = f === 'transferBufferMinutes' || f === 'boatTransferBufferMinutes'; // 0 = no wait between rides
+      if (!Number.isFinite(n) || n < 0 || (n === 0 && !zeroOk)) {
+        return res.status(400).json({ success: false, message: `${f} must be a positive number${zeroOk ? ' or 0' : ''}` });
       }
       doc[f] = n;
     }

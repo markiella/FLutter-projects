@@ -7,7 +7,7 @@ const express = require('express');
  */
 function buildApp() {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' })); // as server.js
 
   app.use('/api/v1/auth', require('../../routes/auth.routes'));
   app.use('/api/v1/destinations', require('../../routes/destination.routes'));

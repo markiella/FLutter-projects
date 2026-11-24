@@ -397,13 +397,33 @@ void main() {
             final h = hook;
             if (h == null) return 'map not ready';
             if (h.selectedId != id && !await h.openCard(id)) return '$name is not on the map';
+            // The title row shows the total as soon as it is priced, with no scrolling (checked before anything scrolls).
+            final title = find.byKey(const Key('map-card-title-fare')); // on screen only
+            await tester.pump(const Duration(milliseconds: 300));
+            final titled = await pumpUntil(
+              tester,
+              () => title.evaluate().isNotEmpty && !textsUnder(title).contains('Pricing'),
+            );
+            final titleText = titled ? textsUnder(title).replaceFirst(' · ', '') : null;
+            String? titleProblem;
+            if (titleText == null) {
+              titleProblem = 'no total in the card title (${h.cardState})';
+            } else {
+              final r = tester.getRect(title.first);
+              final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+              if (r.top < 0 || r.bottom > screen.height || r.left < 0 || r.right > screen.width) {
+                titleProblem = 'the title total is outside the screen ($r)';
+              }
+            }
             final fare = await mapCardFare();
-            lastDetail = fare ?? '-';
+            lastDetail = '${fare ?? '-'} · title: ${titleText ?? '-'}';
             if (fare == null) {
               final tile = find.byKey(const Key('map-card-fare'), skipOffstage: false);
               final shown = tile.evaluate().isEmpty ? 'none' : '"${textsUnder(tile).replaceAll('\n', ' ')}"';
               return 'the card never finished pricing (${h.cardState}; fare tile: $shown)';
             }
+            if (titleProblem != null) return titleProblem;
+            if (titleText != fare) return 'the title shows "$titleText" but the fare tile "$fare"';
             return fareProblem(fare);
           });
         }
@@ -523,6 +543,8 @@ void main() {
             'mode': 'Multicab',
             'farePerHead': 75,
             'source': 'e2e (deleted after the run)',
+            // It duplicates the migrated Naval → Kawayan rule on purpose: the newer rule must win (B-47).
+            'allowDuplicate': true,
           },
         );
         ruleId = ((created.data as Map)['data'] as Map)['_id'] as String;

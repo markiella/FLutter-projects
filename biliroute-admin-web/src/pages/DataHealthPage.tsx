@@ -44,7 +44,20 @@ const CheckCard: React.FC<{ check: DataHealthCheck }> = ({ check }) => {
       {!ok && (
         <>
           <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.1rem', fontSize: '0.82rem', color: 'var(--text-primary)', display: 'grid', gap: '0.15rem' }}>
-            {check.items.map((item) => <li key={item}>{item}</li>)}
+            {check.items.map((item, i) => {
+              const text = typeof item === 'string' ? item : item.text;
+              const action = typeof item === 'string' ? undefined : item.action;
+              return (
+                <li key={`${i}-${text}`}>
+                  {text}
+                  {action && (
+                    <Link to={action.path} style={{ marginLeft: '0.5rem', fontSize: '0.76rem', fontWeight: 700, color: 'var(--royal-blue)', textDecoration: 'none', padding: '0.05rem 0.45rem', border: '1px solid var(--royal-blue)', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+                      {action.label}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
             {check.more > 0 && <li style={{ color: 'var(--text-muted)', listStyle: 'none', marginLeft: '-1.1rem' }}>…and {check.more} more</li>}
           </ul>
           <div>

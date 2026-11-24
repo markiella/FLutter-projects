@@ -9,6 +9,9 @@ const TravelGateway = require('../models/TravelGateway');
 const ContentPage = require('../models/ContentPage');
 const FareRule = require('../models/FareRule');
 const { validateNetwork } = require('./networkValidation.service');
+const { loadPlaces, resolve, pickRule, duplicates, norm } = require('./farePlaces.service');
+const { isWalk } = require('./fare.service');
+const { FARE_MODES } = require('../constants/fares');
 
 /**
  * "Data health": the places where the system still holds a placeholder, a draft, or something incomplete that a tourist
@@ -17,10 +20,13 @@ const { validateNetwork } = require('./networkValidation.service');
  */
 
 const SHOWN = 10; // how many examples each check lists
-const FIXED_FARE_MODES = ['Bus', 'Van', 'Multicab', 'Jeepney', 'Boat', 'Ferry']; // a ₱0 fare on these is a placeholder
 const LEGAL_PAGE_MIN_CHARACTERS = 400; // a published Privacy Policy or Terms shorter than this is a stub
 
-function check({ id, severity, title, why, fix, items }) {
+/**
+ * One check. An item is a line of text, or { text, action: { label, path } } for a line with its own button (e.g. "Add
+ * fare" opening the Fares form prefilled).
+ */
+function check({ id, severity, title, why, fix, items, shown = SHOWN }) {
   return {
     id,
     severity,
@@ -29,29 +35,55 @@ function check({ id, severity, title, why, fix, items }) {
     fix,
     status: items.length ? 'attention' : 'ok',
     count: items.length,
-    items: items.slice(0, SHOWN),
-    more: Math.max(0, items.length - SHOWN),
+    items: items.slice(0, shown),
+    more: Math.max(0, items.length - shown),
   };
+}
+
+/** Query string for the Fares form, prefilled with one end of a ride ("from"/"to"). */
+function placeQuery(prefix, place) {
+  if (!place || place.kind === 'name') return {};
+  return { [`${prefix}Kind`]: place.kind, [`${prefix}Name`]: place.name, ...(place.refId ? { [`${prefix}Ref`]: String(place.refId) } : {}) };
 }
 
 async function dataHealth() {
   const checks = [];
 
-  // 1. ₱0 fares on modes that have a fixed fare
-  const zeroFares = await Route.aggregate([
-    { $match: { isActive: true } },
-    { $unwind: '$steps' },
-    { $match: { 'steps.farePHP': 0, 'steps.transportMode': { $in: FIXED_FARE_MODES } } },
-    { $group: { _id: { from: '$steps.fromName', to: '$steps.toName', mode: '$steps.transportMode' }, routes: { $sum: 1 } } },
-    { $sort: { routes: -1 } },
+  // 1. Rides on published routes that no FareRule prices: tourists see an estimate or "Fare not yet available"
+  const [activeRoutes, fareRules, places] = await Promise.all([
+    Route.find({ isActive: true }).select('routeId steps.fromName steps.toName steps.transportMode').lean(),
+    FareRule.find({}).lean(),
+    loadPlaces(),
   ]);
+  const unpriced = new Map();
+  for (const r of activeRoutes) {
+    for (const st of r.steps || []) {
+      if (isWalk(st.transportMode) || pickRule(places, fareRules, st.fromName, st.toName, st.transportMode)) continue;
+      const from = resolve(places, st.fromName);
+      const to = resolve(places, st.toName);
+      const key = `${from.key}|${to.key}|${norm(st.transportMode)}`;
+      const entry = unpriced.get(key) || { from, to, mode: st.transportMode, routes: new Set() };
+      entry.routes.add(String(r.routeId || r._id));
+      unpriced.set(key, entry);
+    }
+  }
+  const unpricedRides = [...unpriced.values()].sort((x, y) => y.routes.size - x.routes.size || x.from.name.localeCompare(y.from.name));
   checks.push(check({
-    id: 'placeholder-fares',
+    id: 'rides-without-fare-rule',
     severity: 'high',
-    title: 'Hops with a ₱0 fare on a fixed-fare mode',
-    why: 'Tourists see "Fare varies" or "Free" for a bus, van, multicab, jeepney, boat or ferry hop, and the trip total is too low.',
-    fix: { label: 'Routes', path: '/routes' },
-    items: zeroFares.map((r) => `${r._id.from} → ${r._id.to} (${r._id.mode}) · ${r.routes} route${r.routes === 1 ? '' : 's'}`),
+    title: 'Rides with no fare rule',
+    why: 'No fare is set for these rides: tourists see an estimate (≈, from the road network) or "Fare not yet available", and the trip total is incomplete.',
+    fix: { label: 'Fares', path: '/fares' },
+    shown: 25,
+    items: unpricedRides.map((e) => {
+      // A combined network mode ("Bus / Van / Multicab") prefills its first mode that is on the Fares list.
+      const mode = FARE_MODES.find((m) => String(e.mode).split('/').some((x) => norm(x) === norm(m))) || '';
+      const query = new URLSearchParams({ add: '1', ...placeQuery('from', e.from), ...placeQuery('to', e.to), ...(mode ? { mode } : {}) });
+      return {
+        text: `${e.from.name} → ${e.to.name} · ${e.mode} · used by ${e.routes.size} route${e.routes.size === 1 ? '' : 's'}`,
+        action: { label: 'Add fare', path: `/fares?${query}` },
+      };
+    }),
   }));
 
   // 2. Getting to Biliran guides still carrying the draft notice
@@ -209,14 +241,40 @@ async function dataHealth() {
   }));
 
   // 14. Fare rules imported with conflicting stored amounts: the proposed amount must be checked
-  const toVerify = await FareRule.find({ source: /verify/i }).select('from.name to.name mode farePerHead farePerTrip').lean();
+  const toVerify = await FareRule.find({ source: /verify/i }).select('_id from.name to.name mode farePerHead farePerTrip').lean();
   checks.push(check({
     id: 'fare-rules-to-verify',
     severity: 'medium',
     title: 'Fare rules to verify',
     why: 'The stored routes had different amounts for the same ride; the most common one was kept and tourists see it.',
     fix: { label: 'Fares', path: '/fares' },
-    items: toVerify.map((r) => `${r.from.name} → ${r.to.name} · ${r.mode} · ₱${(r.farePerHead ?? r.farePerTrip ?? 0).toFixed(2)}`),
+    items: toVerify.map((r) => ({
+      text: `${r.from.name} → ${r.to.name} · ${r.mode} · ₱${(r.farePerHead ?? r.farePerTrip ?? 0).toFixed(2)}`,
+      action: { label: 'Edit', path: `/fares?edit=${r._id}` },
+    })),
+  }));
+
+  // 15. Duplicate fare rules (B-47): two rules price the same ride in the same direction; the newer one is used
+  const duplicatePairs = [];
+  for (let i = 0; i < fareRules.length; i++) {
+    for (let j = i + 1; j < fareRules.length; j++) {
+      if (duplicates(places, fareRules[i], fareRules[j])) duplicatePairs.push([fareRules[i], fareRules[j]]);
+    }
+  }
+  const newer = (x, y) => (new Date(x.updatedAt || 0) >= new Date(y.updatedAt || 0) ? [x, y] : [y, x]);
+  checks.push(check({
+    id: 'duplicate-fare-rules',
+    severity: 'medium',
+    title: 'Duplicate fare rules',
+    why: 'Two rules set the fare of the same ride; tourists get the one edited last, so the other is misleading in the admin.',
+    fix: { label: 'Fares', path: '/fares' },
+    items: duplicatePairs.map(([x, y]) => {
+      const [used, other] = newer(x, y);
+      return {
+        text: `${used.from.name} → ${used.to.name} · ${used.mode} (used) and ${other.from.name} → ${other.to.name} · ${other.mode}`,
+        action: { label: 'Edit the unused one', path: `/fares?edit=${other._id}` },
+      };
+    }),
   }));
 
   const attention = checks.filter((c) => c.status === 'attention');

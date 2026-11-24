@@ -87,4 +87,29 @@ function pickRule(places, rules, fromName, toName, mode) {
   return best;
 }
 
-module.exports = { loadPlaces, resolve, ruleEndKey, ruleCovers, pickRule, norm };
+/** The directed rides a rule prices: its own direction, and the reverse when it applies in reverse. */
+function ridesOf(places, rule) {
+  const f = ruleEndKey(places, rule.from);
+  const t = ruleEndKey(places, rule.to);
+  const rides = [`${f}>${t}`];
+  if (rule.appliesReverse) rides.push(`${t}>${f}`);
+  return rides;
+}
+
+/**
+ * Whether two rules are duplicates (B-47): the same mode, and at least one ride (from → to, in one direction) that both
+ * would price. A town and its main terminal are one place, so "Naval → Kawayan" duplicates "Bus/Van Terminal →
+ * Kawayan Terminal".
+ */
+function duplicates(places, a, b) {
+  if (norm(a.mode) !== norm(b.mode)) return false;
+  const ridesA = ridesOf(places, a);
+  return ridesOf(places, b).some((r) => ridesA.includes(r));
+}
+
+/** The existing rules that [candidate] duplicates, leaving out [excludeId] (the rule being edited). */
+function findDuplicates(places, rules, candidate, excludeId = null) {
+  return rules.filter((r) => String(r._id) !== String(excludeId) && duplicates(places, candidate, r));
+}
+
+module.exports = { loadPlaces, resolve, ruleEndKey, ruleCovers, pickRule, duplicates, findDuplicates, norm };

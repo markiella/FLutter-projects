@@ -14,6 +14,7 @@ import { SeaLanesPage } from '../pages/SeaLanesPage';
 import { RoadNetworkPage } from '../pages/RoadNetworkPage';
 import { ProvidersPage } from '../pages/ProvidersPage';
 import { StartingPointsPage } from '../pages/StartingPointsPage';
+import { FaresPage } from '../pages/FaresPage';
 import { SchedulesPage } from '../pages/SchedulesPage';
 import { AdvisoriesPage } from '../pages/AdvisoriesPage';
 import { EventsPage } from '../pages/EventsPage';
@@ -53,6 +54,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="road-network" element={<RoadNetworkPage />} />
         <Route path="providers" element={<ProvidersPage />} />
         <Route path="starting-points" element={<StartingPointsPage />} />
+        <Route path="fares" element={<FaresPage />} />
         <Route path="schedules" element={<SchedulesPage />} />
         <Route path="advisories" element={<AdvisoriesPage />} />
         <Route path="events" element={<EventsPage />} />

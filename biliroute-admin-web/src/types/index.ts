@@ -677,6 +677,11 @@ export interface AlgorithmParameters {
   roadsideTips: string[];
   /** Note shown under every suggestion. */
   estimateNote: string;
+  /** Minutes allowed to change rides (before a road ride / before a boat), in the journey's times. */
+  transferBufferMinutes: number;
+  boatTransferBufferMinutes: number;
+  /** The ride from a starting point to the route's first boarding place inside one town. */
+  inTownRideMode: 'Tricycle' | 'Multicab';
   updatedAt: string;
 }
 

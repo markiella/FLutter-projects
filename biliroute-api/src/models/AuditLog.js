@@ -78,6 +78,7 @@ const auditLogSchema = new mongoose.Schema({
       'edited_fare_rule',
       'deleted_fare_rule',
       'imported_fare_rules',
+      'undid_fare_import',
     ],
   },
 

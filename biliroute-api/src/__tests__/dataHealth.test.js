@@ -9,6 +9,7 @@ const EmergencyContact = require('../models/EmergencyContact');
 const ContentPage = require('../models/ContentPage');
 const LegSchedule = require('../models/LegSchedule');
 const TransportProvider = require('../models/TransportProvider');
+const FareRule = require('../models/FareRule');
 
 const app = buildApp();
 let admin;
@@ -50,8 +51,12 @@ describe('Admin data health: what a tourist would still see as a placeholder, dr
     await NetworkLeg.create({ legId: 'S99', kind: 'spur', fromName: 'A', toName: 'B', needsReview: true, geometry: { type: 'LineString', coordinates: [[124.4, 11.5], [124.41, 11.51]] } });
 
     const res = await get();
-    expect(byId(res, 'placeholder-fares')).toMatchObject({ status: 'attention', count: 1, severity: 'high', fix: { path: '/routes' } });
-    expect(byId(res, 'placeholder-fares').items[0]).toBe('Naval → Kawayan (Multicab) · 1 route'); // the habal-habal ₱0 is a pakyaw, not listed
+    // No fare rule prices either ride (the stored ₱0 fares no longer price anything).
+    expect(byId(res, 'rides-without-fare-rule')).toMatchObject({ status: 'attention', count: 2, severity: 'high', fix: { path: '/fares' } });
+    expect(byId(res, 'rides-without-fare-rule').items.find((i) => i.text.startsWith('Naval'))).toEqual({
+      text: 'Naval → Kawayan · Multicab · used by 1 route',
+      action: { label: 'Add fare', path: '/fares?add=1&fromKind=town&fromName=Naval&toKind=town&toName=Kawayan&mode=Multicab' },
+    });
     expect(byId(res, 'draft-guides').items).toEqual(['From Tacloban']);
     expect(byId(res, 'emergency-numbers').items).toEqual(['Coast Guard Biliran (Coast Guard)']);
     expect(byId(res, 'legal-pages').items[0]).toMatch(/Privacy Policy: \d+ characters/);
@@ -61,6 +66,42 @@ describe('Admin data health: what a tourist would still see as a placeholder, dr
     expect(byId(res, 'no-photos').items).toEqual([]); // a draft is not published, so it is not in this list
     expect(byId(res, 'unpublished-destinations').items[0]).toMatch(/Draft Falls \(draft\)/);
     expect(res.body.data.summary.high).toBe(5);
+  });
+
+  test('rides with no fare rule: grouped by ride, most-used first; a FareRule (town = its terminal) takes a ride off', async () => {
+    const dest = await createDestination({ name: 'Far Beach' });
+    const route = (id, steps) => Route.create({
+      routeId: id, label: 'Recommended', originName: 'Naval', destinationId: dest._id, destinationName: dest.name,
+      totalFarePHP: 0, totalDurationMinutes: 20, numberOfTransfers: 0, routeType: 'Land', isActive: true, steps,
+    });
+    const hop = (sequence, fromName, toName, transportMode) => ({ sequence, fromName, toName, transportMode, farePHP: 0, durationMinutes: 10 });
+    await route('r1', [hop(1, 'Naval', 'Kawayan', 'Multicab')]);
+    await route('r2', [hop(1, 'Naval', 'Kawayan', 'Multicab'), hop(2, 'Kawayan', 'Culaba', 'Jeepney')]);
+    await route('r3', [hop(1, 'Naval', 'Culaba', 'Van')]);
+
+    let c = byId(await get(), 'rides-without-fare-rule');
+    expect(c.items.map((i) => i.text)).toEqual([
+      'Naval → Kawayan · Multicab · used by 2 routes', // the ride two routes use first
+      'Kawayan → Culaba · Jeepney · used by 1 route',
+      'Naval → Culaba · Van · used by 1 route',
+    ]);
+    expect(c.items[1].action.path).toBe('/fares?add=1&fromKind=town&fromName=Kawayan&toKind=town&toName=Culaba&mode=Jeepney');
+
+    await FareRule.create({ from: { kind: 'town', name: 'Naval' }, to: { kind: 'town', name: 'Kawayan' }, mode: 'Multicab', farePerHead: 55 });
+    c = byId(await get(), 'rides-without-fare-rule');
+    expect(c.items.map((i) => i.text)).not.toContain('Naval → Kawayan · Multicab · used by 2 routes');
+    expect(c.count).toBe(2);
+  });
+
+  test('duplicate fare rules are listed, the one tourists get named first, with an Edit for the other', async () => {
+    const older = await FareRule.create({ from: { kind: 'town', name: 'Naval' }, to: { kind: 'town', name: 'Kawayan' }, mode: 'Multicab', farePerHead: 55 });
+    await new Promise((r) => setTimeout(r, 20));
+    await FareRule.create({ from: { kind: 'town', name: 'Kawayan' }, to: { kind: 'town', name: 'Naval' }, mode: 'Multicab', farePerHead: 60, appliesReverse: true });
+    await FareRule.create({ from: { kind: 'town', name: 'Naval' }, to: { kind: 'town', name: 'Kawayan' }, mode: 'Van', farePerHead: 60 }); // another mode
+    const c = byId(await get(), 'duplicate-fare-rules');
+    expect(c.count).toBe(1);
+    expect(c.items[0].text).toBe('Kawayan → Naval · Multicab (used) and Naval → Kawayan · Multicab');
+    expect(c.items[0].action.path).toBe(`/fares?edit=${older._id}`);
   });
 
   test('a filled-in item leaves the list', async () => {

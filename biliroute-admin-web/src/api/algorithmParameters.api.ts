@@ -10,6 +10,9 @@ export interface UpdateAlgorithmParametersPayload {
   maxRoadOffsetM?: number;
   outsideBiliranM?: number;
   mapStopRadiusM?: number;
+  transferBufferMinutes?: number;
+  boatTransferBufferMinutes?: number;
+  inTownRideMode?: 'Tricycle' | 'Multicab';
   composeSeaTrips?: boolean;
   candidateCount?: number;
   maxAccuracyM?: number;

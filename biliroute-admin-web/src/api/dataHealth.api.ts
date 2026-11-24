@@ -3,6 +3,8 @@ import type { ApiResponse } from '../types';
 
 export type DataHealthSeverity = 'high' | 'medium' | 'low';
 
+export type DataHealthItem = string | { text: string; action?: { label: string; path: string } };
+
 export interface DataHealthCheck {
   id: string;
   severity: DataHealthSeverity;
@@ -13,8 +15,8 @@ export interface DataHealthCheck {
   fix: { label: string; path: string };
   status: 'ok' | 'attention';
   count: number;
-  /** The first few examples; `more` is how many are not listed. */
-  items: string[];
+  /** The first few examples; `more` is how many are not listed. An item may carry its own button (e.g. "Add fare"). */
+  items: DataHealthItem[];
   more: number;
 }
 

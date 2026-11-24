@@ -6,7 +6,11 @@ import type { AlgorithmParameters, AlgorithmSpeeds } from '../../types';
 
 type NumKey =
   | 'farThresholdM' | 'walkingRangeM' | 'candidateCount' | 'maxAccuracyM' | 'maxFixAgeSeconds'
-  | 'maxRoadConnectorM' | 'roadsidePlaceM' | 'roadsideDetourM' | 'maxRoadOffsetM' | 'outsideBiliranM' | 'mapStopRadiusM';
+  | 'maxRoadConnectorM' | 'roadsidePlaceM' | 'roadsideDetourM' | 'maxRoadOffsetM' | 'outsideBiliranM' | 'mapStopRadiusM'
+  | 'transferBufferMinutes' | 'boatTransferBufferMinutes';
+
+/** Values that may be 0 (no wait); every other value must be above 0. */
+const ZERO_ALLOWED: string[] = ['transferBufferMinutes', 'boatTransferBufferMinutes'];
 
 const PARAMS: { key: NumKey; label: string; unit: string; hint: string }[] = [
   { key: 'farThresholdM', label: 'T — far warning distance', unit: 'm', hint: 'Straight-line distance beyond which the suggestion carries the far warning.' },
@@ -20,6 +24,8 @@ const PARAMS: { key: NumKey; label: string; unit: string; hint: string }[] = [
   { key: 'candidateCount', label: 'k — candidates', unit: '', hint: 'Nearest starting points refined with road distance (1 suggested + k-1 alternatives).' },
   { key: 'maxAccuracyM', label: 'A — max GPS accuracy', unit: 'm', hint: 'A worse fix asks the tourist to refresh or set the location manually.' },
   { key: 'maxFixAgeSeconds', label: 'τ — max GPS fix age', unit: 's', hint: 'An older fix asks the tourist to refresh or set the location manually.' },
+  { key: 'transferBufferMinutes', label: 'Transfer wait', unit: 'min', hint: 'Time to change rides, shown as "Wait ~n min" between two road rides and counted in the trip time.' },
+  { key: 'boatTransferBufferMinutes', label: 'Transfer wait before a boat', unit: 'min', hint: 'Time to get from a ride onto a boat (buying a ticket, boarding), used before every boat instead.' },
 ];
 
 const SPEEDS: { key: keyof AlgorithmSpeeds; label: string; use: string }[] = [
@@ -54,6 +60,7 @@ export const AlgorithmParametersEditor: React.FC = () => {
   const [values, setValues] = useState<Record<string, string>>({});
   const [osrm, setOsrm] = useState({ walkingBaseUrl: '', drivingBaseUrl: '' });
   const [texts, setTexts] = useState({ roadsideMessage: '', roadsideTips: '', estimateNote: '' });
+  const [inTownRideMode, setInTownRideMode] = useState<AlgorithmParameters['inTownRideMode']>('Tricycle');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -93,6 +100,7 @@ export const AlgorithmParametersEditor: React.FC = () => {
       setValues(v);
       setOsrm({ walkingBaseUrl: d.osrm.walkingBaseUrl, drivingBaseUrl: d.osrm.drivingBaseUrl });
       setTexts({ roadsideMessage: d.roadsideMessage, roadsideTips: d.roadsideTips.join('\n'), estimateNote: d.estimateNote });
+      setInTownRideMode(d.inTownRideMode ?? 'Tricycle');
     } catch (err: unknown) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : 'Failed to load algorithm parameters.' });
     }
@@ -105,8 +113,8 @@ export const AlgorithmParametersEditor: React.FC = () => {
   const save = async () => {
     const num = (k: string) => Number(values[k]);
     const keys = [...PARAMS.map((p) => p.key as string), ...SPEEDS.map((s) => `speed.${s.key}`)];
-    if (keys.some((k) => !Number.isFinite(num(k)) || num(k) <= 0)) {
-      setMessage({ ok: false, text: 'Every value must be a positive number.' });
+    if (keys.some((k) => !Number.isFinite(num(k)) || num(k) < 0 || (num(k) === 0 && !ZERO_ALLOWED.includes(k)))) {
+      setMessage({ ok: false, text: 'Every value must be a positive number (the transfer waits may be 0).' });
       return;
     }
     if (!texts.roadsideMessage.trim() || !texts.estimateNote.trim()) {
@@ -130,6 +138,9 @@ export const AlgorithmParametersEditor: React.FC = () => {
         candidateCount: Math.round(num('candidateCount')),
         maxAccuracyM: num('maxAccuracyM'),
         maxFixAgeSeconds: num('maxFixAgeSeconds'),
+        transferBufferMinutes: Math.round(num('transferBufferMinutes')),
+        boatTransferBufferMinutes: Math.round(num('boatTransferBufferMinutes')),
+        inTownRideMode,
         speeds,
         osrm,
         roadsideMessage: texts.roadsideMessage.trim(),
@@ -197,6 +208,24 @@ export const AlgorithmParametersEditor: React.FC = () => {
               <span style={hintStyle}>{s.use}</span>
             </div>
           ))}
+        </div>
+      </div>
+
+      <div>
+        <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 0.5rem' }}>Connecting ride inside a town</h3>
+        <div style={{ maxWidth: '320px' }}>
+          <label style={labelStyle} htmlFor="in-town-ride-mode">Mode</label>
+          <select
+            id="in-town-ride-mode" style={{ ...inputStyle, backgroundColor: '#FFFFFF' }} value={inTownRideMode}
+            onChange={(e) => setInTownRideMode(e.target.value as AlgorithmParameters['inTownRideMode'])}
+          >
+            <option value="Tricycle">Tricycle</option>
+            <option value="Multicab">Multicab</option>
+          </select>
+          <span style={hintStyle}>
+            When the chosen starting point and the route's first boarding place are in the same town (e.g. Bliss Calumpang to
+            Naval's Bus/Van Terminal), the trip begins with a ride of this mode.
+          </span>
         </div>
       </div>
 

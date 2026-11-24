@@ -20,6 +20,9 @@ router.get('/recommendation-settings', adminController.getRecommendationSettings
 router.patch('/recommendation-settings/:profileKey', adminController.updateRecommendationSettings);
 router.get('/fare-rules', fareRuleController.listFareRules);
 router.post('/fare-rules', fareRuleController.createFareRule);
+router.post('/fare-rules/import', fareRuleController.importFareRules);
+router.get('/fare-rules/imports', fareRuleController.listFareImports);
+router.post('/fare-rules/imports/:id/undo', fareRuleController.undoFareImport);
 router.get('/fare-rules/:id', fareRuleController.getFareRule);
 router.patch('/fare-rules/:id', fareRuleController.updateFareRule);
 router.delete('/fare-rules/:id', fareRuleController.deleteFareRule);

@@ -31,6 +31,8 @@ const NOUNS: [RegExp, string][] = [
   [/events/, 'Event'],
   [/reviews/, 'Review'],
   [/field-surveys/, 'Field survey'],
+  [/fare-rules\/imports?/, 'Fares upload'],
+  [/fare-rules/, 'Fare rule'],
   [/support/, 'Support content'],
   [/parameters|weights|recommendation/, 'Recommendation settings'],
 ];
@@ -110,7 +112,8 @@ apiClient.interceptors.response.use(
           : 'An API error occurred.');
 
       show(errorMessage);
-      return Promise.reject(new Error(errorMessage));
+      // Status and body stay on the error, for callers that act on them (e.g. a duplicate fare rule, 409).
+      return Promise.reject(Object.assign(new Error(errorMessage), { status, data: error.response.data }));
     } else if (error.request) {
       show('Unable to connect to BiliRoute Server.');
       return Promise.reject(

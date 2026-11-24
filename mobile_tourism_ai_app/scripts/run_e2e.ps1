@@ -15,6 +15,8 @@ param(
   [ValidateSet('map_routes', 'fares')] [string]$Target = 'map_routes',
   # fares only: sections to run, e.g. -Only mapcard,farerule (itinerary, mapcard, selection, farerule)
   [string]$Only = '',
+  # Skip putting the normal app back on the phone after the run.
+  [switch]$NoReinstall,
   [string]$ApiHealth = 'http://127.0.0.1:5000/api/v1/health'
 )
 
@@ -140,6 +142,16 @@ do {
   }
 } while ($stalled -and $attempt -lt 3)
 $driveExit = if ($stalled) { 1 } else { $proc.ExitCode }
+
+# 4b. flutter drive uninstalls its test build at the end: put the normal app (lib/main.dart, debug) back on the phone.
+if (-not $NoReinstall) {
+  Write-Host 'Reinstalling the normal BiliRoute debug build on the phone...'
+  & flutter build apk --debug 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host "$_" }
+  $apk = Join-Path $root 'build\app\outputs\flutter-apk\app-debug.apk'
+  $installOut = & adb -s $Device install -r $apk 2>&1
+  if ($LASTEXITCODE -eq 0) { Write-Host 'BiliRoute installed on the phone.' }
+  else { Write-Host "Reinstall failed: $installOut" -ForegroundColor Yellow }
+}
 
 # 5. Table
 Write-Host ''

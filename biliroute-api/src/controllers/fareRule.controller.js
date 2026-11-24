@@ -1,70 +1,42 @@
 const mongoose = require('mongoose');
 const FareRule = require('../models/FareRule');
 const StartingPoint = require('../models/StartingPoint');
-const Destination = require('../models/Destination');
-const { FARE_MODES, FARE_KINDS, NEGOTIABLE_MODES } = require('../constants/fares');
-const { BILIRAN_MUNICIPALITIES } = require('../constants/municipalities');
 const { logAudit } = require('../services/audit.service');
+const { loadPlaces, findDuplicates } = require('../services/farePlaces.service');
+const FareImport = require('../models/FareImport');
+const { planImport, applyImport, undoImport } = require('../services/fareImport.service');
 
 /**
  * Admin CRUD for FareRules — the single source of the fares the app shows. Every change goes to the audit log.
  * The app prices journeys from these rules on each request, so a change shows on the next search (no release).
  */
 
-const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
-const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const { fieldsFrom, labelOf, escapeRegex } = require('../services/fareRuleFields.service');
 
-/** Checks one end ({ kind, refId | name }) against the lists and returns it with the name as stored there. */
-async function placeFrom(end, label) {
-  if (!end || typeof end !== 'object') throw badRequest(`${label} is required`);
-  const { kind } = end;
-  if (kind === 'town') {
-    const town = BILIRAN_MUNICIPALITIES.find((t) => t.toLowerCase() === String(end.name || '').trim().toLowerCase());
-    if (!town) throw badRequest(`${label}: unknown town "${end.name}"`);
-    return { kind, refId: null, name: town };
-  }
-  if (kind !== 'startingPoint' && kind !== 'destination') throw badRequest(`${label}: kind must be startingPoint, town or destination`);
-  if (!mongoose.isValidObjectId(end.refId)) throw badRequest(`${label}: pick the ${kind === 'startingPoint' ? 'starting point' : 'destination'} from the list`);
-  const Model = kind === 'startingPoint' ? StartingPoint : Destination;
-  const doc = await Model.findById(end.refId).select('name').lean();
-  if (!doc) throw badRequest(`${label}: ${kind} not found`);
-  return { kind, refId: doc._id, name: doc.name };
+/**
+ * B-47: a rule that would price a ride another rule already prices (same mode, same direction; a town is its main
+ * terminal) is refused with 409 and the existing rule, so the admin can edit that one instead. `allowDuplicate: true`
+ * saves it anyway (the newer one then wins, see pickRule).
+ */
+async function duplicateResponse(res, fields, body, excludeId = null) {
+  if (body.allowDuplicate === true) return false;
+  const [places, rules] = await Promise.all([loadPlaces(), FareRule.find({}).lean()]);
+  const dups = findDuplicates(places, rules, fields, excludeId);
+  if (!dups.length) return false;
+  res.status(409).json({
+    success: false,
+    code: 'DUPLICATE_FARE_RULE',
+    message: `A fare rule for this ride already exists: ${labelOf(dups[0])}. Edit that one instead, or save anyway.`,
+    duplicates: dups,
+  });
+  return true;
 }
 
-const numberOrNull = (v, label, { min = 0 } = {}) => {
-  if (v === undefined || v === null || v === '') return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < min) throw badRequest(`${label} must be a number of at least ${min}`);
-  return n;
-};
-
-/** The rule's fields from a request body; `existing` fills what an edit leaves out. */
-async function fieldsFrom(body, existing = null) {
-  const pick = (k) => (body[k] !== undefined ? body[k] : existing ? existing[k] : undefined);
-  const mode = pick('mode');
-  if (!FARE_MODES.includes(mode)) throw badRequest(`mode must be one of: ${FARE_MODES.join(', ')}`);
-  const kind = pick('kind') ?? 'official';
-  if (!FARE_KINDS.includes(kind)) throw badRequest(`kind must be one of: ${FARE_KINDS.join(', ')}`);
-  const fields = {
-    from: body.from !== undefined ? await placeFrom(body.from, 'From') : existing.from,
-    to: body.to !== undefined ? await placeFrom(body.to, 'To') : existing.to,
-    mode,
-    farePerHead: numberOrNull(pick('farePerHead'), 'Per head fare'),
-    farePerTrip: numberOrNull(pick('farePerTrip'), 'Per trip fare'),
-    maxPassengers: numberOrNull(pick('maxPassengers'), 'Max passengers', { min: 1 }),
-    negotiable: Boolean(pick('negotiable') ?? NEGOTIABLE_MODES.includes(mode)),
-    appliesReverse: Boolean(pick('appliesReverse')),
-    kind,
-    source: String(pick('source') ?? '').trim(),
-  };
-  if (fields.from.name === fields.to.name && fields.from.kind === fields.to.kind) throw badRequest('From and To must differ');
-  if (fields.farePerHead === null && fields.farePerTrip === null && !fields.negotiable) {
-    throw badRequest('Give a per head or per trip fare, or mark the fare negotiable');
-  }
-  return fields;
-}
-
-const labelOf = (r) => `${r.from.name} → ${r.to.name} · ${r.mode}`;
+/** Whether an edit changes what the rule covers (places, mode or direction); a fare-only edit is never a new duplicate. */
+const coverageChanged = (before, after) =>
+  String(before.from.kind) !== String(after.from.kind) || String(before.from.name) !== String(after.from.name) ||
+  String(before.to.kind) !== String(after.to.kind) || String(before.to.name) !== String(after.to.name) ||
+  before.mode !== after.mode || Boolean(before.appliesReverse) !== Boolean(after.appliesReverse);
 
 /** GET /admin/fare-rules?q=&mode=&town= */
 exports.listFareRules = async (req, res, next) => {
@@ -111,6 +83,7 @@ exports.getFareRule = async (req, res, next) => {
 exports.createFareRule = async (req, res, next) => {
   try {
     const fields = await fieldsFrom(req.body || {});
+    if (await duplicateResponse(res, fields, req.body || {})) return;
     const rule = await FareRule.create({ ...fields, createdBy: req.userId, updatedBy: req.userId });
     await logAudit({
       actorId: req.userId,
@@ -137,6 +110,7 @@ exports.updateFareRule = async (req, res, next) => {
     if (!rule) return res.status(404).json({ success: false, message: 'Fare rule not found' });
     const before = rule.toObject();
     const fields = await fieldsFrom(req.body || {}, before);
+    if (coverageChanged(before, fields) && await duplicateResponse(res, fields, req.body || {}, rule._id)) return;
     rule.set({ ...fields, updatedBy: req.userId });
     await rule.save();
     await logAudit({
@@ -174,6 +148,76 @@ exports.deleteFareRule = async (req, res, next) => {
       ipAddress: req.ip,
     });
     res.status(200).json({ success: true, message: 'Fare rule deleted' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /admin/fare-rules/import  { csv, fileName?, dryRun? }
+ * dryRun (the default) returns the plan row by row and saves nothing; dryRun: false applies it (rows marked skip are
+ * left out), records the batch for undo and writes one audit entry.
+ */
+exports.importFareRules = async (req, res, next) => {
+  try {
+    const { csv, fileName = '', dryRun = true } = req.body || {};
+    if (typeof csv !== 'string' || !csv.trim()) return res.status(400).json({ success: false, message: 'Attach a CSV file' });
+    const plan = await planImport(csv);
+    if (plan.error) return res.status(400).json({ success: false, message: plan.error });
+    if (dryRun !== false) return res.status(200).json({ success: true, dryRun: true, data: plan });
+
+    const batch = await applyImport(plan, { userId: req.userId, fileName: String(fileName).slice(0, 200) });
+    await logAudit({
+      actorId: req.userId,
+      actorName: req.user && req.user.fullName,
+      action: 'imported_fare_rules',
+      entityType: 'fare_rule',
+      entityId: batch._id,
+      entityLabel: `CSV ${fileName || 'upload'}: ${batch.created.length} created, ${batch.updated.length} changed, ${plan.summary.skip} skipped`,
+      newValue: { importId: batch._id, summary: plan.summary, created: batch.created, updated: batch.updated.map((u) => u.id) },
+      ipAddress: req.ip,
+    });
+    res.status(201).json({ success: true, dryRun: false, data: { ...plan, importId: batch._id } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** GET /admin/fare-rules/imports — the latest uploads, newest first. */
+exports.listFareImports = async (req, res, next) => {
+  try {
+    const imports = await FareImport.find({}).sort({ createdAt: -1 }).limit(10).populate('createdBy', 'fullName').lean();
+    res.status(200).json({
+      success: true,
+      data: imports.map((i) => ({
+        _id: i._id, fileName: i.fileName, createdAt: i.createdAt, createdBy: i.createdBy && i.createdBy.fullName,
+        created: i.created.length, updated: i.updated.length, skipped: i.skipped, undoneAt: i.undoneAt,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** POST /admin/fare-rules/imports/:id/undo — removes what the upload created and restores what it changed. */
+exports.undoFareImport = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Upload not found' });
+    const batch = await FareImport.findById(req.params.id);
+    if (!batch) return res.status(404).json({ success: false, message: 'Upload not found' });
+    if (batch.undoneAt) return res.status(409).json({ success: false, message: 'This upload was already undone' });
+    const result = await undoImport(batch, req.userId);
+    await logAudit({
+      actorId: req.userId,
+      actorName: req.user && req.user.fullName,
+      action: 'undid_fare_import',
+      entityType: 'fare_rule',
+      entityId: batch._id,
+      entityLabel: `Undo CSV ${batch.fileName || 'upload'}: ${result.removed} removed, ${result.restored} restored`,
+      newValue: result,
+      ipAddress: req.ip,
+    });
+    res.status(200).json({ success: true, data: result });
   } catch (error) {
     next(error);
   }

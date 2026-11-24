@@ -87,7 +87,13 @@ tracked as `AUDIT.md` B-40 (with B-01) and are being corrected in the fare and p
 
 ## 2. Fares: "localize fare", "Per trip or Per head", "computations for Point A to Point B", "Total fare should be reflected"
 
-Status: steps (a) data model, (b) calculator and API, (c) app screens done; (d) admin Fares page and (e) CSV upload to follow.
+Status: done. (a) data model, (b) calculator and API, (c) app screens, (d) admin Fares page with CSV upload and Data health.
+
+In the admin: **Fares** lists every rule (search, filter by town and mode) with add, edit and delete from dropdowns (no typed
+place names); a rule that would duplicate another is refused with the existing one to edit instead. **Upload CSV** shows
+what each row would do (new, change, same, skipped with the reason) before anything is saved, and a confirmed upload can
+be undone. **Data health** lists the rides no rule prices yet, most-used first, each with an **Add fare** button that opens
+the form prefilled, plus the rules to verify and any duplicates. Every change is in the audit log.
 
 ### What changed
 

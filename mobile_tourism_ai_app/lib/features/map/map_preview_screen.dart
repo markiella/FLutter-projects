@@ -3968,14 +3968,52 @@ class _DestinationModalState extends State<_DestinationModal>
             ),
             SizedBox(width: 8.w),
             Expanded(
-              child: Text(
-                _dest.name,
-                maxLines:  1,
-                overflow:  TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize:   13.sp,
-                  fontWeight: FontWeight.w800,
-                  color:      AppColors.textPrimary,
+              // "Higatangan Island · ≈ ₱200.00": the trip total on the always-visible row, from the same journey as the
+              // fare tile, so it follows passengers and Per head / Per trip. The name gives way first when space is short.
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                key: const Key('map-card-title'),
+                children: [
+                  Flexible(
+                    child: Text(
+                      _dest.name,
+                      maxLines:  1,
+                      overflow:  TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize:   13.sp,
+                        fontWeight: FontWeight.w800,
+                        color:      AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (widget.loadJourney != null)
+                    // The total takes what it needs, up to 60% of the row; the name has the rest.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+                      child: FutureBuilder<MapCardJourney?>(
+                      future: _journey,
+                      builder: (context, snap) {
+                        final done = snap.connectionState == ConnectionState.done;
+                        final j = snap.data;
+                        final total = !done
+                            ? null
+                            : j?.route?.journeyFor().total.text ?? (j != null ? 'Fare not yet available' : null);
+                        if (total == null) return const SizedBox.shrink();
+                        return Text(
+                          ' · $total',
+                          key: const Key('map-card-title-fare'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize:   12.5.sp,
+                            fontWeight: FontWeight.w800,
+                            color:      AppColors.accent,
+                          ),
+                        );
+                      },
+                      ),
+                    ),
+                ],
                 ),
               ),
             ),
