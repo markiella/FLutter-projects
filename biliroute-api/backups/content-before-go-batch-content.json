@@ -1,0 +1,342 @@
+{
+  "savedAt": "2026-11-24T15:12:34.157Z",
+  "destinations": [
+    {
+      "_id": "6abf26c7b77a22f1ee812144",
+      "content": {
+        "thingsToDo": [
+          "Swimming",
+          "Snorkeling",
+          "Kayaking",
+          "Island Hopping to Dalutan Island",
+          "Sunset Viewing"
+        ],
+        "whatToBring": [],
+        "safetyReminders": []
+      },
+      "description": "Biliran's most popular beach, with powdery white sand and the calm turquoise waters of the Biliran Strait, facing nearby Dalutan Island. A family-run resort here has welcomed guests since the early 1980s. (Compiled from public tourism sources — not yet BiliRoute field-verified.)"
+    },
+    {
+      "_id": "6abf26c8b77a22f1ee81214d",
+      "content": {
+        "thingsToDo": [
+          "Nature Walking",
+          "Historical Marker Visit",
+          "Hiking"
+        ],
+        "whatToBring": [],
+        "safetyReminders": []
+      },
+      "description": "A nature park in Barangay Canila named after the fodder grass still growing on its slopes, once part of a cattle ranch. It holds the province's first national historical marker, unveiled in 2008 for Biliran pueblo's 296th founding anniversary, near the Padre Gaspar Shrine. (Compiled from public tourism sources — not yet BiliRoute field-verified.)"
+    },
+    {
+      "_id": "6ad395398ad348a1fb6186ec",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb6186ef",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb6186f2",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb6186f5",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb6186f8",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb6186fb",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb6186fe",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618701",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618704",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618707",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb61870a",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb61870d",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618710",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618713",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618718",
+      "description": "Discover the natural beauty of Higatangan Island, a captivating island destination located off the coast of Naval, Biliran. Known for its stunning white sand beaches, crystal-clear turquoise waters, and picturesque shifting sandbar, the island offers a relaxing escape for travelers seeking adventure and tranquility. Its unique coastal landscape, scenic rock formations, and breathtaking ocean views make it an ideal destination for swimming, beach exploration, photography, and island hopping.\n\nWhether you're looking for a peaceful getaway or an exciting tropical adventure, Higatangan Island offers an unforgettable experience where you can appreciate the beauty of Biliran's natural wonders.",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb61871b",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb61871e",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618723",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618726",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    },
+    {
+      "_id": "6ad3953a8ad348a1fb618729",
+      "description": "",
+      "content": {
+        "thingsToDo": [],
+        "whatToBring": [],
+        "safetyReminders": []
+      }
+    }
+  ],
+  "setFields": {
+    "6abf26c7b77a22f1ee812144": [
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb61870a": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618713": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618726": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb6186f2": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad395398ad348a1fb6186ec": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb6186f8": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb6186f5": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618718": [
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618729": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb6186fe": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6abf26c8b77a22f1ee81214d": [
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb6186ef": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb61871b": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618710": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618723": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb61870d": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618707": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618701": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb618704": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb6186fb": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ],
+    "6ad3953a8ad348a1fb61871e": [
+      "description",
+      "content.thingsToDo",
+      "content.whatToBring",
+      "content.safetyReminders"
+    ]
+  }
+}
