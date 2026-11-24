@@ -25,3 +25,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright (admin e2e)
+e2e-report/
+e2e-results/

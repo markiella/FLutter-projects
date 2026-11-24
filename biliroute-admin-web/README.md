@@ -30,3 +30,12 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Browser tests (Playwright)
+
+`npm run e2e` starts a test API on port 5055 over the **`biliroute_e2e`** database and the admin on port 5174, then runs
+the tests in `e2e/` (sign in, Fares add / edit / duplicate warning / delete, CSV preview → apply → undo, Data health
+"Add fare"). Every test file empties and reseeds the test database (`biliroute-api/src/scripts/seedE2e.js`). Both the
+runner and the seed refuse any database whose name does not end in `_e2e`, so the live `biliroute` database is never
+touched. Failures leave screenshots and traces in `e2e-results/` and a report in `e2e-report/`.
+First time only: `npx playwright install chromium`.
