@@ -12,7 +12,11 @@
     "import:starting-points": "node src/scripts/importStartingPoints.js",
     "seed:support": "node src/scripts/seedSupportContent.js",
     "test": "jest --runInBand",
-    "check:sea": "node src/scripts/checkSeaCrossing.js"
+    "check:sea": "node src/scripts/checkSeaCrossing.js",
+    "serve": "node scripts/serve.js",
+    "serve:stop": "pm2 stop biliroute-api",
+    "serve:logs": "pm2 logs biliroute-api",
+    "serve:status": "pm2 list"
   },
   "keywords": [
     "biliran",
@@ -42,6 +46,7 @@
     "jest": "^30.5.2",
     "mongodb-memory-server": "^11.2.0",
     "nodemon": "^3.1.4",
+    "pm2": "7.1.2",
     "supertest": "^7.2.2"
   },
   "engines": {

@@ -10,8 +10,11 @@ const connectDB = require('./src/config/database');
 const errorHandler = require('./src/middleware/errorHandler');
 const Advisory = require('./src/models/Advisory');
 
-// Initialize MongoDB connection
-connectDB();
+// Initialize MongoDB connection (retries with backoff until MongoDB answers; see src/config/database.js)
+connectDB().catch((err) => {
+  console.error(`❌ MongoDB: ${err.message}`);
+  process.exit(1);
+});
 
 const app = express();
 
