@@ -7,6 +7,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 
@@ -16,10 +17,10 @@ import '../../../core/router/app_router.dart';
 import '../../../core/services/location_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/destination_model.dart';
-import '../../../data/providers/biliran_providers.dart';
-import '../../../data/providers/service_provider.dart';
 import '../../../widgets/ambient/ambient_particles.dart';
+import '../../home/listing_tabs.dart';
 import '../../reviews/widgets/reviews_section.dart';
+import '../repositories/destination_repository.dart';
 import '../widgets/transport_mode_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,15 +51,6 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
   // Gallery = primary image + extras
   List<String> get _gallery => item.galleryAssets;
 
-  // Providers relevant to this destination
-  List<ServiceProvider> get _providers {
-    return BiliranProviders.verified
-        .where((p) => p.routeSegment.toLowerCase().contains(
-              item.title.split(' ').first.toLowerCase(),
-            ))
-        .take(4)
-        .toList();
-  }
 
   @override
   void initState() {
@@ -113,6 +105,9 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
                   ),
                 ),
 
+                // 2b. The same place under other tabs ("Also listed under: Eat · Stay")
+                SliverToBoxAdapter(child: _AlsoListedUnder(item: item)),
+
                 // 3. About section
                 SliverToBoxAdapter(
                   child: Padding(
@@ -139,21 +134,18 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
                   ),
                 ),
 
-                // 5. Entrance fees & packages
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
-                    child: _FeesAndPackagesSection(item: item, shimmerCtrl: _shimmerCtrl),
+                // 5. Entrance fees & packages (a place to eat or stay without any is left out)
+                if (item.listingType == 'Go' ||
+                    item.entranceFee > 0 || item.envFee > 0 || item.cottageFee != null || item.packages.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
+                      child: _FeesAndPackagesSection(item: item, shimmerCtrl: _shimmerCtrl),
+                    ),
                   ),
-                ),
 
-                // 6. Verified providers
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
-                    child: _ProvidersSection(providers: _providers, item: item),
-                  ),
-                ),
+                // 6. Providers: not shown until Phase 4 brings verified providers from the admin (AUDIT B-01). The
+                //    built-in list was sample data and is never shown, on any listing type.
 
                 // 7. Mini map
                 SliverToBoxAdapter(
@@ -649,8 +641,10 @@ class _AboutSection extends StatelessWidget {
           ),
 
           if (expanded) ...[
-            _BulletSection(title: 'Things To Do',   icon: Icons.check_circle_outline_rounded, color: AppColors.accentSoft, items: item.thingsToDo),
-            _BulletSection(title: 'What To Bring',  icon: Icons.backpack_rounded,             color: AppColors.info,       items: item.whatToBring),
+            if (item.thingsToDo.isNotEmpty)
+              _BulletSection(title: 'Things To Do',   icon: Icons.check_circle_outline_rounded, color: AppColors.accentSoft, items: item.thingsToDo),
+            if (item.whatToBring.isNotEmpty)
+              _BulletSection(title: 'What To Bring',  icon: Icons.backpack_rounded,             color: AppColors.info,       items: item.whatToBring),
           ],
 
           SizedBox(height: 16.h),
@@ -1023,123 +1017,6 @@ class _PackageCard extends StatelessWidget {
         ],
       ),
     ).animate(delay: (240 + animIndex * 70).ms).fade(duration: 400.ms).slideY(begin: 0.06, end: 0);
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Verified Providers Section
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _ProvidersSection extends StatelessWidget {
-  const _ProvidersSection({required this.providers, required this.item});
-  final List<ServiceProvider> providers;
-  final DestinationItem       item;
-
-  @override
-  Widget build(BuildContext context) {
-    final display = providers.isNotEmpty
-        ? providers
-        : BiliranProviders.byType(ProviderType.boatOperator).take(3).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitle(title: 'Verified Providers', icon: Icons.verified_rounded, animDelay: 300),
-        SizedBox(height: 12.h),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-          decoration: BoxDecoration(
-            color:        AppColors.accentSoft.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12.r),
-            border:       Border.all(color: AppColors.accentSoft.withValues(alpha: 0.2)),
-          ),
-          child: Row(children: [
-            Icon(Icons.shield_rounded, color: AppColors.accentSoft, size: 14.sp),
-            SizedBox(width: 6.w),
-            Expanded(child: Text('All providers verified by Biliran Tourism Office',
-                style: TextStyle(fontSize: 11.sp, color: AppColors.accentSoft, fontWeight: FontWeight.w600))),
-          ]),
-        ),
-        SizedBox(height: 12.h),
-        ...display.asMap().entries.map((e) => Padding(
-          padding: EdgeInsets.only(bottom: 10.h),
-          child: _ProviderCard(provider: e.value, animIndex: e.key),
-        )),
-      ],
-    );
-  }
-}
-
-class _ProviderCard extends StatelessWidget {
-  const _ProviderCard({required this.provider, required this.animIndex});
-  final ServiceProvider provider;
-  final int             animIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(14.r),
-      decoration: BoxDecoration(
-        color:        Colors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 3))],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46.r, height: 46.r,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [provider.type.color.withValues(alpha: 0.8), provider.type.color]),
-              borderRadius: BorderRadius.circular(14.r),
-            ),
-            child: Icon(provider.type.icon, color: Colors.white, size: 22.sp),
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Expanded(child: Text(provider.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700, color: AppColors.textPrimary))),
-                  if (provider.isVerified)
-                    Icon(Icons.verified_rounded, color: const Color(0xFF3B82F6), size: 14.sp),
-                ]),
-                SizedBox(height: 3.h),
-                Text(provider.type.label,
-                    style: TextStyle(fontSize: 10.5.sp, color: provider.type.color, fontWeight: FontWeight.w600)),
-                SizedBox(height: 3.h),
-                Row(children: [
-                  const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 12),
-                  SizedBox(width: 2.w),
-                  Text(provider.rating?.toStringAsFixed(1) ?? '—',
-                      style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary)),
-                  if (provider.availability != null) ...[
-                    SizedBox(width: 8.w),
-                    Expanded(child: Text(provider.availability!,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10.sp, color: AppColors.textSecondary))),
-                  ],
-                ]),
-              ],
-            ),
-          ),
-          SizedBox(width: 8.w),
-          GestureDetector(
-            onTap: () {},
-            child: Container(
-              width: 38.r, height: 38.r,
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: Icon(Icons.phone_rounded, color: Colors.white, size: 16.sp),
-            ),
-          ),
-        ],
-      ),
-    ).animate(delay: (300 + animIndex * 60).ms).fade(duration: 400.ms).slideY(begin: 0.06, end: 0);
   }
 }
 
@@ -2086,6 +1963,7 @@ class _BottomBarState extends State<_BottomBar> {
           Expanded(
             flex: 2,
             child: GestureDetector(
+              key:         const Key('details-find-route'),
               onTapDown:   (_) => setState(() => _pressed = true),
               onTapUp:     (_) { setState(() => _pressed = false); _navigate(context); },
               onTapCancel: ()  => setState(() => _pressed = false),
@@ -2167,5 +2045,37 @@ class _SectionTitle extends StatelessWidget {
         ),
       ],
     ).animate(delay: animDelay.ms).fade(duration: 350.ms).slideX(begin: -0.05, end: 0);
+  }
+}
+
+/// "Also listed under: Eat · Stay": the same place's listings in the other tabs (linked in the admin with "Same place
+/// as…"). Each chip opens that listing. Nothing is shown for a place listed once.
+class _AlsoListedUnder extends StatelessWidget {
+  const _AlsoListedUnder({required this.item});
+  final DestinationItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final related = context.watch<TouristDestinationRepository>().relatedOf(item);
+    if (related.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('also-listed-under'),
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 0),
+      child: Wrap(
+        spacing: 8.w,
+        runSpacing: 6.h,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Also listed under:', style: TextStyle(fontSize: 12.5.sp, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+          for (final r in related)
+            ActionChip(
+              key: Key('also-listed-${r.listingType}'),
+              avatar: Icon(ListingTabs.icon(r.listingType), size: 16.sp, color: AppColors.primary),
+              label: Text('${ListingTabs.short(r.listingType)} · ${r.category}'),
+              onPressed: () => context.pushReplacement(AppRouter.destinationDetails, extra: r),
+            ),
+        ],
+      ),
+    );
   }
 }

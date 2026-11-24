@@ -9,6 +9,7 @@ class TransitionPayload {
   const TransitionPayload({
     required this.destinationName,
     required this.heroTag,
+    this.destinationId,
     this.imageAsset,
     this.originName,
     this.originResolvedByGps = false,
@@ -22,6 +23,10 @@ class TransitionPayload {
 
   /// e.g. "Sambawan Island"
   final String  destinationName;
+
+  /// The listing's id (slug) when known. Several listings can share a name (one place listed as Go, Eat and Stay), so
+  /// the trip screens find the destination by this id first and by [destinationName] only when it is missing.
+  final String? destinationId;
 
   /// Unique hero tag, e.g. "dest_image_sambawan"
   final String  heroTag;
@@ -75,6 +80,7 @@ class TransitionPayload {
   }) =>
       TransitionPayload(
         destinationName: name,
+        destinationId:   id,
         heroTag:         'dest_image_$id',
         imageAsset:      imageAsset,
       );
@@ -82,6 +88,7 @@ class TransitionPayload {
   /// Creates a copy with optional field overrides.
   TransitionPayload copyWith({
     String? destinationName,
+    String? destinationId,
     String? heroTag,
     String? imageAsset,
     String? originName,
@@ -96,6 +103,7 @@ class TransitionPayload {
       TransitionPayload(
         originName:          originName          ?? this.originName,
         destinationName:     destinationName     ?? this.destinationName,
+        destinationId:       destinationId       ?? this.destinationId,
         heroTag:             heroTag             ?? this.heroTag,
         imageAsset:          imageAsset          ?? this.imageAsset,
         originResolvedByGps: originResolvedByGps ?? this.originResolvedByGps,

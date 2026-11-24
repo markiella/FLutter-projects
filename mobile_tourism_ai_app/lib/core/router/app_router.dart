@@ -12,6 +12,7 @@ import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/destinations/details/destination_details_screen.dart';
 import '../../features/home/pages/category_list_page.dart';
 import '../../features/home/pages/destinations_list_page.dart';
+import '../../features/home/listing_tabs.dart';
 import '../../features/itinerary/edit/edit_itinerary_screen.dart';
 import '../../features/itinerary/first_mile/getting_to_start_screen.dart';
 import '../../features/itinerary/generating/generating_screen.dart';
@@ -346,7 +347,8 @@ class AppRouter {
         name:    'categories',
         pageBuilder: (context, state) => AppTransitions.slideUp(
           state,
-          const CategoryListPage(),
+          // extra: the tab ('Go' / 'Eat' / 'Stay'); none = Go.
+          CategoryListPage(listingType: state.extra is String ? state.extra! as String : 'Go'),
         ),
       ),
       GoRoute(
@@ -354,7 +356,12 @@ class AppRouter {
         name:    'destinations',
         pageBuilder: (context, state) => AppTransitions.slideUp(
           state,
-          DestinationsListPage(category: state.extra as String?),
+          // extra: ListingArgs (tab + category), or a category of the Go tab as before.
+          switch (state.extra) {
+            final ListingArgs a => DestinationsListPage(listingType: a.listingType, category: a.category),
+            final String category => DestinationsListPage(category: category),
+            _ => const DestinationsListPage(),
+          },
         ),
       ),
 

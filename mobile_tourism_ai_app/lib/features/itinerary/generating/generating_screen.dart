@@ -77,7 +77,7 @@ class _GeneratingScreenState extends State<GeneratingScreen>
     if (origin == null || origin.isEmpty || destName == null) return;
     try {
       final destRepo = context.read<TouristDestinationRepository>();
-      final destItem = destRepo.findByName(destName);
+      final destItem = destRepo.findFor(id: widget.payload?.destinationId, name: destName);
       if (destItem == null) return; // never substitute another destination
 
       final recRepo = context.read<TouristRecommendationRepository>();

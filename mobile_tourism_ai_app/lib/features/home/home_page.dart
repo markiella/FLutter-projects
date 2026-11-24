@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/router/app_router.dart';
+import '../../core/services/location_service.dart';
 import '../../core/saved/saved_destinations_notifier.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/destination_model.dart';
@@ -12,6 +14,7 @@ import '../../l10n/app_localizations.dart';
 import '../destinations/repositories/destination_repository.dart';
 import '../../widgets/fade_slide.dart';
 import '../../widgets/getting_to_biliran_banner.dart';
+import 'listing_tabs.dart';
 import 'widgets/ai_recommendations_section.dart';
 import 'widgets/category_chip.dart';
 import 'widgets/category_style.dart';
@@ -38,9 +41,60 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  /// The tab shown: 'Go' (places to visit), 'Eat' or 'Stay'. Categories, list, "See all", search and Nearby all
+  /// follow it.
+  String _tab = 'Go';
+
   /// Selected backend category value (lower-cased); null = no category filter.
   String? _selectedCategory;
   String _searchQuery = '';
+
+  /// "Nearby": the tab's list sorted by distance from the phone.
+  bool _nearby = false;
+  Position? _here;
+  bool _locating = false;
+
+  /// Another tab: the category filter belongs to the old one; the search text stays (it searches the new tab).
+  void _setTab(String tab) {
+    if (tab == _tab) return;
+    setState(() {
+      _tab = tab;
+      _selectedCategory = null;
+    });
+  }
+
+  Future<void> _toggleNearby() async {
+    if (_nearby) {
+      setState(() => _nearby = false);
+      return;
+    }
+    setState(() => _locating = true);
+    final result = await LocationService().getCurrentPosition();
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      if (result.isSuccess && result.position != null) {
+        _here = result.position;
+        _nearby = true;
+      }
+    });
+    if (!_nearby) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
+    }
+  }
+
+  double _distanceTo(DestinationItem d) {
+    final here = _here;
+    if (here == null) return 0;
+    return Geolocator.distanceBetween(here.latitude, here.longitude, d.lat, d.lng);
+  }
+
+  bool _matchesSearch(DestinationItem d, String q) =>
+      q.isEmpty ||
+      d.title.toLowerCase().contains(q) ||
+      d.municipality.toLowerCase().contains(q) ||
+      d.category.toLowerCase().contains(q) ||
+      d.description.toLowerCase().contains(q);
 
   /// Bumped by pull-to-refresh. Passed as a Key to every section that fetches its own data
   /// (reviews, events, providers, advisories, weather, AI suggestions) — changing a widget's Key
@@ -51,7 +105,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _onRefresh() async {
     setState(() => _refreshToken++);
-    await context.read<TouristDestinationRepository>().fetchDestinations();
+    await context.read<TouristDestinationRepository>().fetchAllListings();
   }
 
   bool get _isFiltering => _searchQuery.isNotEmpty || _selectedCategory != null;
@@ -77,7 +131,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final destinationRepo = context.watch<TouristDestinationRepository>();
-    final allDestinations = destinationRepo.destinations;
+    final allDestinations = destinationRepo.listingsOf(_tab);
 
     // Categories present in the loaded data (no hardcoded list or counts).
     final categoryValues = <String, String>{}; // lower-case -> display value
@@ -88,10 +142,10 @@ class _HomePageState extends State<HomePage> {
     }
     final categories = categoryValues.entries.toList();
 
-    // Popular = highest rated first (matches the backend's default ordering).
-    final popular = ([
-      ...allDestinations,
-    ]..sort((a, b) => b.rating.compareTo(a.rating))).take(10).toList();
+    // Popular = highest rated first (matches the backend's default ordering); with Nearby on, the closest first.
+    int byOrder(DestinationItem a, DestinationItem b) =>
+        _nearby && _here != null ? _distanceTo(a).compareTo(_distanceTo(b)) : b.rating.compareTo(a.rating);
+    final popular = ([...allDestinations]..sort(byOrder)).take(10).toList();
 
     // Search + category filter. Voice text arrives via the same onQueryChanged.
     final q = _searchQuery.toLowerCase();
@@ -100,12 +154,18 @@ class _HomePageState extends State<HomePage> {
           d.category.toLowerCase() != _selectedCategory) {
         return false;
       }
-      if (q.isEmpty) return true;
-      return d.title.toLowerCase().contains(q) ||
-          d.municipality.toLowerCase().contains(q) ||
-          d.category.toLowerCase().contains(q) ||
-          d.description.toLowerCase().contains(q);
-    }).toList();
+      return _matchesSearch(d, q);
+    }).toList()
+      ..sort(byOrder);
+
+    // Nothing here for the search: say which other tab has it ("Also found in Where to stay (2)").
+    final elsewhere = <(String, int)>[
+      if (q.isNotEmpty && results.isEmpty)
+        for (final t in ListingTabs.types)
+          if (t != _tab) (t, destinationRepo.listingsOf(t).where((d) => _matchesSearch(d, q)).length),
+    ].where((e) => e.$2 > 0).toList();
+    final tabLoading = destinationRepo.isLoadingOf(_tab);
+    final tabError = destinationRepo.errorOf(_tab);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -157,14 +217,26 @@ class _HomePageState extends State<HomePage> {
               ),
 
               // ── Offline-data notice (backend unreachable → last saved copy, or nothing) ─
-              if (destinationRepo.isUsingFallback)
+              if (destinationRepo.isUsingFallbackOf(_tab))
                 SliverToBoxAdapter(
                   child: SectionStateCard(
                     isError: true,
                     message: l10n.offlineDataNotice,
-                    onRetry: destinationRepo.fetchDestinations,
+                    onRetry: () => destinationRepo.fetchListings(_tab),
                   ),
                 ),
+
+              // ── 2. Where to go / eat / stay ──────────────────────────────────
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 0),
+                  child: _ListingTabBar(
+                    selected: _tab,
+                    counts: {for (final t in ListingTabs.types) t: destinationRepo.listingsOf(t).length},
+                    onSelect: _setTab,
+                  ),
+                ),
+              ),
 
               // ── 3. Categories Horizontal Bar ─────────────────────────────────
               SliverToBoxAdapter(
@@ -174,7 +246,7 @@ class _HomePageState extends State<HomePage> {
                     delay: 150.ms,
                     child: SectionHeader(
                       title: l10n.sectionCategories,
-                      onSeeAll: () => context.push(AppRouter.categories),
+                      onSeeAll: () => context.push(AppRouter.categories, extra: _tab),
                     ),
                   ),
                 ),
@@ -231,7 +303,7 @@ class _HomePageState extends State<HomePage> {
 
               // ── 4a. Continue Exploring — saved destinations ────────────────────
               _ContinueExploringSection(
-                destinations: allDestinations,
+                destinations: destinationRepo.allListings,
                 onTap: (d) =>
                     context.push(AppRouter.destinationDetails, extra: d),
               ),
@@ -250,8 +322,9 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               child: Text(
                                 _isFiltering
-                                    ? '${l10n.allDestinations} (${results.length})'
-                                    : l10n.sectionPopularDestinations,
+                                    ? '${ListingTabs.label(_tab)} (${results.length})'
+                                    : ListingTabs.listTitle(_tab, goTitle: l10n.sectionPopularDestinations),
+                                key: const Key('home-list-title'),
                                 style: Theme.of(context).textTheme.titleLarge
                                     ?.copyWith(
                                       fontWeight: FontWeight.w800,
@@ -259,6 +332,7 @@ class _HomePageState extends State<HomePage> {
                                     ),
                               ),
                             ),
+                            _NearbyChip(on: _nearby, busy: _locating, onTap: _toggleNearby),
                             if (_isFiltering)
                               TextButton(
                                 onPressed: _clearFilters,
@@ -269,8 +343,11 @@ class _HomePageState extends State<HomePage> {
                               )
                             else
                               TextButton(
-                                onPressed: () =>
-                                    context.push(AppRouter.destinations),
+                                key: const Key('home-see-all'),
+                                onPressed: () => context.push(
+                                  AppRouter.destinations,
+                                  extra: ListingArgs(listingType: _tab),
+                                ),
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
                                 ),
@@ -278,7 +355,7 @@ class _HomePageState extends State<HomePage> {
                               ),
                           ],
                         ),
-                        if (!_isFiltering)
+                        if (!_isFiltering && _tab == 'Go')
                           Text(
                             l10n.popularDestinationsSubtitle,
                             style: TextStyle(
@@ -291,23 +368,47 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-              if (destinationRepo.isLoading && allDestinations.isEmpty)
+              if (tabLoading && allDestinations.isEmpty)
                 SliverToBoxAdapter(
                   child: SectionStateCard(
                     message: l10n.loading,
                     isLoading: true,
                   ),
                 )
-              else if (results.isEmpty)
+              else if (allDestinations.isEmpty && tabError != null)
                 SliverToBoxAdapter(
                   child: SectionStateCard(
-                    icon: Icons.search_off_rounded,
-                    message: _isFiltering
-                        ? l10n.noResultsFound
-                        : l10n.noDestinationsAvailable,
-                    onRetry: _isFiltering
-                        ? null
-                        : destinationRepo.fetchDestinations,
+                    key: const Key('home-tab-error'),
+                    isError: true,
+                    message: 'Could not load ${ListingTabs.label(_tab).toLowerCase()}. Check your connection.',
+                    onRetry: () => destinationRepo.fetchListings(_tab),
+                  ),
+                )
+              else if (results.isEmpty)
+                SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      SectionStateCard(
+                        key: const Key('home-tab-empty'),
+                        icon: Icons.search_off_rounded,
+                        message: _isFiltering
+                            ? (_searchQuery.isNotEmpty
+                                ? 'No results for "$_searchQuery" in ${ListingTabs.label(_tab)}'
+                                : l10n.noResultsFound)
+                            : ListingTabs.empty(_tab, goText: l10n.noDestinationsAvailable),
+                        onRetry: _isFiltering ? null : () => destinationRepo.fetchListings(_tab),
+                      ),
+                      for (final (tab, count) in elsewhere)
+                        Padding(
+                          padding: EdgeInsets.only(top: 4.h),
+                          child: TextButton.icon(
+                            key: Key('home-also-found-$tab'),
+                            onPressed: () => _setTab(tab),
+                            icon: Icon(ListingTabs.icon(tab), size: 18.sp),
+                            label: Text('Also found in ${ListingTabs.label(tab)} ($count)'),
+                          ),
+                        ),
+                    ],
                   ),
                 )
               else if (_isFiltering)
@@ -604,4 +705,87 @@ class _ContinueExploringSection extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Where to go | Where to eat | Where to stay, with how many listings each tab has.
+class _ListingTabBar extends StatelessWidget {
+  const _ListingTabBar({required this.selected, required this.counts, required this.onSelect});
+  final String selected;
+  final Map<String, int> counts;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final t in ListingTabs.types) ...[
+          if (t != ListingTabs.types.first) SizedBox(width: 8.w),
+          Expanded(
+            child: Material(
+              color: t == selected ? AppColors.primary : Colors.white,
+              borderRadius: BorderRadius.circular(14.r),
+              child: InkWell(
+                key: Key('home-tab-$t'),
+                borderRadius: BorderRadius.circular(14.r),
+                onTap: () => onSelect(t),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 8.h),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14.r),
+                    border: Border.all(color: t == selected ? AppColors.primary : AppColors.divider),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(ListingTabs.icon(t), size: 18.sp, color: t == selected ? Colors.white : AppColors.primary),
+                      SizedBox(height: 2.h),
+                      Text(
+                        ListingTabs.label(t),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          fontWeight: FontWeight.w700,
+                          color: t == selected ? Colors.white : AppColors.textPrimary,
+                        ),
+                      ),
+                      if ((counts[t] ?? 0) > 0)
+                        Text(
+                          '${counts[t]}',
+                          style: TextStyle(fontSize: 10.sp, color: t == selected ? Colors.white70 : AppColors.textSecondary),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// "Nearby": sorts the tab's list by distance from the phone.
+class _NearbyChip extends StatelessWidget {
+  const _NearbyChip({required this.on, required this.busy, required this.onTap});
+  final bool on;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(right: 4.w),
+        child: FilterChip(
+          key: const Key('home-nearby'),
+          selected: on,
+          showCheckmark: false,
+          avatar: busy
+              ? SizedBox(width: 14.r, height: 14.r, child: const CircularProgressIndicator(strokeWidth: 2))
+              : Icon(Icons.near_me_rounded, size: 16.sp),
+          label: const Text('Nearby'),
+          onSelected: busy ? null : (_) => onTap(),
+        ),
+      );
 }

@@ -111,7 +111,7 @@ the form prefilled, plus the rules to verify and any duplicates. Every change is
   same step cards: START (the chosen starting point), one card per ride with From, To, depart → arrive, the fare line
   ("₱55.00 × 3 = ₱165.00"), "Wait ~n min" between rides, and ARRIVE with the trip total.
 
-### Evidence (phone, `scripts/run_e2e.ps1 -Target fares`, all 28 checks pass)
+### Evidence (phone, `scripts/run_e2e.ps1 -Target fares`, all 30 checks pass)
 
 | Check | Result |
 |---|---|
@@ -125,3 +125,20 @@ the form prefilled, plus the rules to verify and any duplicates. Every change is
 Screenshots (in `docs/panel-compliance/`): `fares-itinerary-sambawan-1.png`, `fares-itinerary-sambawan-2.png`,
 `fares-itinerary-agta-1.png`, `fares-itinerary-agta-2.png`, `fares-map-card-higatangan.png`,
 `fares-map-card-sambawan.png`.
+
+## 3. Home: Where to go / Where to eat / Where to stay
+
+Status: done. Home has three tabs. Each shows its own categories (from the data), its own list, "See all", search inside
+the tab and a Nearby sort, with an empty message ("No places to eat listed yet") instead of a blank area; a search with no
+result in the tab says where else it is found ("Also found in Where to stay (2)"). An Eat or Stay item opens the same
+details and "Plan trip" flow, and the trip is for that listing (found by its id, not its name).
+
+One place listed under several tabs (Agta Beach Resort, Coco Grove Beach Resort, Isabelle Island Resort, Mondelo's
+Nature Park) keeps separate listings, linked both ways and given one name (admin: "Same place as…"). The app shows them
+as one map pin whose card has Go / Eat / Stay chips, and "Also listed under" on the details. The built-in provider list
+is no longer shown on any listing (until real providers come in Phase 4).
+
+Phone e2e (`scripts/run_e2e.ps1 -Target home`, 4/4): Eat and Stay tabs list their own places, open one, "Plan trip" gets
+that listing; Mondelo's Eat details show Go and Stay; on the map Mondelo's is one pin with Go · Eat · Stay and the Eat chip
+switches the card. Screenshots: `home-Eat-list.png`, `home-Stay-list.png`, `home-Eat-details.png`,
+`mondelos-details-eat.png`, `mondelos-map-eat.png`.

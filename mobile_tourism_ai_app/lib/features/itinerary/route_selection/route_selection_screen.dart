@@ -151,13 +151,8 @@ class _RouteSelectionScreenState extends State<RouteSelectionScreen> {
     if (origin == null || !mounted) return;
     final destRepo = context.read<TouristDestinationRepository>();
     DestinationItem? destItem;
-    for (final d in destRepo.destinations) {
-      if (d.title.toLowerCase().contains(widget.destination.toLowerCase()) ||
-          widget.destination.toLowerCase().contains(d.title.toLowerCase())) {
-        destItem = d;
-        break;
-      }
-    }
+    // By the listing's id when known (Go / Eat / Stay listings can share a name), else by name.
+    destItem = destRepo.findFor(id: widget.payload?.destinationId, name: widget.destination);
     if (destItem == null) return; // never substitute another destination
     context.read<TouristRouteRepository>()
         .fetchRoutesForDestination(destination: destItem, originName: origin);

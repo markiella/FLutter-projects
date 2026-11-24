@@ -11,6 +11,7 @@ import '../../../data/models/destination_model.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../destinations/repositories/destination_repository.dart';
 import '../widgets/category_style.dart';
+import '../listing_tabs.dart';
 import '../widgets/section_state_card.dart';
 
 enum _SortMode { none, nearest, rating, name }
@@ -25,10 +26,13 @@ enum _SortMode { none, nearest, rating, name }
 /// is "nearest to me" sorting, which falls back to no-op (keeps current order) when location is
 /// off/denied/unavailable rather than silently defaulting to some other order.
 class DestinationsListPage extends StatefulWidget {
-  const DestinationsListPage({super.key, this.category});
+  const DestinationsListPage({super.key, this.category, this.listingType = 'Go'});
 
   /// Optional backend category value to filter by (case-insensitive).
   final String? category;
+
+  /// The tab listed: 'Go' (places to visit), 'Eat' or 'Stay'.
+  final String listingType;
 
   @override
   State<DestinationsListPage> createState() => _DestinationsListPageState();
@@ -123,7 +127,9 @@ class _DestinationsListPageState extends State<DestinationsListPage> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          widget.category == null ? l10n.allDestinations : categoryStyle(widget.category!, l10n).$1,
+          widget.category != null
+              ? categoryStyle(widget.category!, l10n).$1
+              : ListingTabs.listTitle(widget.listingType, goTitle: l10n.allDestinations),
           style: TextStyle(
             fontSize:   17.sp,
             fontWeight: FontWeight.w800,
@@ -138,19 +144,20 @@ class _DestinationsListPageState extends State<DestinationsListPage> {
       ),
       body: Consumer<TouristDestinationRepository>(
         builder: (context, repo, child) {
-          if (repo.isLoading && repo.destinations.isEmpty) {
+          final all = repo.listingsOf(widget.listingType);
+          if (repo.isLoadingOf(widget.listingType) && all.isEmpty) {
             return SectionStateCard(message: l10n.loading, isLoading: true);
           }
-          final items = _applyFilters(repo.destinations);
-          final municipalities = repo.destinations.map((d) => d.municipality).toSet().toList()..sort();
+          final items = _applyFilters(all);
+          final municipalities = all.map((d) => d.municipality).toSet().toList()..sort();
 
           return Column(
             children: [
-              if (repo.isUsingFallback)
+              if (repo.isUsingFallbackOf(widget.listingType))
                 SectionStateCard(
                   isError: true,
                   message: l10n.offlineDataNotice,
-                  onRetry: repo.fetchDestinations,
+                  onRetry: () => repo.fetchListings(widget.listingType),
                 ),
               Padding(
                 padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
@@ -158,7 +165,7 @@ class _DestinationsListPageState extends State<DestinationsListPage> {
                   controller: _searchController,
                   onChanged: (v) => setState(() => _search = v),
                   decoration: InputDecoration(
-                    hintText: 'Search destinations',
+                    hintText: ListingTabs.searchHint(widget.listingType),
                     prefixIcon: Icon(Icons.search_rounded, size: 20.sp),
                     suffixIcon: _search.isEmpty
                         ? null
@@ -230,10 +237,10 @@ class _DestinationsListPageState extends State<DestinationsListPage> {
                 child: items.isEmpty
                     ? SectionStateCard(
                         icon:    Icons.search_off_rounded,
-                        message: repo.destinations.isEmpty
-                            ? l10n.noDestinationsAvailable
-                            : 'No destinations match your search.',
-                        onRetry: repo.destinations.isEmpty ? repo.fetchDestinations : null,
+                        message: all.isEmpty
+                            ? ListingTabs.empty(widget.listingType, goText: l10n.noDestinationsAvailable)
+                            : 'Nothing in ${ListingTabs.label(widget.listingType)} matches your search.',
+                        onRetry: all.isEmpty ? () => repo.fetchListings(widget.listingType) : null,
                       )
                     : ListView.separated(
                         physics:  const BouncingScrollPhysics(),

@@ -16,7 +16,69 @@ class TouristDestinationRepository extends ChangeNotifier {
   TouristDestinationRepository({DestinationApiService? apiService})
       : _apiService = apiService ?? DestinationApiService() {
     fetchDestinations();
+    for (final t in const ['Eat', 'Stay']) {
+      fetchListings(t);
+    }
   }
+
+  /// The Home tabs / map filters: Go (places to visit), Eat and Stay.
+  static const listingTypes = ['Go', 'Eat', 'Stay'];
+
+  // Eat and Stay listings, each loaded (and saved offline) on its own; Go stays in [_destinations].
+  final Map<String, List<DestinationItem>> _other = {'Eat': [], 'Stay': []};
+  final Map<String, bool> _otherLoading = {'Eat': false, 'Stay': false};
+  final Map<String, String?> _otherError = {};
+  final Map<String, bool> _otherFallback = {};
+
+  /// The published listings of one tab.
+  List<DestinationItem> listingsOf(String type) => type == 'Go' ? _destinations : (_other[type] ?? const []);
+  bool isLoadingOf(String type) => type == 'Go' ? _isLoading : (_otherLoading[type] ?? false);
+  String? errorOf(String type) => type == 'Go' ? _errorMessage : _otherError[type];
+  bool isUsingFallbackOf(String type) => type == 'Go' ? _isUsingFallback : (_otherFallback[type] ?? false);
+
+  /// Every loaded listing, all tabs.
+  List<DestinationItem> get allListings => [..._destinations, ..._other['Eat']!, ..._other['Stay']!];
+
+  /// Loads one tab's listings (Go reloads the main list).
+  Future<void> fetchListings(String type) async {
+    if (type == 'Go') return fetchDestinations();
+    _otherLoading[type] = true;
+    _otherError[type] = null;
+    notifyListeners();
+    try {
+      _other[type] = await _apiService.getPublishedDestinations(listingType: type);
+      _otherFallback[type] = false;
+    } catch (e) {
+      final saved = await _apiService.getCachedDestinations(listingType: type);
+      _other[type] = saved;
+      _otherFallback[type] = true;
+      _otherError[type] = saved.isEmpty ? 'Could not load the list ($e)' : 'Showing your last saved copy ($e)';
+    } finally {
+      _otherLoading[type] = false;
+      notifyListeners();
+    }
+  }
+
+  /// All three tabs (pull to refresh).
+  Future<void> fetchAllListings() => Future.wait([for (final t in listingTypes) fetchListings(t)]);
+
+  /// A loaded listing by its id (slug) or backend id, in any tab.
+  DestinationItem? findById(String id) {
+    for (final d in allListings) {
+      if (d.id == id || d.backendId == id) return d;
+    }
+    return null;
+  }
+
+  /// The same place's other listings (Go / Eat / Stay), in tab order.
+  List<DestinationItem> relatedOf(DestinationItem item) {
+    final related = [for (final id in item.relatedListingIds) findById(id)].whereType<DestinationItem>().toList();
+    related.sort((a, b) => listingTypes.indexOf(a.listingType).compareTo(listingTypes.indexOf(b.listingType)));
+    return related;
+  }
+
+  /// The destination a trip is for: by its id when the payload has one (listings can share a name), else by name.
+  DestinationItem? findFor({String? id, required String name}) => (id != null ? findById(id) : null) ?? findByName(name);
 
   // ─── Getters ───────────────────────────────────────────────────────────────
 
@@ -50,11 +112,15 @@ class TouristDestinationRepository extends ChangeNotifier {
     }
   }
 
-  /// Finds a loaded destination by (partial, case-insensitive) title.
-  /// Returns null when nothing matches — callers must not substitute another one.
+  /// Finds a loaded destination by (partial, case-insensitive) title: a place to go first, then Eat and Stay.
+  /// Returns null when nothing matches — callers must not substitute another one. Prefer [findFor] with an id.
   DestinationItem? findByName(String name) {
     final n = name.toLowerCase();
-    for (final d in _destinations) {
+    for (final d in allListings) {
+      final t = d.title.toLowerCase();
+      if (t == n) return d;
+    }
+    for (final d in allListings) {
       final t = d.title.toLowerCase();
       if (t.contains(n) || n.contains(t)) return d;
     }

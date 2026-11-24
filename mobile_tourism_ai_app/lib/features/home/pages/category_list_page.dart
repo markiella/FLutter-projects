@@ -7,14 +7,17 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../destinations/repositories/destination_repository.dart';
+import '../listing_tabs.dart';
 import '../widgets/category_style.dart';
 import '../widgets/section_state_card.dart';
 
-/// Grid of destination categories that actually exist in the loaded
-/// destination data, with real per-category counts. Tapping a category opens
-/// the destinations list filtered to it.
+/// The categories that exist in one tab's loaded data (Go / Eat / Stay), with real counts. Tapping one opens that
+/// tab's list filtered to it.
 class CategoryListPage extends StatelessWidget {
-  const CategoryListPage({super.key});
+  const CategoryListPage({super.key, this.listingType = 'Go'});
+
+  /// 'Go', 'Eat' or 'Stay'.
+  final String listingType;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +26,7 @@ class CategoryListPage extends StatelessWidget {
 
     // lower-case value -> (display value, count)
     final counts = <String, (String, int)>{};
-    for (final d in repo.destinations) {
+    for (final d in repo.listingsOf(listingType)) {
       final c = d.category.trim();
       if (c.isEmpty) continue;
       final prev = counts[c.toLowerCase()];
@@ -44,7 +47,7 @@ class CategoryListPage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          l10n.categoriesPageTitle,
+          listingType == 'Go' ? l10n.categoriesPageTitle : '${ListingTabs.label(listingType)} · categories',
           style: TextStyle(
             fontSize:   17.sp,
             fontWeight: FontWeight.w800,
@@ -59,20 +62,20 @@ class CategoryListPage extends StatelessWidget {
       ),
       body: Column(
         children: [
-          if (repo.isUsingFallback)
+          if (repo.isUsingFallbackOf(listingType))
             SectionStateCard(
               isError: true,
               message: l10n.offlineDataNotice,
-              onRetry: repo.fetchDestinations,
+              onRetry: () => repo.fetchListings(listingType),
             ),
           Expanded(
-            child: repo.isLoading && entries.isEmpty
+            child: repo.isLoadingOf(listingType) && entries.isEmpty
                 ? SectionStateCard(message: l10n.loading, isLoading: true)
                 : entries.isEmpty
                     ? SectionStateCard(
                         icon:    Icons.category_outlined,
-                        message: l10n.noDestinationsAvailable,
-                        onRetry: repo.fetchDestinations,
+                        message: ListingTabs.empty(listingType, goText: l10n.noDestinationsAvailable),
+                        onRetry: () => repo.fetchListings(listingType),
                       )
                     : ListView.separated(
                         physics: const BouncingScrollPhysics(),
@@ -80,7 +83,7 @@ class CategoryListPage extends StatelessWidget {
                         itemCount: entries.length,
                         separatorBuilder: (_, _) => SizedBox(height: 12.h),
                         itemBuilder: (context, i) =>
-                            _CategoryCard(category: entries[i].$1, count: entries[i].$2),
+                            _CategoryCard(category: entries[i].$1, count: entries[i].$2, listingType: listingType),
                       ),
           ),
         ],
@@ -90,9 +93,10 @@ class CategoryListPage extends StatelessWidget {
 }
 
 class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.category, required this.count});
+  const _CategoryCard({required this.category, required this.count, required this.listingType});
   final String category;
   final int    count;
+  final String listingType;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +108,7 @@ class _CategoryCard extends StatelessWidget {
       elevation: 1,
       child: InkWell(
         borderRadius: BorderRadius.circular(18.r),
-        onTap: () => context.push(AppRouter.destinations, extra: category),
+        onTap: () => context.push(AppRouter.destinations, extra: ListingArgs(listingType: listingType, category: category)),
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: EdgeInsets.all(16.r),

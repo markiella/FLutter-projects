@@ -262,6 +262,7 @@ class _SuggestionCard extends StatelessWidget {
           AppRouter.routeSelection,
           extra: TransitionPayload(
             destinationName: d.title,
+            destinationId:   d.id,
             heroTag:         '${d.heroTag}_route_suggestion',
             imageAsset:      d.imageAsset,
             originName:      origin,

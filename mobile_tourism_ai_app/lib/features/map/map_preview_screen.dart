@@ -45,6 +45,7 @@ import 'package:mobile_tourism_ai_app/data/transport/journey.dart';
 import 'package:mobile_tourism_ai_app/features/recommendations/services/recommendation_api_service.dart';
 import 'package:mobile_tourism_ai_app/widgets/ride_steps_view.dart';
 import 'package:mobile_tourism_ai_app/widgets/trip_options_bar.dart';
+import 'package:mobile_tourism_ai_app/features/home/listing_tabs.dart';
 import '../../../data/transport/transport_route.dart' show TransportType;
 import '../../../widgets/login_required.dart';
 import '../advisories/services/advisory_api_service.dart';
@@ -196,7 +197,15 @@ class _Destination {
     this.imageAsset,
     this.backendId,
     this.isTransport = false,
+    this.listingType = 'Go',
+    this.relatedIds = const [],
   });
+
+  /// 'Go', 'Eat' or 'Stay'.
+  final String         listingType;
+
+  /// Backend ids of the same place's other listings ("Same place as…"): one pin on the map, chips on its card.
+  final List<String>   relatedIds;
 
   /// True for terminals/ports/waiting sheds — they get the compact card (name, type, Preview on
   /// Map) instead of the full destination card.
@@ -388,6 +397,27 @@ class MapRoutesTestHook {
 
   /// The selected destination's id, or null.
   String? get selectedId => _state._selectedDestination?.id;
+
+  /// The Go / Eat / Stay chips the selected card shows (empty for a place listed once).
+  List<String> get linkedChips {
+    final sel = _state._selectedDestination;
+    if (sel == null) return const [];
+    final linked = _state._linkedOf(sel);
+    return linked.length < 2 ? const [] : [for (final d in linked) d.listingType];
+  }
+
+  /// How many pins are drawn for places named [name] under the current filter (Go pins + Eat/Stay pins).
+  int pinsNamed(String name) {
+    final s = _state;
+    final n = name.trim().toLowerCase();
+    final goVisible = s._tabVisible('Go');
+    final go = goVisible ? s._activeDestinations.where((d) => d.name.trim().toLowerCase() == n).length : 0;
+    final pois = s._pointsOfInterest.where((p) => p.name.trim().toLowerCase() == n && s._poiPassesFilter(p)).length;
+    return go + pois;
+  }
+
+  /// The selected place's id.
+  String? get selectedListingType => _state._selectedDestination?.listingType;
 
   /// The card's state in one line, for test reports.
   String get cardState => 'selected=${_state._selectedDestination?.name} visible=${_state._destinationCardVisible} '
@@ -884,6 +914,8 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       final inRange = _stopsInRange;
       if (inRange != null && !inRange.contains(poi.name.trim().toLowerCase())) return false;
     }
+    final listing = _listingDestinations[poi.id];
+    if (listing != null && _drawnByLinkedListing(listing)) return false;
     switch (poi.category) {
       case _SpotCategory.eat:
         return _mapFilter == _MapFilter.all || _mapFilter == _MapFilter.eat;
@@ -1041,7 +1073,45 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       isHiddenGem: !item.isFieldVerified,
       imageAsset: item.imageAsset,
       backendId: item.backendId,
+      listingType: item.listingType,
+      relatedIds: item.relatedListingIds,
     );
+  }
+
+  static const _tabOrder = ['Go', 'Eat', 'Stay'];
+
+  /// Whether pins of [type] are shown under the current map filter.
+  bool _tabVisible(String type) => switch (type) {
+        'Eat' => _mapFilter == _MapFilter.all || _mapFilter == _MapFilter.eat,
+        'Stay' => _mapFilter == _MapFilter.all || _mapFilter == _MapFilter.stay,
+        _ => _mapFilter == _MapFilter.all || _mapFilter == _MapFilter.go,
+      };
+
+  /// Every Go / Eat / Stay place on the map by backend id.
+  Map<String, _Destination> get _placesByBackendId => {
+        for (final d in [..._activeDestinations, ..._listingDestinations.values])
+          if (d.backendId != null) d.backendId!: d,
+      };
+
+  /// The same place's listings (itself included) in tab order: Go, Eat, Stay.
+  List<_Destination> _linkedOf(_Destination d) {
+    if (d.relatedIds.isEmpty) return [d];
+    final byId = _placesByBackendId;
+    final all = [d, for (final id in d.relatedIds) ?byId[id]];
+    all.sort((a, b) => _tabOrder.indexOf(a.listingType).compareTo(_tabOrder.indexOf(b.listingType)));
+    return all;
+  }
+
+  /// One pin per place: a listing is not drawn when a linked listing of an earlier tab is shown (Mondelo's is one
+  /// Go pin; with only "Where to Eat" on, its Eat listing has the pin).
+  bool _drawnByLinkedListing(_Destination d) {
+    if (d.relatedIds.isEmpty) return false;
+    final mine = _tabOrder.indexOf(d.listingType);
+    final byId = _placesByBackendId;
+    return d.relatedIds.any((id) {
+      final other = byId[id];
+      return other != null && _tabOrder.indexOf(other.listingType) < mine && _tabVisible(other.listingType);
+    });
   }
 
   static _SpotCategory _parseSpotCategory(String catStr) {
@@ -2989,6 +3059,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       mapMode:           _mapMode,
       onMapModeChanged:  _setMapMode,
       loadJourney:       _journeyFor,
+      linked:            _linkedOf(dest),
+      onSwitchListing:   (other) {
+        if (other.id != dest.id) _selectDestination(other);
+      },
     );
 
     final anchor = _cardAnchor;
@@ -3752,8 +3826,14 @@ class _DestinationModal extends StatefulWidget {
     this.mapMode = TransportMode.commute,
     this.onMapModeChanged,
     this.loadJourney,
+    this.linked = const [],
+    this.onSwitchListing,
   });
   final _Destination destination;
+
+  /// The same place's listings (Go / Eat / Stay, this one included); chips switch the card between them.
+  final List<_Destination> linked;
+  final ValueChanged<_Destination>? onSwitchListing;
 
   /// Loads the journey behind the card's fare and "See steps" (null in tests / for transport stops).
   final Future<MapCardJourney?> Function(_Destination destination)? loadJourney;
@@ -4522,6 +4602,35 @@ class _DestinationModalState extends State<_DestinationModal>
               ).animate().fade(duration: 300.ms).slideY(begin: 0.06, end: 0),
 
               SizedBox(height: 16.h),
+
+              // ── One place, several listings: Go / Eat / Stay chips switch the card ─────────
+              if (widget.linked.length > 1) ...[
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.w),
+                  child: Wrap(
+                    key: const Key('map-linked-chips'),
+                    spacing: 8.w,
+                    children: [
+                      for (final l in widget.linked)
+                        ChoiceChip(
+                          key: Key('map-linked-${l.listingType}'),
+                          avatar: Icon(ListingTabs.icon(l.listingType), size: 16.sp,
+                              color: l.id == _dest.id ? Colors.white : AppColors.primary),
+                          label: Text(ListingTabs.short(l.listingType)),
+                          selected: l.id == _dest.id,
+                          showCheckmark: false,
+                          selectedColor: AppColors.primary,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: l.id == _dest.id ? Colors.white : AppColors.textPrimary,
+                          ),
+                          onSelected: (_) => widget.onSwitchListing?.call(l),
+                        ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 12.h),
+              ],
 
               // ── Tourism Highlights ─────────────────────────────────────────
               if (_highlights.isNotEmpty) ...[

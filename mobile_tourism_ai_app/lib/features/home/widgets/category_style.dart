@@ -25,6 +25,16 @@ import '../../../l10n/app_localizations.dart';
     case 'forest':        return (l10n.categoryForest,       Icons.park_rounded,            const Color(0xFF16A34A));
     case 'historical':    return (l10n.categoryHistorical,   Icons.account_balance_rounded, const Color(0xFFB45309));
     case 'others':        return (l10n.categoryOthers,       Icons.explore_rounded,         const Color(0xFF64748B));
+    // Where to eat
+    case 'restaurant':    return ('Restaurant',             Icons.restaurant_rounded,      const Color(0xFFEA580C));
+    case 'cafe':          return ('Cafe',                   Icons.local_cafe_rounded,      const Color(0xFF92400E));
+    case 'carinderia':    return ('Carinderia',             Icons.rice_bowl_rounded,       const Color(0xFFD97706));
+    case 'street food':   return ('Street Food',            Icons.fastfood_rounded,        const Color(0xFFDC2626));
+    // Where to stay
+    case 'hotel':         return ('Hotel',                  Icons.hotel_rounded,           const Color(0xFF4F46E5));
+    case 'lodge':         return ('Lodge',                  Icons.cabin_rounded,           const Color(0xFF65A30D));
+    case 'resort':        return ('Resort',                 Icons.pool_rounded,            const Color(0xFF0891B2));
+    case 'homestay':      return ('Homestay',               Icons.house_rounded,           const Color(0xFFDB2777));
     default:              return (raw,                       Icons.place_rounded,           const Color(0xFF64748B));
   }
 }

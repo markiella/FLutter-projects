@@ -12,7 +12,7 @@
 # screenshots reach the PC), captures a real screenshot whenever the test prints SHOT:<case>, then prints a table.
 param(
   [string]$Device = '',
-  [ValidateSet('map_routes', 'fares')] [string]$Target = 'map_routes',
+  [ValidateSet('map_routes', 'fares', 'home')] [string]$Target = 'map_routes',
   # fares only: sections to run, e.g. -Only mapcard,farerule (itinerary, mapcard, selection, farerule)
   [string]$Only = '',
   # Skip putting the normal app back on the phone after the run.

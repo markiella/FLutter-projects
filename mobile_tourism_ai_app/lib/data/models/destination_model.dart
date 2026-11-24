@@ -154,9 +154,17 @@ class DestinationItem {
     required this.galleryAssets,
     required this.packages,
     required this.recommendedRoutes,
+    this.listingType = 'Go',
+    this.relatedListingIds = const [],
   });
 
   final String id;
+
+  /// 'Go' (a place to visit), 'Eat' or 'Stay' — the Home tab and map filter it belongs to.
+  final String listingType;
+
+  /// The backend ids ([backendId]) of the same place's other listings (e.g. its Stay listing), linked both ways.
+  final List<String> relatedListingIds;
 
   /// MongoDB `_id` — what the REST API expects as `destinationId` (route and
   /// recommendation queries). Null for offline sample destinations. [id] is the slug.
@@ -393,6 +401,8 @@ class DestinationItem {
               .toList() ??
           [],
       recommendedRoutes: const [],
+      listingType: json['listingType'] as String? ?? 'Go',
+      relatedListingIds: (json['relatedListingIds'] as List?)?.map((e) => e.toString()).toList() ?? const [],
     );
   }
 

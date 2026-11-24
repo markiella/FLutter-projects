@@ -144,7 +144,8 @@ class _GettingToStartScreenState extends State<GettingToStartScreen> {
   /// Nearby starting points that have a route to this destination — the choices in "Change".
   Future<void> _loadAlternatives() async {
     try {
-      final dest = context.read<TouristDestinationRepository>().findByName(widget.payload.destinationName);
+      final dest = context.read<TouristDestinationRepository>()
+          .findFor(id: widget.payload.destinationId, name: widget.payload.destinationName);
       final backendId = dest?.backendId;
       if (backendId == null) return;
       final api = RouteApiService();

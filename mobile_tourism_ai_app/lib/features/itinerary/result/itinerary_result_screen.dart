@@ -117,7 +117,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     if (!force && rec.matches(originName: origin, destinationName: name)) {
       return;
     }
-    final dest = context.read<TouristDestinationRepository>().findByName(name);
+    final dest = context.read<TouristDestinationRepository>().findFor(id: widget.payload?.destinationId, name: name);
     if (dest == null) return; // never substitute another destination
     if (widget.payload?.useDirectRoute ?? false) {
       // Retrying must stay on the no-preference path — falling through to the scored
@@ -151,7 +151,7 @@ class _ItineraryResultScreenState extends State<ItineraryResultScreen>
     final rec = context.watch<TouristRecommendationRepository>();
     final destItem = destName.isEmpty
         ? null
-        : context.watch<TouristDestinationRepository>().findByName(destName);
+        : context.watch<TouristDestinationRepository>().findFor(id: widget.payload?.destinationId, name: destName);
     final destKnown = destItem != null;
 
     final matches =
