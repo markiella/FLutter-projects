@@ -212,6 +212,45 @@ void main() {
       });
     }
 
+    // ── 1b. A Stay listing with no description of its own (Agta Beach Resort) shows its main (Go) listing's,
+    //        labelled "From the main listing". Opened from Home → Where to stay, as a tourist would. ─────────────
+    await run('agta-stay-description', 'From the main listing', () async {
+      final stay = destRepo.listingsOf('Stay').where((d) => d.title.toLowerCase().contains('agta')).firstOrNull;
+      if (stay == null) return 'Agta is not in Where to stay';
+      // Same lookup the details screen uses (item ids are slugs; relatedListingIds are database ids).
+      final main = destRepo.relatedOf(stay).where((d) => d.listingType == 'Go').firstOrNull;
+      if (main == null) return 'Agta (Stay) is not linked to a Go listing';
+      if (main.description.trim().isEmpty) return 'the Go listing has no description to show';
+      await openHome();
+      await tab('Stay');
+      final card = find.byWidgetPredicate((w) => w is DestinationCard && w.destinationId == stay.id);
+      final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+      try {
+        await tester.scrollUntilVisible(card, 300, scrollable: list, maxScrolls: 60);
+      } catch (_) {
+        return 'Agta card not found in the Stay list';
+      }
+      await tester.tap(card);
+      final details = find.byType(DestinationDetailsScreen);
+      if (!await pumpUntil(tester, () => details.evaluate().isNotEmpty, const Duration(seconds: 15))) return 'details did not open';
+      await tester.pump(const Duration(seconds: 2));
+      final shown = tester.widget<DestinationDetailsScreen>(details).item;
+      if (shown.id != stay.id || shown.listingType != 'Stay') return 'details show ${shown.listingType}:${shown.id}';
+      final desc = find.byKey(const Key('details-description'), skipOffstage: false);
+      final label = find.byKey(const Key('from-main-description'), skipOffstage: false);
+      if (desc.evaluate().isEmpty) return 'no description on the details';
+      final text = tester.widget<Text>(desc).data ?? '';
+      if (text.trim().isEmpty) return 'the description is empty';
+      if (text != main.description) return 'the description is not the main listing\'s';
+      if (label.evaluate().isEmpty) return 'no "From the main listing" label';
+      if (find.descendant(of: label, matching: find.text('From the main listing')).evaluate().isEmpty) return 'label text differs';
+      await tester.ensureVisible(desc);
+      await tester.pump(const Duration(seconds: 1));
+      await shot('agta-stay-description');
+      lastDetail = '${shown.title}: "${text.substring(0, text.length.clamp(0, 50))}…" labelled From the main listing (from ${main.title})';
+      return null;
+    });
+
     // ── 2. Linked listings: "Also listed under" switches between Mondelo's Eat, Go and Stay ─────────────
     await run('mondelos-details', 'Also listed under', () async {
       final eat = destRepo.listingsOf('Eat').where((d) => d.title == "Mondelo's Nature Park").firstOrNull;
