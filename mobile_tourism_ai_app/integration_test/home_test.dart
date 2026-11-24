@@ -244,7 +244,8 @@ void main() {
       if (text != main.description) return 'the description is not the main listing\'s';
       if (label.evaluate().isEmpty) return 'no "From the main listing" label';
       if (find.descendant(of: label, matching: find.text('From the main listing')).evaluate().isEmpty) return 'label text differs';
-      await tester.ensureVisible(desc);
+      // Scroll so the label and the description below it are both in the screenshot (not under the app bar).
+      await Scrollable.ensureVisible(tester.element(label), alignment: 0.25);
       await tester.pump(const Duration(seconds: 1));
       await shot('agta-stay-description');
       lastDetail = '${shown.title}: "${text.substring(0, text.length.clamp(0, 50))}…" labelled From the main listing (from ${main.title})';
