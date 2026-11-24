@@ -57,6 +57,9 @@ const headerKey = (h) => String(h || '').toLowerCase().replace(/[^a-z]/g, '');
 /** A place by name for the import: a town, a starting point or a destination (else an error). */
 function placeByName(places, name, label) {
   const r = resolve(places, name);
+  if (r && r.ambiguous) {
+    throw Object.assign(new Error(`${label}: several unrelated destinations are named "${String(name).trim()}"; add this fare in the form, where you pick the destination`), { statusCode: 400 });
+  }
   if (!r || r.kind === 'name') throw Object.assign(new Error(`${label}: no starting point, town or destination is named "${String(name || '').trim()}"`), { statusCode: 400 });
   return r.kind === 'town' ? { kind: 'town', name: r.name } : { kind: r.kind, refId: r.refId };
 }

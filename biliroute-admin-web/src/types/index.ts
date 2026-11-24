@@ -132,6 +132,8 @@ export interface Destination {
   slug: string;
   name: string;
   listingType: ListingType;
+  /** The same place listed under another type ("Same place as…"), linked both ways. */
+  relatedListingIds?: string[];
   category: DestinationCategory;
   description: string;
   location: LocationInfo;

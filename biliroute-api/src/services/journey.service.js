@@ -175,7 +175,8 @@ function journeyFor(ctx, route, { originName, passengers, fareBasis, departAt })
     toDisplay: displayName(ctx, s.toName),
   }));
   const lines = steps.map((s) => {
-    const rule = pickRule(ctx.places, ctx.rules, s.fromName, s.toName, s.transportMode);
+    // The route's destination says which place a shared destination name means (see resolve).
+    const rule = pickRule(ctx.places, ctx.rules, s.fromName, s.toName, s.transportMode, { destinationId: route.destinationId });
     const estimate = rule ? null : estimateFor(ctx, s.fromName, s.toName, s.transportMode);
     return {
       sequence: s.sequence, from: s.fromDisplay, to: s.toDisplay, mode: s.transportMode,

@@ -51,16 +51,17 @@ async function dataHealth() {
 
   // 1. Rides on published routes that no FareRule prices: tourists see an estimate or "Fare not yet available"
   const [activeRoutes, fareRules, places] = await Promise.all([
-    Route.find({ isActive: true }).select('routeId steps.fromName steps.toName steps.transportMode').lean(),
+    Route.find({ isActive: true }).select('routeId destinationId steps.fromName steps.toName steps.transportMode').lean(),
     FareRule.find({}).lean(),
     loadPlaces(),
   ]);
   const unpriced = new Map();
   for (const r of activeRoutes) {
     for (const st of r.steps || []) {
-      if (isWalk(st.transportMode) || pickRule(places, fareRules, st.fromName, st.toName, st.transportMode)) continue;
-      const from = resolve(places, st.fromName);
-      const to = resolve(places, st.toName);
+      const hint = { destinationId: r.destinationId };
+      if (isWalk(st.transportMode) || pickRule(places, fareRules, st.fromName, st.toName, st.transportMode, hint)) continue;
+      const from = resolve(places, st.fromName, hint);
+      const to = resolve(places, st.toName, hint);
       const key = `${from.key}|${to.key}|${norm(st.transportMode)}`;
       const entry = unpriced.get(key) || { from, to, mode: st.transportMode, routes: new Set() };
       entry.routes.add(String(r.routeId || r._id));

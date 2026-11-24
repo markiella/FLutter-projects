@@ -1,4 +1,5 @@
 const Destination = require('../models/Destination');
+const { validLinkIds, setLinks, unlinkDeleted } = require('../services/listingLinks.service');
 const User = require('../models/User');
 const { logAudit } = require('../services/audit.service');
 const { seaCrossingFor } = require('../services/seaCrossing.service');
@@ -177,7 +178,19 @@ exports.createDestination = async (req, res, next) => {
       }
     }
 
+    // "Same place as…" is set after the listing exists, both ways (listingLinks.service).
+    const links = destinationData.relatedListingIds;
+    delete destinationData.relatedListingIds;
     const destination = await Destination.create(destinationData);
+    if (links !== undefined) {
+      try {
+        await setLinks(destination._id, await validLinkIds(destination._id, links));
+      } catch (e) {
+        if (e.statusCode === 400) return res.status(400).json({ success: false, message: e.message });
+        throw e;
+      }
+      destination.relatedListingIds = (await Destination.findById(destination._id).select('relatedListingIds').lean()).relatedListingIds;
+    }
 
     await logAudit({
       actorId: req.userId,
@@ -209,10 +222,25 @@ exports.updateDestination = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Destination not found' });
     }
 
-    const updatedDestination = await Destination.findByIdAndUpdate(id, req.body, {
+    // "Same place as…" links are kept both ways (listingLinks.service), not written as given.
+    const { relatedListingIds: links, ...changes } = req.body || {};
+    let linkIds = null;
+    if (links !== undefined) {
+      try {
+        linkIds = await validLinkIds(id, links);
+      } catch (e) {
+        if (e.statusCode === 400) return res.status(400).json({ success: false, message: e.message });
+        throw e;
+      }
+    }
+    let updatedDestination = await Destination.findByIdAndUpdate(id, changes, {
       new: true,
       runValidators: true,
     });
+    if (linkIds) {
+      await setLinks(id, linkIds);
+      updatedDestination = await Destination.findById(id);
+    }
 
     await logAudit({
       actorId: req.userId,
@@ -318,6 +346,7 @@ exports.deleteDestination = async (req, res, next) => {
     if (!destination) {
       return res.status(404).json({ success: false, message: 'Destination not found' });
     }
+    await unlinkDeleted(destination._id);
 
     // A stakeholder must never be left pointing at a destination that no
     // longer exists (they could neither manage it nor propose a new one).

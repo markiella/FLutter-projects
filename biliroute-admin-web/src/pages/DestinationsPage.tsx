@@ -481,6 +481,7 @@ export const DestinationsPage: React.FC = () => {
         destination={editingDestination}
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleFormSubmit}
+        allDestinations={destinations}
       />
     </div>
   );

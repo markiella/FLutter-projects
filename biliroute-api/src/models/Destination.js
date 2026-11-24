@@ -104,6 +104,9 @@ const destinationSchema = new mongoose.Schema({
     enum: LISTING_TYPES,
     default: 'Go',
   },
+  // The same place listed under another type (e.g. a resort that is both a place to go and a place to stay): kept as
+  // separate listings, linked both ways. The app shows them as one map pin and "Also listed under" on the details.
+  relatedListingIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Destination' }],
   category: {
     type: String,
     required: true,

@@ -11,7 +11,17 @@ interface DestinationFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: Partial<Destination>) => Promise<void>;
+  /** Every listing, for "Same place as…". */
+  allDestinations?: Destination[];
 }
+
+/** Metres between two [lng, lat] points (to suggest listings at the same spot). */
+const metresBetween = (a?: [number, number], b?: [number, number]) => {
+  if (!a || !b) return Infinity;
+  const t = Math.PI / 180;
+  const h = Math.sin(((b[1] - a[1]) * t) / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(((b[0] - a[0]) * t) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+};
 
 const LISTING_TYPE_LABELS: Record<ListingType, string> = {
   Go: 'Where to Go',
@@ -26,8 +36,11 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
   isOpen,
   onClose,
   onSubmit,
+  allDestinations = [],
 }) => {
   const isEdit = Boolean(destination);
+  // "Same place as…": the other listings of this place (Go / Eat / Stay); saved both ways by the API.
+  const [relatedIds, setRelatedIds] = useState<string[]>([]);
 
   // General Information
   const [name, setName] = useState<string>('');
@@ -89,6 +102,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
 
       setMunicipality(destination.location?.municipality || '');
       setIsland(destination.island || '');
+      setRelatedIds((destination.relatedListingIds || []).map(String));
       setBarangay(destination.location?.barangay || '');
       setProvince(destination.location?.province || 'Biliran Province');
       setRegion(destination.location?.region || 'Eastern Visayas (Region VIII)');
@@ -122,6 +136,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
     } else {
       // Reset form
       setName('');
+      setRelatedIds([]);
       setSlug('');
       setListingType('Go');
       setCategory('Islands');
@@ -300,6 +315,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
         coordinates: [lngNum, latNum],
       },
       ...(island ? { island } : {}),
+      relatedListingIds: relatedIds,
       fees: {
         entrance: Number(entranceFee) || 0,
         environmental: Number(environmentalFee) || 0,
@@ -599,6 +615,54 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
                   A boat is suggested only when the tourist and the destination are on different islands. Higatangan belongs to Naval and Sambawan to Maripipi, but they are their own islands.
                 </p>
               </div>
+
+              {(() => {
+                // "Same place as…": the same place listed under another type (a resort that is a place to go and to stay).
+                const selfId = destination?._id;
+                const here: [number, number] | undefined = latitude && longitude ? [parseFloat(longitude), parseFloat(latitude)] : undefined;
+                const others = allDestinations.filter((d) => d._id !== selfId);
+                const suggested = (d: Destination) =>
+                  d.name.trim().toLowerCase() === name.trim().toLowerCase() || metresBetween(here, d.geoJson?.coordinates as [number, number] | undefined) <= 100;
+                const options = others
+                  .filter((d) => !relatedIds.includes(d._id))
+                  .sort((a, b) => Number(suggested(b)) - Number(suggested(a)) || a.name.localeCompare(b.name));
+                const byId = new Map(allDestinations.map((d) => [d._id, d]));
+                return (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }} htmlFor="same-place-as">Same place as…</label>
+                    {relatedIds.length > 0 && (
+                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                        {relatedIds.map((id) => {
+                          const d = byId.get(id);
+                          return (
+                            <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.6rem', borderRadius: '999px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '0.8rem' }}>
+                              {d ? `${d.name} · ${LISTING_TYPE_LABELS[d.listingType]}` : 'Listing not found'}
+                              <button type="button" aria-label="Remove link" onClick={() => setRelatedIds((ids) => ids.filter((x) => x !== id))} style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, lineHeight: 1, color: '#1E40AF' }}>×</button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <select
+                      id="same-place-as" value=""
+                      onChange={(e) => { if (e.target.value) setRelatedIds((ids) => [...ids, e.target.value]); }}
+                      style={{ width: '100%', padding: '0.625rem 0.875rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', backgroundColor: '#FFFFFF' }}
+                    >
+                      <option value="">Add a listing of the same place…</option>
+                      {options.map((d) => (
+                        <option key={d._id} value={d._id}>
+                          {suggested(d) ? '★ ' : ''}{d.name} · {LISTING_TYPE_LABELS[d.listingType]} ({d.category})
+                        </option>
+                      ))}
+                    </select>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.35rem 0 0' }}>
+                      For one place listed under several types (e.g. a resort that is both a place to go and a place to stay). The app shows
+                      them as one pin on the map and "Also listed under" on the details, and fares set for one apply to all. ★ = same name
+                      or within 100 m. Links are saved both ways.
+                    </p>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>Description</label>
