@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/admin.controller');
 const stakeholderAdminController = require('../controllers/stakeholderAdmin.controller');
+const fareRuleController = require('../controllers/fareRule.controller');
 const { protect } = require('../middleware/auth');
 const { restrictTo } = require('../middleware/role');
 const validate = require('../middleware/validate');
@@ -17,6 +18,11 @@ router.get('/data-health', adminController.getDataHealth);
 
 router.get('/recommendation-settings', adminController.getRecommendationSettings);
 router.patch('/recommendation-settings/:profileKey', adminController.updateRecommendationSettings);
+router.get('/fare-rules', fareRuleController.listFareRules);
+router.post('/fare-rules', fareRuleController.createFareRule);
+router.get('/fare-rules/:id', fareRuleController.getFareRule);
+router.patch('/fare-rules/:id', fareRuleController.updateFareRule);
+router.delete('/fare-rules/:id', fareRuleController.deleteFareRule);
 router.get('/algorithm-parameters', adminController.getAlgorithmParameters);
 router.patch('/algorithm-parameters', adminController.updateAlgorithmParameters);
 

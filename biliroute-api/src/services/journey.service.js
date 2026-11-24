@@ -9,7 +9,7 @@ const Destination = require('../models/Destination');
 const RecommendationSettings = require('../models/RecommendationSettings');
 const { loadNetworkGraph } = require('./networkGraph.service');
 const { loadLegSchedules, findLegSchedule } = require('./legSchedule.service');
-const { loadPlaces, resolve, ruleCovers, norm } = require('./farePlaces.service');
+const { loadPlaces, resolve, pickRule, norm } = require('./farePlaces.service');
 const { priceRide, totalOf, isWalk, modeNegotiable } = require('./fare.service');
 const { TOWN_MAIN_TERMINAL } = require('../constants/fares');
 
@@ -175,7 +175,7 @@ function journeyFor(ctx, route, { originName, passengers, fareBasis, departAt })
     toDisplay: displayName(ctx, s.toName),
   }));
   const lines = steps.map((s) => {
-    const rule = ctx.rules.find((r) => ruleCovers(ctx.places, r, s.fromName, s.toName, s.transportMode)) || null;
+    const rule = pickRule(ctx.places, ctx.rules, s.fromName, s.toName, s.transportMode);
     const estimate = rule ? null : estimateFor(ctx, s.fromName, s.toName, s.transportMode);
     return {
       sequence: s.sequence, from: s.fromDisplay, to: s.toDisplay, mode: s.transportMode,

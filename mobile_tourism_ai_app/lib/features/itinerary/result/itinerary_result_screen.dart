@@ -1059,11 +1059,17 @@ class _FareBreakdownCard extends StatelessWidget {
   final RouteOption route;
   final String destinationName;
 
-  /// The stored step behind a ride of the journey (the connecting ride has none).
+  /// The route step behind a ride of the journey. Both come from the same server steps (the connecting ride
+  /// included), so they pair one to one; when they do not (an older server), only the stored rides are paired.
   TransportRoute? _segmentFor(Journey journey, JourneyStep step) {
+    final segs = route.segments;
+    if (segs.length == journey.steps.length) {
+      final i = journey.steps.indexOf(step);
+      return i >= 0 ? segs[i] : null;
+    }
     final rides = journey.steps.where((x) => !x.connecting).toList();
     final i = rides.indexOf(step);
-    return i >= 0 && i < route.segments.length ? route.segments[i] : null;
+    return i >= 0 && i < segs.length ? segs[i] : null;
   }
 
   @override

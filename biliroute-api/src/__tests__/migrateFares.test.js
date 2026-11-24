@@ -48,11 +48,11 @@ describe('fare places', () => {
 
   test('a rule covers its ride by town or terminal, any mode of a "Bus / Van / Multicab" ride, and reverse only when allowed', () => {
     const rule = { from: { kind: 'town', name: 'Naval' }, to: { kind: 'town', name: 'Kawayan' }, mode: 'Multicab', appliesReverse: false };
-    expect(ruleCovers(places, rule, 'Naval', 'Kawayan', 'Multicab')).toBe(true);
-    expect(ruleCovers(places, rule, 'Bus/Van Terminal (Naval)', 'Kawayan Terminal', 'Bus / Van / Multicab')).toBe(true);
+    expect(ruleCovers(places, rule, 'Naval', 'Kawayan', 'Multicab')).toBe('forward');
+    expect(ruleCovers(places, rule, 'Bus/Van Terminal (Naval)', 'Kawayan Terminal', 'Bus / Van / Multicab')).toBe('forward');
     expect(ruleCovers(places, rule, 'Naval', 'Kawayan', 'Van')).toBe(false);
     expect(ruleCovers(places, rule, 'Kawayan', 'Naval', 'Multicab')).toBe(false);
-    expect(ruleCovers(places, { ...rule, appliesReverse: true }, 'Kawayan', 'Naval', 'Multicab')).toBe(true);
+    expect(ruleCovers(places, { ...rule, appliesReverse: true }, 'Kawayan', 'Naval', 'Multicab')).toBe('reverse');
     expect(ruleCovers(places, rule, 'Naval', 'Kawayan Port', 'Multicab')).toBe(false);
   });
 });

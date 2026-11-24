@@ -369,12 +369,29 @@ class MapRoutesTestHook {
     return true;
   }
 
+  /// Only the pin tap: opens [id]'s card (fare, "See steps") without drawing the route. The camera first moves to
+  /// the pin, as a tourist can only tap a pin they see (the card stays hidden while its pin is off screen, B-37).
+  Future<bool> openCard(String id) async {
+    final s = _state;
+    final dest = [...s._activeDestinations, ...s._listingDestinations.values].where((d) => d.id == id).firstOrNull;
+    if (dest == null || !s.mounted) return false;
+    await s._flyTo(target: dest.position, zoom: 12.5);
+    if (!s.mounted) return false;
+    // As the map's own tap handler does: select straight away (no clear first).
+    await s._selectDestination(dest);
+    return s.mounted;
+  }
+
   void clear() {
     if (_state.mounted && _state._selectedDestination != null) _state._clearSelection();
   }
 
   /// The selected destination's id, or null.
   String? get selectedId => _state._selectedDestination?.id;
+
+  /// The card's state in one line, for test reports.
+  String get cardState => 'selected=${_state._selectedDestination?.name} visible=${_state._destinationCardVisible} '
+      'pinOffScreen=${_state._pinOffScreen} anchor=${_state._cardAnchor}';
 
   /// The destination card is on screen.
   bool get cardVisible =>
@@ -426,6 +443,7 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
   // Go-destination is selected (`_syncMarkers`/`_runMapAnimations` redraw those), this screen now
   // tracks each group's own symbols explicitly and removes only that group's list.
   final List<maplibre.Symbol> _destinationSymbols = [];
+  int _markerSyncToken = 0; // see _syncMarkers
   final List<maplibre.Symbol> _poiSymbols = [];
   List<_PointOfInterest> _pointsOfInterest = [];
   // Eat/Stay listings as full destinations, keyed by their POI id — tapping their pin opens the
@@ -1625,8 +1643,11 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
       debugPrint('[Map] _syncMarkers: no controller yet — skipped.');
       return;
     }
+    // A newer sync (a quick clear-then-select) makes this one stop, so two syncs never interleave their pins.
+    final token = ++_markerSyncToken;
     try {
-      await map.removeSymbols(_destinationSymbols);
+      await map.removeSymbols(_destinationSymbols.toList());
+      if (token != _markerSyncToken) return;
       _destinationSymbols.clear();
       _userAnnotation = null;
       // `_markers` are always Go-category destinations — hide them entirely when the map filter
@@ -1637,7 +1658,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
         return;
       }
       final focus = _routeFocus;
-      for (final m in _markers) {
+      // A copy: `_markers` is replaced while this awaits (selecting restyles the pins), which crashed the loop with
+      // "Concurrent modification during iteration" and left pins missing.
+      for (final m in _markers.toList()) {
+        if (token != _markerSyncToken) return;
         if (focus && m.id != _selectedDestination?.id) continue;
         final iconId = await _registerIcon(m.id, m.iconBytes);
         final symbol = await map.addSymbol(maplibre.SymbolOptions(
@@ -1648,6 +1672,10 @@ class _MapPreviewScreenState extends State<MapPreviewScreen>
           iconOpacity: m.alpha,
           zIndex: m.zIndex,
         ));
+        if (token != _markerSyncToken) {
+          await map.removeSymbol(symbol); // a newer sync already cleared the pins: do not leave a duplicate
+          return;
+        }
         _destinationSymbols.add(symbol);
       }
       final pos = _userPosition;
@@ -3781,7 +3809,10 @@ class _DestinationModalState extends State<_DestinationModal>
   /// Passengers / basis changed, or another destination: price again.
   void _reloadJourney() {
     if (!mounted) return;
-    setState(() => _journey = _startJourney());
+    final next = _startJourney();
+    setState(() {
+      _journey = next;
+    });
   }
 
   @override
@@ -4287,6 +4318,7 @@ class _DestinationModalState extends State<_DestinationModal>
                     : Stack(
           children: [
             ListView(
+              key:        const Key('map-card-body'),
               shrinkWrap: true,
               padding:    EdgeInsets.zero,
               physics:    const BouncingScrollPhysics(),
@@ -4497,6 +4529,16 @@ class _DestinationModalState extends State<_DestinationModal>
                 SizedBox(height: 16.h),
               ],
 
+              // ── The trip: total fare, time, passengers, See steps ─────────────
+              // Above the description, so the total shows without scrolling the card (a long description
+              // pushed it out of view, where the lazy list did not even build it).
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                child: _buildJourney(),
+              ),
+
+              SizedBox(height: 16.h),
+
               // ── Description ────────────────────────────────────────────────
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -4506,14 +4548,6 @@ class _DestinationModalState extends State<_DestinationModal>
                       color:    AppColors.textSecondary,
                       height:   1.65,
                     )),
-              ),
-
-              SizedBox(height: 16.h),
-
-              // ── Travel info grid ───────────────────────────────────────────
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.w),
-                child: _buildJourney(),
               ),
 
               SizedBox(height: 14.h),

@@ -1,12 +1,20 @@
-# Runs the on-device map route tests (integration_test/map_routes_test.dart) on a phone connected over USB.
+# Runs the on-device tests on a phone connected over USB: the map routes (integration_test/map_routes_test.dart,
+# the default) or the fares (integration_test/fares_test.dart).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\run_e2e.ps1            first connected phone
 #   powershell -ExecutionPolicy Bypass -File scripts\run_e2e.ps1 -Device 10AF5C2HX6004XU
+#   powershell -ExecutionPolicy Bypass -File scripts\run_e2e.ps1 -Target fares
+#
+# The fares run signs in to the API here, on the PC, with the admin account in ..\biliroute-api\.env and hands the
+# test only the token (--dart-define=E2E_ADMIN_TOKEN); the password never reaches the phone.
 #
 # Checks the phone and the API, sets adb reverse, grants location, runs the tests through flutter drive (so the
 # screenshots reach the PC), captures a real screenshot whenever the test prints SHOT:<case>, then prints a table.
 param(
   [string]$Device = '',
+  [ValidateSet('map_routes', 'fares')] [string]$Target = 'map_routes',
+  # fares only: sections to run, e.g. -Only mapcard,farerule (itinerary, mapcard, selection, farerule)
+  [string]$Only = '',
   [string]$ApiHealth = 'http://127.0.0.1:5000/api/v1/health'
 )
 
@@ -30,8 +38,9 @@ Write-Host "Phone: $Device"
 & adb -s $Device shell am force-stop $package 2>&1 | Out-Null
 & adb -s $Device forward --remove-all 2>&1 | Out-Null
 
-# 2. Tunnel to the API, and location permission
+# 2. Tunnel to the API, and location permission (screen woken: a launch with the screen off can stall)
 & adb -s $Device reverse tcp:5000 tcp:5000 | Out-Null
+& adb -s $Device shell input keyevent KEYCODE_WAKEUP 2>&1 | Out-Null
 # Best effort: flutter drive uninstalls the app after a run, so it may not be installed yet. The tests use a fake
 # location and do not need the permission; it is granted here when the app is present.
 foreach ($perm in 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION') {
@@ -49,22 +58,88 @@ try {
   exit 3
 }
 
+# 3b. Admin token for the fares run (the test creates, checks and deletes a FareRule through the admin API)
+$defines = @()
+if ($Only) { $defines += "--dart-define=E2E_ONLY=$Only" }
+if ($Target -eq 'fares') {
+  $envFile = Join-Path $root '..\biliroute-api\.env'
+  $vars = @{}
+  if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+      if ($_ -match '^\s*(ADMIN_EMAIL|ADMIN_PASSWORD)\s*=\s*(.*)$') { $vars[$Matches[1]] = $Matches[2].Trim().Trim('"') }
+    }
+  }
+  if ($vars.ADMIN_EMAIL -and $vars.ADMIN_PASSWORD) {
+    try {
+      $body = @{ email = $vars.ADMIN_EMAIL; password = $vars.ADMIN_PASSWORD } | ConvertTo-Json
+      $login = Invoke-RestMethod -Method Post -TimeoutSec 10 -ContentType 'application/json' `
+        -Uri ($ApiHealth -replace '/health$', '/auth/login') -Body $body
+      $token = if ($login.data.token) { $login.data.token } else { $login.token }
+      if ($token) { $defines += "--dart-define=E2E_ADMIN_TOKEN=$token"; Write-Host 'Admin: signed in (only the token goes to the test)' }
+      else { Write-Host 'Admin login returned no token - the dynamic fare case will be skipped.' -ForegroundColor Yellow }
+    } catch {
+      Write-Host "Admin login failed ($($_.Exception.Message)) - the dynamic fare case will be skipped." -ForegroundColor Yellow
+    }
+  } else {
+    Write-Host 'ADMIN_EMAIL / ADMIN_PASSWORD are not in biliroute-api\.env - the dynamic fare case will be skipped.' -ForegroundColor Yellow
+  }
+}
+
 # 4. Run, watching for SHOT:<case> and E2E|... lines
 $results = New-Object System.Collections.Generic.List[string]
-$log = Join-Path $shots 'last-run.log'
-& flutter drive --driver=test_driver/integration_test.dart --target=integration_test/map_routes_test.dart -d $Device 2>&1 |
-  ForEach-Object {
-    $line = "$_"
-    Add-Content -Path $log -Value $line
-    Write-Host $line
-    if ($line -match 'SHOT:(\S+)') {
-      $file = Join-Path $shots ($Matches[1] + '.png')
-      # cmd keeps the PNG bytes intact (PowerShell redirection would re-encode them).
-      cmd /c "adb -s $Device exec-out screencap -p > `"$file`""
+$log = Join-Path $shots "last-run-$Target.log"
+Remove-Item $log -ErrorAction SilentlyContinue
+
+# flutter drive runs in its own process, writing to a file this loop follows. On some launches the app opens on a
+# black screen and Flutter never starts in it (no app output at all); after $StallMinutes without any app output
+# following the install, the run is stopped, the app reset, and the run started again (up to 3 tries).
+$StallMinutes = 4
+$raw = Join-Path $shots "raw-$Target.txt"
+$attempt = 0
+do {
+  $attempt++
+  $results.Clear()
+  Remove-Item $raw -ErrorAction SilentlyContinue
+  $cmdLine = "/c flutter drive --driver=test_driver/integration_test.dart --target=integration_test/${Target}_test.dart -d $Device $($defines -join ' ') > `"$raw`" 2>&1"
+  $proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine -WorkingDirectory $root -WindowStyle Hidden -PassThru
+  $seen = 0; $installedAt = $null; $appSpoke = $false; $stalled = $false
+  while ($true) {
+    Start-Sleep -Milliseconds 500
+    $exited = $proc.HasExited
+    $lines = @()
+    if (Test-Path $raw) { $lines = @(Get-Content $raw -ErrorAction SilentlyContinue) }
+    # The last line may still be being written; take it only once the run is over.
+    $upTo = if ($exited) { $lines.Count } else { [Math]::Max($seen, $lines.Count - 1) }
+    for ($i = $seen; $i -lt $upTo; $i++) {
+      $line = "$($lines[$i])"
+      Add-Content -Path $log -Value $line
+      Write-Host $line
+      if ($line -match '^Installing build') { $installedAt = Get-Date }
+      if ($line -match 'I/flutter') { $appSpoke = $true }
+      if ($line -match 'SHOT:(\S+)') {
+        $file = Join-Path $shots ($Matches[1] + '.png')
+        # cmd keeps the PNG bytes intact (PowerShell redirection would re-encode them).
+        cmd /c "adb -s $Device exec-out screencap -p > `"$file`""
+      }
+      if ($line -match '(E2E\|.*)$') { $results.Add($Matches[1]) }
     }
-    if ($line -match '(E2E\|.*)$') { $results.Add($Matches[1]) }
+    $seen = $upTo
+    if ($exited) { break }
+    if ($installedAt -and -not $appSpoke -and ((Get-Date) - $installedAt).TotalMinutes -ge $StallMinutes) {
+      $stalled = $true
+      & taskkill /T /F /PID $proc.Id 2>&1 | Out-Null
+      break
+    }
   }
-$driveExit = $LASTEXITCODE
+  if ($stalled) {
+    Write-Host "STALL: the app showed no output $StallMinutes min after install (try $attempt of 3) - resetting the app and running again." -ForegroundColor Yellow
+    & adb -s $Device shell am force-stop $package 2>&1 | Out-Null
+    & adb -s $Device forward --remove-all 2>&1 | Out-Null
+    & adb -s $Device reverse tcp:5000 tcp:5000 | Out-Null
+    & adb -s $Device shell input keyevent KEYCODE_WAKEUP 2>&1 | Out-Null
+  }
+} while ($stalled -and $attempt -lt 3)
+$driveExit = if ($stalled) { 1 } else { $proc.ExitCode }
 
 # 5. Table
 Write-Host ''

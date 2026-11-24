@@ -2,6 +2,9 @@
 // MOCKED tests: fake API service, real repository + real result screen.
 // (Live-backend checks are in live_recommendation_test.dart.)
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -279,6 +282,28 @@ void main() {
       }
       expect(api.calls, [('Almeria', _dest.backendId), ('Almeria', _dest.backendId)]);
       expect(find.textContaining('₱915.00'), findsWidgets);
+    });
+
+    testWidgets('with a connecting ride, each card shows its own mode, provider and note (not the next ride\'s)',
+        (tester) async {
+      // The real Bliss Calumpang → Sambawan answer: the server's steps start with the connecting tricycle.
+      final json = jsonDecode(File('test/fixtures/journey_sambawan.json').readAsStringSync()) as Map<String, dynamic>;
+      final route = RouteOption.fromJson((json['data'] as List).first as Map<String, dynamic>);
+      final repo = TouristRecommendationRepository(apiService: FakeApi((_, _) async => [route]));
+      await _pumpResult(tester, repo);
+
+      String card(int n) => [
+            for (final e in find.descendant(of: find.byKey(Key('ride-step-$n')), matching: find.byType(Text)).evaluate())
+              (e.widget as Text).data ?? '',
+          ].join('\n');
+      expect(card(1), contains('Tricycle'));
+      expect(card(1), contains('where this route begins'));
+      expect(card(2), contains('Multicab'));
+      expect(card(2), isNot(contains('Tricycle')));
+      expect(card(2), contains('Naval - Kawayan Transport Cooperative'));
+      expect(card(2), isNot(contains('where this route begins')));
+      expect(card(3), contains('Habal-habal'));
+      expect(card(3), isNot(contains('Cooperative')));
     });
 
     testWidgets('connectivity failure shows the unreachable message', (tester) async {

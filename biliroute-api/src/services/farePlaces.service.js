@@ -64,8 +64,27 @@ function ruleCovers(places, rule, fromName, toName, mode) {
   if (!from || !to) return false;
   const rf = ruleEndKey(places, rule.from);
   const rt = ruleEndKey(places, rule.to);
-  if (rf === from.key && rt === to.key) return true;
-  return Boolean(rule.appliesReverse) && rf === to.key && rt === from.key;
+  if (rf === from.key && rt === to.key) return 'forward';
+  return Boolean(rule.appliesReverse) && rf === to.key && rt === from.key ? 'reverse' : false;
 }
 
-module.exports = { loadPlaces, resolve, ruleEndKey, ruleCovers, norm };
+/**
+ * The rule that prices a ride when several match: one written for the ride's own direction beats one that only
+ * applies in reverse, and among those the most recently updated wins (the admin's latest edit).
+ */
+function pickRule(places, rules, fromName, toName, mode) {
+  let best = null;
+  let bestRank = null;
+  for (const r of rules) {
+    const dir = ruleCovers(places, r, fromName, toName, mode);
+    if (!dir) continue;
+    const rank = [dir === 'forward' ? 1 : 0, new Date(r.updatedAt || r.createdAt || 0).getTime()];
+    if (!bestRank || rank[0] > bestRank[0] || (rank[0] === bestRank[0] && rank[1] > bestRank[1])) {
+      best = r;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
+module.exports = { loadPlaces, resolve, ruleEndKey, ruleCovers, pickRule, norm };

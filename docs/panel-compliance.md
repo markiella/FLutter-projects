@@ -84,3 +84,38 @@ Screenshots from that run (in `docs/panel-compliance/`):
 Note on the screenshots: the destination card shown in them still displays placeholder details (estimated fare
 "Free", "3 verified" providers, "Hidden Gem" and other tags). These are not part of the route line; they are
 tracked as `AUDIT.md` B-40 (with B-01) and are being corrected in the fare and provider revisions.
+
+## 2. Fares: "localize fare", "Per trip or Per head", "computations for Point A to Point B", "Total fare should be reflected"
+
+Status: steps (a) data model, (b) calculator and API, (c) app screens done; (d) admin Fares page and (e) CSV upload to follow.
+
+### What changed
+
+- One source of fares: the `FareRule` collection (from place, to place, mode, per head ₱, per trip ₱, max passengers,
+  negotiable, applies in reverse, kind official/estimate, source), managed by the admin through
+  `/api/v1/admin/fare-rules` (every change in the audit log). No fare is seeded: the 10 rules come from the fares that
+  were already stored on route steps.
+- Every ride is priced on each search for the tourist's passengers and basis: the FareRule first (a town counts as
+  its main terminal), else an estimate from the road network shown as "≈ ₱x.xx (est.)", else "Fare not yet
+  available". Never "Free" or ₱0; walking is "Walk · no fare"; a negotiable ride without a price stays in the total as
+  "+ Tricycle (negotiable)". When two rules cover one ride, the one written for that direction wins, then the most
+  recently updated.
+- Plan a trip, route selection and the map card have passengers (− n +), Per head / Per trip and (Plan a trip, route
+  selection) the departure time. The itinerary, route selection's preview and the map card's "See steps" show the
+  same step cards: START (the chosen starting point), one card per ride with From, To, depart → arrive, the fare line
+  ("₱55.00 × 3 = ₱165.00"), "Wait ~n min" between rides, and ARRIVE with the trip total.
+
+### Evidence (phone, `scripts/run_e2e.ps1 -Target fares`, all 28 checks pass)
+
+| Check | Result |
+|---|---|
+| Bliss Calumpang → Sambawan, 3 per head, 8:00 AM: START and step 1 = Bliss Calumpang → Bus/Van Terminal | PASS · total ₱780.00 + Tricycle (negotiable) |
+| Agta itinerary, 1 per head | PASS · ≈ ₱42.00 |
+| Map card, Agta / Higatangan / Sambawan × 1 or 3 people × per head or per trip (12) | PASS · ≈ ₱42.00 / ≈ ₱126.00, ≈ ₱200.00 / ≈ ₱600.00, ₱260.00 / ₱780.00 |
+| Route selection, the same 12 | PASS · same totals, no "Free", ₱0 or "null" |
+| Admin adds Bus/Van Terminal → Kawayan Terminal · Multicab · ₱75 per head through the API | PASS · map card and route selection show ₱75.00 × 1 = ₱75.00 (total ₱280.00) and ₱75.00 × 3 = ₱225.00 (total ₱840.00) |
+| The rule is deleted | PASS · both back to ₱55.00 × 1 = ₱55.00 (the migrated Naval → Kawayan rule), total ₱260.00 |
+
+Screenshots (in `docs/panel-compliance/`): `fares-itinerary-sambawan-1.png`, `fares-itinerary-sambawan-2.png`,
+`fares-itinerary-agta-1.png`, `fares-itinerary-agta-2.png`, `fares-map-card-higatangan.png`,
+`fares-map-card-sambawan.png`.
