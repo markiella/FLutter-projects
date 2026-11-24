@@ -21,6 +21,7 @@ import '../../../widgets/ambient/ambient_particles.dart';
 import '../../home/listing_tabs.dart';
 import '../../reviews/widgets/reviews_section.dart';
 import '../repositories/destination_repository.dart';
+import 'listing_content.dart';
 import '../widgets/transport_mode_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,6 +32,10 @@ class DestinationDetailsScreen extends StatefulWidget {
   const DestinationDetailsScreen({super.key, required this.item});
 
   final DestinationItem item;
+
+  /// Widget tests turn the mini map off: it is a native map view, which a widget test cannot create or dispose.
+  @visibleForTesting
+  static bool showMiniMap = true;
 
   @override
   State<DestinationDetailsScreen> createState() => _DestinationDetailsScreenState();
@@ -73,6 +78,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final content = ListingContent.resolve(item, context.watch<TouristDestinationRepository>().relatedOf(item));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -114,6 +120,7 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
                     padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
                     child: _AboutSection(
                       item:     item,
+                      content:  content,
                       expanded: _aboutExpanded,
                       onToggle: () => setState(() => _aboutExpanded = !_aboutExpanded),
                     ),
@@ -148,12 +155,13 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
                 //    built-in list was sample data and is never shown, on any listing type.
 
                 // 7. Mini map
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
-                    child: _MiniMapSection(item: item, pulseCtrl: _pulseCtrl),
+                if (DestinationDetailsScreen.showMiniMap)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
+                      child: _MiniMapSection(item: item, pulseCtrl: _pulseCtrl),
+                    ),
                   ),
-                ),
 
                 // 8. Route recommendations
                 SliverToBoxAdapter(
@@ -163,13 +171,14 @@ class _DestinationDetailsScreenState extends State<DestinationDetailsScreen>
                   ),
                 ),
 
-                // 9. Safety tips
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
-                    child: _SafetySection(item: item),
+                // 9. Safety tips (left out when there are none)
+                if (content.safetyReminders.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 0),
+                      child: _SafetySection(item: item, content: content),
+                    ),
                   ),
-                ),
 
                 // 10. Reviews (F18)
                 if (item.backendId != null)
@@ -582,8 +591,9 @@ class _StatPill extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _AboutSection extends StatelessWidget {
-  const _AboutSection({required this.item, required this.expanded, required this.onToggle});
+  const _AboutSection({required this.item, required this.content, required this.expanded, required this.onToggle});
   final DestinationItem item;
+  final ListingContent  content;
   final bool            expanded;
   final VoidCallback    onToggle;
 
@@ -614,10 +624,13 @@ class _AboutSection extends StatelessWidget {
             ),
           ),
 
+          if (content.isBorrowed('description'))
+            const _FromMainListing(field: 'description'),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.w),
             child: Text(
-              item.description,
+              content.description,
+              key: const Key('details-description'),
               maxLines: expanded ? null : 3,
               overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13.sp, color: AppColors.textSecondary, height: 1.6),
@@ -641,10 +654,14 @@ class _AboutSection extends StatelessWidget {
           ),
 
           if (expanded) ...[
-            if (item.thingsToDo.isNotEmpty)
-              _BulletSection(title: 'Things To Do',   icon: Icons.check_circle_outline_rounded, color: AppColors.accentSoft, items: item.thingsToDo),
-            if (item.whatToBring.isNotEmpty)
-              _BulletSection(title: 'What To Bring',  icon: Icons.backpack_rounded,             color: AppColors.info,       items: item.whatToBring),
+            if (content.thingsToDo.isNotEmpty) ...[
+              if (content.isBorrowed('thingsToDo')) const _FromMainListing(field: 'thingsToDo'),
+              _BulletSection(title: 'Things To Do',   icon: Icons.check_circle_outline_rounded, color: AppColors.accentSoft, items: content.thingsToDo),
+            ],
+            if (content.whatToBring.isNotEmpty) ...[
+              if (content.isBorrowed('whatToBring')) const _FromMainListing(field: 'whatToBring'),
+              _BulletSection(title: 'What To Bring',  icon: Icons.backpack_rounded,             color: AppColors.info,       items: content.whatToBring),
+            ],
           ],
 
           SizedBox(height: 16.h),
@@ -1791,8 +1808,9 @@ class _RouteCard extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _SafetySection extends StatelessWidget {
-  const _SafetySection({required this.item});
+  const _SafetySection({required this.item, required this.content});
   final DestinationItem item;
+  final ListingContent  content;
 
   @override
   Widget build(BuildContext context) {
@@ -1800,6 +1818,7 @@ class _SafetySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionTitle(title: 'Safety & Travel Tips', icon: Icons.health_and_safety_rounded, animDelay: 450),
+        if (content.isBorrowed('safetyReminders')) const _FromMainListing(field: 'safetyReminders', inset: false),
         SizedBox(height: 12.h),
         Container(
           padding: EdgeInsets.all(16.r),
@@ -1809,8 +1828,8 @@ class _SafetySection extends StatelessWidget {
             border:       Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
           ),
           child: Column(
-            children: item.safetyReminders.asMap().entries.map((e) => Padding(
-              padding: EdgeInsets.only(bottom: e.key < item.safetyReminders.length - 1 ? 10.h : 0),
+            children: content.safetyReminders.asMap().entries.map((e) => Padding(
+              padding: EdgeInsets.only(bottom: e.key < content.safetyReminders.length - 1 ? 10.h : 0),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(
                   padding: EdgeInsets.only(top: 2.h),
@@ -2078,4 +2097,23 @@ class _AlsoListedUnder extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "From the main listing": the field below is the linked main listing's (this place to eat or stay has none of its own).
+class _FromMainListing extends StatelessWidget {
+  const _FromMainListing({required this.field, this.inset = true});
+  final String field;
+  final bool inset;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        key: Key('from-main-$field'),
+        padding: EdgeInsets.fromLTRB(inset ? 16.w : 0, 8.h, inset ? 16.w : 0, 4.h),
+        child: Row(children: [
+          Icon(Icons.link_rounded, size: 13.sp, color: AppColors.textSecondary),
+          SizedBox(width: 4.w),
+          Text('From the main listing',
+              style: TextStyle(fontSize: 11.sp, fontStyle: FontStyle.italic, color: AppColors.textSecondary)),
+        ]),
+      );
 }
