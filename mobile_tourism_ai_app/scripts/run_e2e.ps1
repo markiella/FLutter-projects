@@ -12,7 +12,8 @@
 # screenshots reach the PC), captures a real screenshot whenever the test prints SHOT:<case>, then prints a table.
 param(
   [string]$Device = '',
-  [ValidateSet('map_routes', 'fares', 'home')] [string]$Target = 'map_routes',
+  # screens: screenshots of the main screens for the slides (integration_test/screens_test.dart)
+  [ValidateSet('map_routes', 'fares', 'home', 'screens')] [string]$Target = 'map_routes',
   # fares only: sections to run, e.g. -Only mapcard,farerule (itinerary, mapcard, selection, farerule)
   [string]$Only = '',
   # Skip putting the normal app back on the phone after the run.
@@ -123,6 +124,9 @@ do {
         # cmd keeps the PNG bytes intact (PowerShell redirection would re-encode them).
         cmd /c "adb -s $Device exec-out screencap -p > `"$file`""
       }
+      # NET:off / NET:on: the test asks for the phone to lose / regain the API (the adb reverse tunnel).
+      if ($line -match 'NET:off') { & adb -s $Device reverse --remove tcp:5000 2>&1 | Out-Null }
+      if ($line -match 'NET:on') { & adb -s $Device reverse tcp:5000 tcp:5000 2>&1 | Out-Null }
       if ($line -match '(E2E\|.*)$') { $results.Add($Matches[1]) }
     }
     $seen = $upTo
@@ -142,6 +146,8 @@ do {
   }
 } while ($stalled -and $attempt -lt 3)
 $driveExit = if ($stalled) { 1 } else { $proc.ExitCode }
+# The phone always gets the API back, even when a run stopped while it was cut off.
+& adb -s $Device reverse tcp:5000 tcp:5000 2>&1 | Out-Null
 
 # 4b. flutter drive uninstalls its test build at the end: put the normal app (lib/main.dart, debug) back on the phone.
 if (-not $NoReinstall) {
