@@ -52,5 +52,8 @@ biliroute-api/backups/answers-*.json
 # test coverage output
 coverage*/
 
-# Full database dumps (contain password hashes) - never commit
-biliroute-api/backups/full-*/
+# Database dumps and data backups (dumps contain password hashes) - never commit
+biliroute-api/backups/
+
+# Portfolio screenshot set and its tools (holds demo data, not committed)
+portfolio-shots/
