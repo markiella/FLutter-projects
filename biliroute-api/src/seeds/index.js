@@ -13,8 +13,18 @@ const TransportSchedule = require('../models/TransportSchedule');
 const Advisory = require('../models/Advisory');
 const RecommendationSettings = require('../models/RecommendationSettings');
 const AuditLog = require('../models/AuditLog');
+const { resolveSeedAccounts } = require('./seedCredentials');
 
 const seedData = async () => {
+  let accounts;
+  try {
+    // B-03: no default passwords; refuse before touching the database.
+    accounts = resolveSeedAccounts(process.env);
+  } catch (error) {
+    console.error(`❌ ${error.message}`);
+    process.exit(1);
+  }
+
   try {
     console.log('🔄 Connecting to MongoDB for seeding...');
     await mongoose.connect(process.env.MONGO_URI);
@@ -84,13 +94,13 @@ const seedData = async () => {
     // ─── 2. Admin & Tourist Users ─────────────────────────────────────────────
     console.log('\n2️⃣ Seeding admin and tourist user accounts...');
     const salt = await bcrypt.genSalt(10);
-    const adminPasswordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD || 'BiliRoute@Admin2024', salt);
+    const adminPasswordHash = await bcrypt.hash(accounts.admin.password, salt);
 
     const adminUser = await User.findOneAndUpdate(
-      { email: (process.env.ADMIN_EMAIL || 'admin@biliroute.com').toLowerCase() },
+      { email: accounts.admin.email },
       {
-        fullName: process.env.ADMIN_FULLNAME || 'BiliRoute Administrator',
-        email: (process.env.ADMIN_EMAIL || 'admin@biliroute.com').toLowerCase(),
+        fullName: accounts.admin.fullName,
+        email: accounts.admin.email,
         passwordHash: adminPasswordHash,
         role: 'admin',
         emailVerified: true,
@@ -100,20 +110,24 @@ const seedData = async () => {
     );
     console.log(`  ✅ Admin user seeded: ${adminUser.email}`);
 
-    const touristPasswordHash = await bcrypt.hash('TouristPass123', salt);
-    const touristUser = await User.findOneAndUpdate(
-      { email: 'tourist@biliroute.com' },
-      {
-        fullName: 'Juan Dela Cruz',
-        email: 'tourist@biliroute.com',
-        passwordHash: touristPasswordHash,
-        role: 'tourist',
-        emailVerified: true,
-        emailVerifiedAt: new Date(),
-      },
-      { upsert: true, new: true }
-    );
-    console.log(`  ✅ Demo tourist user seeded: ${touristUser.email}`);
+    if (accounts.tourist) {
+      const touristPasswordHash = await bcrypt.hash(accounts.tourist.password, salt);
+      const touristUser = await User.findOneAndUpdate(
+        { email: accounts.tourist.email },
+        {
+          fullName: accounts.tourist.fullName,
+          email: accounts.tourist.email,
+          passwordHash: touristPasswordHash,
+          role: 'tourist',
+          emailVerified: true,
+          emailVerifiedAt: new Date(),
+        },
+        { upsert: true, new: true }
+      );
+      console.log(`  ✅ Demo tourist user seeded: ${touristUser.email}`);
+    } else {
+      console.log(`  ⏭️  Demo tourist not created (${accounts.touristSkipReason}).`);
+    }
 
     // ─── 3. Destinations ──────────────────────────────────────────────────────
     console.log('\n3️⃣ Seeding destinations...');
